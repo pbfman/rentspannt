@@ -1,0 +1,69 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { INFO } from '../texte';
+import { useApp } from '../zustand';
+import type { Stil } from '../namen';
+
+const PFADE: Record<string, string> = {
+  punkte: 'M5 12h.01M12 12h.01M19 12h.01', kopie: 'M9 9h11v11H9zM5 15H4V4h11v1', weg: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5', stift: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  reset: 'M4 5v5h5M4.5 10a8 8 0 1 1-.5 4', zu: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7',
+};
+export const Icon = ({ name, d }: { name?: string; d?: string }) => <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={d ?? PFADE[name!]} /></svg>;
+
+export function InfoKnopf({ k }: { k?: string }) {
+  const { setBlatt } = useApp();
+  if (!k) return null;
+  return <button type="button" className="i" aria-label={`Erklärung${INFO[k] ? `: ${INFO[k][0]}` : ''}`} onClick={() => setBlatt({ t: 'info', k })}>i</button>;
+}
+
+export const Muster = ({ s }: { s: Stil }) => <svg className="sw" viewBox="0 0 26 8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke={`var(${s.f})`} strokeDasharray={s.d || undefined} /></svg>;
+export const PlusMarke = () => <span className="pl">Plus</span>;
+
+export function Segment<T extends string>({ liste, wert, wahl, label }: { liste: readonly (readonly [T, string])[]; wert: T; wahl: (k: T) => void; label?: string }) {
+  return <div className="seg" role="group" aria-label={label}>{liste.map(([k, t]) => <button type="button" key={k} aria-pressed={k === wert} onClick={() => wahl(k)}>{t}</button>)}</div>;
+}
+
+export function Abschnitt({ titel, info, children, klasse = '' }: { titel?: ReactNode; info?: string; children: ReactNode; klasse?: string }) {
+  return <section className={`ab ${klasse}`}>{titel != null && <div className="ti"><h2>{titel}</h2><InfoKnopf k={info} /></div>}{children}</section>;
+}
+
+// Aufklappbarer Abschnitt, anfangs offen
+export function Klappe({ k, titel, children }: { k: string; titel: ReactNode; children: ReactNode }) {
+  const { ui, zeige } = useApp(), zu = !!ui.zu[k];
+  return <section className="ab"><button type="button" className="kt" aria-expanded={!zu} onClick={() => zeige(u => ({ zu: { ...u.zu, [k]: !zu } }))}><h2>{titel}</h2></button>{!zu && children}</section>;
+}
+
+// „Weitere Angaben“, anfangs zu
+export function Mehr({ k, titel, children, linie = true }: { k: string; titel: ReactNode; children: () => ReactNode; linie?: boolean }) {
+  const { ui, zeige } = useApp(), offen = !!ui.offen[k];
+  return <><button type="button" className={`kt${linie ? ' z' : ''}`} aria-expanded={offen} onClick={() => zeige(u => ({ offen: { ...u.offen, [k]: !offen } }))}><b>{titel}</b></button>{offen && children()}</>;
+}
+
+export function Blatt({ titel, zu, children }: { titel: ReactNode; zu: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vorher = document.activeElement as HTMLElement | null;
+    ref.current?.focus({ preventScroll: true });
+    return () => vorher?.focus?.({ preventScroll: true });
+  }, []);
+  return (
+    <div className="sheet" onClick={e => { if (e.target === e.currentTarget) zu(); }} onKeyDown={e => {
+      if (e.key === 'Escape') zu();
+      if (e.key !== 'Tab') return;
+      const f = [...ref.current!.querySelectorAll<HTMLElement>('button,input,select,a[href]')].filter(x => !x.hasAttribute('disabled'));
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement as HTMLElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f.at(-1)!.focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0]!.focus(); }
+    }}>
+      <div role="dialog" aria-modal="true" aria-label={typeof titel === 'string' ? titel : undefined} tabIndex={-1} ref={ref}>
+        <div className="row"><h2>{titel}</h2><button type="button" className="x" onClick={zu} aria-label="Schließen"><Icon name="zu" /></button></div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// Textfeld, das erst beim Verlassen übernimmt
+export function Eingabe({ wert, fertig, ...rest }: { wert: string; fertig: (text: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur'>) {
+  const [t, setT] = useState<string | null>(null);
+  return <input {...rest} value={t ?? wert} onChange={e => setT(e.target.value)} onBlur={() => { if (t !== null) fertig(t); setT(null); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
+}

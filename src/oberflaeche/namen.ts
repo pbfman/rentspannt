@@ -1,0 +1,40 @@
+import type { Entnahme, Plan, Simulation, Vorsorge } from '../daten/modell';
+import { eur, nf } from './format';
+import { KURZ, LANG } from './felder';
+
+export const beitragVon = (v: Vorsorge) => (v.art === 'betrieblich' ? v.eigen + v.zuschuss : v.art === 'depot' ? v.sparrate : v.art === 'avd' || v.art === 'riester' ? v.beitrag : v.art === 'einnahme' ? v.betrag : 0);
+
+export function simName(plan: Plan, s: Simulation): string {
+  if (s.name) return s.name;
+  const a: string[] = [], abs = Object.values(s.vorsorgen).filter(o => o.beginn != null), alle = abs.length > 1 && new Set(abs.map(o => o.beginn)).size === 1;
+  if (alle) a.push(`Alles ab ${abs[0]!.beginn}`);
+  if (s.ich.arbeitBis != null) a.push(`Arbeiten bis ${s.ich.arbeitBis}`);
+  for (const v of s.dazu) a.push(`${KURZ[v.art]} ${eur(beitragVon(v))} dazu`);
+  for (const [id, o] of Object.entries(s.vorsorgen)) {
+    const v = plan.vorsorgen.find(x => x.id === id);
+    if (!v) continue;
+    const n = LANG[v.art], pause = o.pause as { jahre: number } | undefined;
+    if (o.aus) { a.push(`ohne ${n}`); continue; }
+    if (o.beginn != null && !alle) a.push(`${n} ab ${o.beginn}`);
+    if (pause?.jahre) a.push(`${n} ${pause.jahre} ${pause.jahre === 1 ? 'Jahr' : 'Jahre'} Pause`);
+    if (['sparrate', 'beitrag', 'eigen', 'zuschuss'].some(k => k in o)) a.push(`${n} ${eur(beitragVon({ ...v, ...o } as Vorsorge))}`);
+    if (Object.keys(o).some(k => !['beginn', 'pause', 'sparrate', 'beitrag', 'eigen', 'zuschuss'].includes(k))) a.push(`${n} geändert`);
+  }
+  if (s.ich.brutto != null) a.push(`Gehalt ${eur(s.ich.brutto)}`);
+  if (s.ich.inflation != null) a.push(`Inflation ${nf(s.ich.inflation, 1)} %`);
+  if (!a.length && Object.keys(s.ich).length) a.push('Annahmen geändert');
+  return a.length ? a.slice(0, 2).join(', ') + (a.length > 2 ? ' …' : '') : 'Noch wie aktuell';
+}
+
+export function entnahmeName(e: Entnahme): string {
+  if (e.name) return e.name;
+  const art = { aufbrauchen: `Aufbrauchen bis ${e.bis}`, erhalten: 'Kapital erhalten', fest: `Fest ${eur(e.betrag)}`, prozent: `${nf(e.prozent, 1)} % im Jahr`, leitplanken: `Leitplanken ab ${eur(e.betrag)}` }[e.art];
+  return art + (e.ab != null ? ` ab ${e.ab}` : '') + (e.boerse === 'crash' ? `, Crash mit ${e.crashAlter}` : e.boerse === 'schwach' ? ', schwache Jahre' : '');
+}
+
+// Linien im Vergleich: feste Farbe und feste Strichart je Buchstabe oder Nummer. „Aktuell“ ist durchgezogen.
+const STRICH = ['8 5', '2 4', '14 5', '9 4 2 4', '5 3'];
+export interface Stil { f: string; d: string }
+const stil = (i: number): Stil => ({ f: `--s${(i % 5) + 1}`, d: STRICH[(i + Math.floor(i / 5) * 2) % 5]! });
+export const stilS = (id: string): Stil => (id === 'H' ? { f: '--c1', d: '' } : stil('ABCDEFGHIJ'.indexOf(id)));
+export const stilP = (id: number): Stil => (id === 1 ? { f: '--c1', d: '' } : stil(id - 2));

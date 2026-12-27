@@ -1,0 +1,157 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { istLeer } from '../daten/modell';
+import { Blaetter } from './Blaetter';
+import { Icon, PlusMarke } from './bausteine/Basis';
+import { e10, eur, pm, r10 } from './format';
+import { platzFuerSim } from './aktionen';
+import { Annahmen, Detail, Geschaetzt, Ich, ListeAktuell } from './seiten/Aktuell';
+import { Assistent } from './seiten/Assistent';
+import { EntEinstellen, EntVergleich, Entnahme, KeinDepot, useEntnahmeBasis } from './seiten/Entnahme';
+import { Leer } from './seiten/Leer';
+import { BesteSeite, GesetzeSeite, MehrSeite, PlusSeite, Ueber } from './seiten/Mehr';
+import { SimEinstellen, SimVergleich, Simulation } from './seiten/Simulation';
+import { Start } from './seiten/Start';
+import { Uebersicht, useUebersicht } from './seiten/Uebersicht';
+import { Anbieter, useApp, useErgebnisse, useKk, type Seite, type Tab } from './zustand';
+
+const TABS: [Tab, string, string][] = [['ov', 'Übersicht', 'M4 20V10M10 20V4M16 20v-7M21 20H3'], ['sim', 'Simulation', 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5'], ['ent', 'Entnahme', 'M12 3v11M8 10l4 4 4-4M4 17v3h16v-3'], ['vor', 'Aktuell', 'M4 6h16v13H4zM4 10h16M8 15h4'], ['mehr', 'Mehr', 'M4 7h16M4 12h16M4 17h16']];
+
+function useFenster() {
+  const [w, setW] = useState(window.innerWidth);
+  useEffect(() => { const f = () => setW(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+  return w;
+}
+
+function useSeite() {
+  const { plan } = useApp();
+  return (s: Seite): { titel: string; inhalt: React.ReactNode } => {
+    switch (s.p) {
+      case 'ov': return { titel: 'Übersicht', inhalt: <Uebersicht /> };
+      case 'sim': return { titel: 'Simulation', inhalt: <Simulation /> };
+      case 'ent': return { titel: 'Entnahme', inhalt: <Entnahme /> };
+      case 'vor': return { titel: 'Aktuell', inhalt: <ListeAktuell /> };
+      case 'mehr': return { titel: 'Mehr', inhalt: <MehrSeite /> };
+      case 'detail': return { titel: plan.vorsorgen.find(v => v.id === s.x)?.name ?? '', inhalt: <Detail id={s.x!} key={s.x} /> };
+      case 'ich': return { titel: 'Über mich', inhalt: <Ich /> };
+      case 'annahmen': return { titel: 'Wunsch und Annahmen', inhalt: <Annahmen /> };
+      case 'est': return { titel: 'Geschätzte Werte', inhalt: <Geschaetzt /> };
+      case 'neu': return { titel: 'Gesetze und neue Werte', inhalt: <GesetzeSeite /> };
+      case 'plus': return { titel: 'Plus', inhalt: <PlusSeite /> };
+      case 'best': return { titel: 'Beste Aufteilung', inhalt: <BesteSeite /> };
+      case 'ueber': return { titel: 'Über die App', inhalt: <Ueber /> };
+      default: return { titel: '', inhalt: null };
+    }
+  };
+}
+
+const Papierkorb = ({ s }: { s: Seite }) => {
+  const { plan, setBlatt } = useApp();
+  return s.p === 'detail' && plan.vorsorgen.some(v => v.id === s.x) ? <button type="button" className="lo" aria-label="Löschen" onClick={() => setBlatt({ t: 'loeschen', k: s.x })}><Icon name="weg" /></button> : null;
+};
+
+// Kopfzeile: Titel, Zurück und „+ Neu“
+function Kopf({ oben, unter }: { oben: Seite; unter: boolean }) {
+  const { plan, zeige, setBlatt, melde } = useApp(), seite = useSeite();
+  const plus = plan.einstellungen.plus, hatDepot = plan.vorsorgen.some(v => v.art === 'depot');
+  const simNeu = () => (platzFuerSim(plan) ? setBlatt({ t: 'simneu' }) : plus ? melde('Mehr als 10 Simulationen gehen nicht. Lösche zuerst eine.') : setBlatt({ t: 'plus', text: 'Kostenlos gibt es eine Simulation, die du mit „Aktuell“ vergleichst. Mit Plus legst du bis zu 10 an und siehst bis zu 5 nebeneinander.' }));
+  const planNeu = () => (plus ? setBlatt({ t: 'planneu' }) : setBlatt({ t: 'plus', text: 'Kostenlos gibt es ein Entnahme-Szenario. Mit Plus legst du bis zu 10 an, zum Beispiel mit und ohne Crash, und siehst bis zu 5 nebeneinander.' }));
+  return <header id="kopf">
+    {unter && <button type="button" className="bk" aria-label="Zurück" onClick={() => zeige(u => ({ stack: u.stack.slice(0, -1) }))}><Icon name="back" /></button>}
+    <h1>{seite(oben).titel}</h1>
+    <Papierkorb s={oben} />
+    {!unter && oben.p === 'sim' && plan.vorsorgen.length > 0 && <button type="button" className="nb" onClick={simNeu}>+ Neu {!platzFuerSim(plan) && !plus && <PlusMarke />}</button>}
+    {!unter && oben.p === 'ent' && hatDepot && <button type="button" className="nb" onClick={planNeu}>+ Neu {!plus && <PlusMarke />}</button>}
+  </header>;
+}
+
+// Am Handy zeigt eine Leiste über den Reitern das Ergebnis beim Einstellen
+function Leiste() {
+  const { plan, ui, zeige } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), basis = useEntnahmeBasis();
+  const s = plan.simulationen.find(x => x.id === ui.sim)!;
+  if (ui.tab === 'sim' && ui.simT === 'e' && (plan.vorsorgen.length || !istLeer(s))) {
+    const e = ergebnis(ui.sim), h = ergebnis('H'), d = r10(e.nettoImMonat / e.preisindex) - r10(h.nettoImMonat / h.preisindex);
+    return <div id="leiste"><span><b>{e10(kk(e.nettoImMonat, e.preisindex))}</b> netto ab {e.vollAlter}<br /><span className="s">{d ? `${pm(d)} gegenüber aktuell` : 'genau wie aktuell'}</span></span><button type="button" className="bt o" onClick={() => zeige({ simT: 'v' })}>Vergleichen</button></div>;
+  }
+  const ent = ui.tab === 'ent' && ui.entT === 'e' ? ergebnis(basis).entnahme : null;
+  if (ent) {
+    const E = plan.entnahmen.find(x => x.id === ui.entnahme)!;
+    return <div id="leiste" className="ent"><span><b>{e10(kk(ent.monatNetto, ent.preisindex))}</b> netto ab {Math.floor(ent.ab)}<br /><span className="s">{E.art === 'prozent' ? 'wird nie leer' : `reicht bis ${ent.leerAlter ?? E.bis}`}</span></span><button type="button" className="bt h" onClick={() => zeige({ entT: 'v' })}>Vergleichen</button></div>;
+  }
+  return <div id="leiste" />;
+}
+
+function Reiter({ breit, schmal }: { breit: boolean; schmal: boolean }) {
+  const { plan, ui, zeige, setBlatt } = useApp(), ergebnis = useErgebnisse(), kk = useKk();
+  const e = breit && !schmal && plan.vorsorgen.length ? ergebnis('H') : null;
+  const d = e ? r10(kk(e.wunsch, e.preisindex)) - r10(kk(e.nettoImMonat, e.preisindex)) : 0;
+  return <nav id="tabs" aria-label="Bereiche">
+    {breit && <p className="marke">Rentspannt<span className="s">dein Rentenplaner</span></p>}
+    {TABS.map(([k, t, d0]) => <button type="button" key={k} aria-current={k === ui.tab ? 'page' : undefined} onClick={() => { setBlatt(null); zeige({ tab: k, stack: [] }); }}><Icon d={d0} /><span>{t}</span></button>)}
+    {e && <div className="ks"><span className="s">Aktuell, netto ab {e.vollAlter}</span><b>{e10(kk(e.nettoImMonat, e.preisindex))}</b><span className="s">{d > 0 ? `Es fehlen ${eur(d)}` : d < 0 ? 'Wunsch erreicht' : 'Genau erreicht'}</span></div>}
+  </nav>;
+}
+
+// Desktop: Übersicht in zwei Spalten
+function UebersichtBreit({ eine }: { eine: boolean }) {
+  const t = useUebersicht();
+  if (!t) return <div className="solo"><div className="karte"><Leer /></div></div>;
+  const kopf = <section className="ab">{t.kopf}</section>;
+  return eine ? <div className="solo"><div className="sp-k">{kopf}{t.herkunft}{t.boerse}{t.luecke}{t.eink}{t.kapital}{t.entnahme}{t.est}</div></div>
+    : <div className="raster"><div className="sp-k">{kopf}{t.herkunft}{t.kapital}{t.est}</div><div className="sp-k">{t.boerse}{t.luecke}{t.eink}{t.entnahme}</div></div>;
+}
+
+// Desktop: Liste oder Einstellungen links, Ergebnis rechts
+function Breit({ fenster }: { fenster: number }) {
+  const { plan, ui, zeige } = useApp(), seite = useSeite(), basis = useEntnahmeBasis(), ergebnis = useErgebnisse();
+  const schmal = fenster < 1180, W0 = fenster - (schmal ? 76 : 216) - 16, t = ui.tab, oben = ui.stack.at(-1);
+  const karte = (s: Seite, zurueck: boolean) => <div className="karte"><div className="ph">{zurueck && <button type="button" className="bk" aria-label="Zurück" onClick={() => zeige(u => ({ stack: u.stack.slice(0, -1) }))}><Icon name="back" /></button>}<h2>{seite(s).titel}</h2><Papierkorb s={s} /></div>{seite(s).inhalt}</div>;
+  if (t === 'ov') return <main id="seite" className="ras">{oben ? <div className="solo">{karte(oben, true)}</div> : <UebersichtBreit eine={(Math.min(W0, 1300) - 76) / 2 - 42 < 325} />}</main>;
+  if (!oben && t === 'sim' && !plan.vorsorgen.length && plan.simulationen.every(istLeer)) return <main id="seite" className="ras"><div className="solo"><div className="karte"><Leer /></div></div></main>;
+  if (!oben && t === 'ent' && !ergebnis(basis).entnahme && !plan.vorsorgen.some(v => v.art === 'depot')) return <main id="seite" className="ras"><div className="solo"><div className="karte"><KeinDepot /></div></div></main>;
+  const lw = (t === 'sim' || t === 'ent' ? 412 : 372) - (fenster < 1000 ? 60 : schmal ? 28 : 0), innen = Math.min(W0 - lw - 48, 1340), zwei = innen >= 900;
+  const karten = (kinder: React.ReactNode) => <div className={`karten${zwei ? ' zwei' : ''}`}>{kinder}</div>;
+  const erste: Seite | null = plan.vorsorgen[0] ? { p: 'detail', x: plan.vorsorgen[0].id } : null;
+  const links = t === 'sim' ? <SimEinstellen breit /> : t === 'ent' ? <EntEinstellen teil="l" /> : t === 'vor' ? <ListeAktuell aktiv={(oben ?? erste)?.x} /> : <MehrSeite />;
+  const rechts = oben ? karte(oben, ui.stack.length > 1 || t === 'sim' || t === 'ent') : t === 'sim' ? karten(<SimVergleich breit />) : t === 'ent' ? karten(<><EntEinstellen teil="r" /><EntVergleich breit /></>) : t === 'vor' ? (erste ? karte(erste, false) : <div className="karte"><Leer /></div>) : karte({ p: 'neu' }, false);
+  return <main id="seite" className={`geteilt${t === 'sim' ? ' sim' : ''}`} style={{ ['--lw' as string]: `${lw}px` }}><div className="sp-l" key={`${t}l`}>{links}</div><div className="sp-r" key={`${t}r${oben?.p ?? ''}${oben?.x ?? ''}`}>{rechts}</div></main>;
+}
+
+function Geruest() {
+  const { ui, meldung, plan, zeige } = useApp(), seite = useSeite(), fenster = useFenster();
+  const breit = fenster >= 820 && !ui.start, schmal = fenster < 1180;
+  const oben: Seite = (!breit && ui.stack.at(-1)) || { p: ui.tab };
+  const unter = !breit && ui.stack.length > 0;
+  const schluessel = ui.start ? `start-${ui.start}` : `${oben.p}${oben.x ?? ''}${oben.p === 'sim' ? ui.simT : oben.p === 'ent' ? ui.entT : ''}`;
+  const main = useRef<HTMLElement>(null), stellen = useRef(new Map<string, number>());
+
+  // Jede Seite merkt sich, wie weit sie gescrollt war
+  useLayoutEffect(() => {
+    const el = main.current;
+    if (!el) return;
+    el.scrollTop = stellen.current.get(schluessel) ?? 0;
+    const merke = () => stellen.current.set(schluessel, el.scrollTop);
+    el.addEventListener('scroll', merke, { passive: true });
+    return () => el.removeEventListener('scroll', merke);
+  }, [schluessel]);
+
+  // Zurück-Taste (Browser und Android) schließt die oberste Unterseite
+  const tiefe = useRef(0);
+  useEffect(() => { if (ui.stack.length > tiefe.current) history.pushState({ tiefe: ui.stack.length }, ''); tiefe.current = ui.stack.length; }, [ui.stack.length]);
+  useEffect(() => { const f = () => { tiefe.current = Math.max(0, tiefe.current - 1); zeige(u => ({ stack: u.stack.slice(0, -1) })); }; window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f); }, [zeige]);
+
+  useEffect(() => { document.title = ui.start ? 'Rentspannt – dein Rentenplaner' : `${seite(oben).titel} · Rentspannt`; });
+
+  return <>
+    <div id="app" className={breit ? (schmal ? 'breit schmal' : 'breit') : ''}>
+      {ui.start === 'welcome' ? <><header id="kopf" style={{ display: 'none' }} /><main id="seite" ref={main}><Start /></main></>
+        : ui.start === 'wiz' ? <><header id="kopf"><h1>Assistent</h1></header><main id="seite" ref={main}><Assistent key={String(plan.vorsorgen.length)} /></main></>
+          : <><Kopf oben={oben} unter={unter} />{breit ? <Breit fenster={fenster} /> : <main id="seite" ref={main} key={schluessel} className={!unter && oben.p === 'sim' ? 'sim' : ''}>{seite(oben).inhalt}</main>}</>}
+      <div id="tw"><div id="toast" role="status">{meldung && <><span>{meldung.text}</span>{meldung.knopf && <button type="button" onClick={meldung.tun}>{meldung.knopf}</button>}</>}</div></div>
+      {!ui.start && !breit && !unter ? <Leiste /> : <div id="leiste" />}
+      {ui.start ? <nav id="tabs" /> : <Reiter breit={breit} schmal={schmal} />}
+    </div>
+    <div id="blatt"><Blaetter /></div>
+  </>;
+}
+
+export const App = () => <Anbieter><Geruest /></Anbieter>;
