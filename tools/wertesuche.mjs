@@ -11,8 +11,19 @@ export const textAus = html => html.replace(/<script[\s\S]*?<\/script>|<style[\s
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const glatt = s => s.replace(/[\s  ]+/g, ' ').trim();
 
-export async function seite(url, holen = fetch) {
-  const r = await holen(url, { headers: { 'User-Agent': 'rentspannt-wertesuche' } });
+// Die amtlichen Seiten sind von GitHub aus nicht immer sofort erreichbar: bis zu viermal mit wachsender Pause versuchen
+async function hole(url, holen, pause) {
+  for (let versuch = 1; ; versuch++) {
+    try {
+      const r = await holen(url, { headers: { 'User-Agent': 'rentspannt-wertesuche' }, signal: AbortSignal.timeout(30_000) });
+      if (r.status < 500 || versuch === 4) return r;
+    } catch (e) { if (versuch === 4) throw e; }
+    await new Promise(ok => setTimeout(ok, versuch * pause));
+  }
+}
+
+export async function seite(url, holen = fetch, pause = 10_000) {
+  const r = await hole(url, holen, pause);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   const bytes = await r.arrayBuffer(), art = r.headers.get('content-type') ?? '';

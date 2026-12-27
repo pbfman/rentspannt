@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { sucheWerte } from '../src/gesetz';
 import datei from '../werte/2027-01.json';
-import { exitCode, frageKi, suche } from '../tools/wertesuche.mjs';
+import { exitCode, frageKi, seite, suche } from '../tools/wertesuche.mjs';
 import { QUELLEN } from '../tools/quellen.mjs';
 import { neuesPaar, signiere } from '../tools/signieren.mjs';
 
@@ -23,6 +23,12 @@ describe('Wertesuche', () => {
   ])('hält bei Widerspruch an: %s', async (_, k) => { const t = await lauf('2,8', k); expect(t[0]!.ergebnis).toBe('widerspruch'); expect(exitCode(t)).toBe(20); });
   it('hält bei einem unplausiblen Sprung an', async () => expect((await lauf('26', ki(0.26, 'Der Beitragssatz beträgt 26 Prozent.')))[0]!.ergebnis).toBe('widerspruch'));
   it('veröffentlicht ohne KI nichts von selbst', async () => expect(exitCode(await lauf('2,8', null))).toBe(20));
+  it('versucht es bei kurzen Ausfällen erneut und gibt danach auf', async () => {
+    let n = 0;
+    const wackelig = (async () => { if (++n < 3) throw new TypeError('fetch failed'); return new Response('<p>da</p>'); }) as unknown as typeof fetch;
+    expect(await seite('https://example.org/', wackelig, 1)).toBe('da'); expect(n).toBe(3);
+    await expect(seite('https://example.org/', (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch, 1)).rejects.toThrow('fetch failed');
+  });
   it('meldet eine geänderte Seite statt still zu bleiben', async () => {
     const t = await suche({ werte: datei.werte, jahr: 2027, holen: (async () => new Response('<p>Ganz anderer Text</p>')) as unknown as typeof fetch, quellen });
     expect(t[0]!.ergebnis).toBe('quelle-fehlt');
