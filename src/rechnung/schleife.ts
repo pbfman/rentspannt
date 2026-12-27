@@ -449,16 +449,21 @@ export function laufe(a: Auftrag): Lauf {
       const steuerAnteil = verkaufSumme ? q.verkauf / verkaufSumme : 0;
       const steuerImSparen = q.mE ? 0 : steuerKap.tax * (i === 0 ? 1 : 0);
       const einzahlung = Math.max(0, q.sparen + q.extra - steuerImSparen);
+      // Deckt weder die Sparrate noch die Auszahlung die Steuer (Ausschüttungen, Vorabpauschale), zahlt das Depot den Rest
+      let ausDepotBezahlt = Math.max(0, steuerImSparen - q.sparen - q.extra);
       const dy = K.depotYear(s.d, j, q.rendite, einzahlung, basiszins, {
         buyT: q.mS ? q.mS / 24 : 0.5, vpFracNew: q.mS ? (25 - q.mS) / 24 : 0.5,
         sell: q.verkauf ? { gross: q.verkauf, mode: 'newestFirst', t: verkaufsZeitpunkt(s.ab, j) } : null,
       });
       if (dy.reinvestGross > 0) K.depotBuy(s.d, dy.activeIdx, dy.reinvestGross, j);
       s.vormerk = dy.vpTaxable + dy.distTaxable;
+      const anteilig = q.mE ? steuerKap.tax * steuerAnteil * (q.verkauf ? Math.min(1, q.gezahlt / q.verkauf) : 0) : 0;
+      if (a.ziel == null && anteilig > q.gezahlt) ausDepotBezahlt += anteilig - q.gezahlt;
+      if (ausDepotBezahlt > 0) K.depotSell(s.d, ausDepotBezahlt, 'newestFirst', false);
       Z.einzahlung = q.sparen; D(id).einzahlungen += q.sparen;
       Z.stand = K.depotValue(s.d) + s.reserve;
       if (q.mE && (q.verkauf || q.wunsch)) {
-        Z.brutto = q.gezahlt; Z.steuer = steuerKap.tax * steuerAnteil * (q.verkauf ? Math.min(1, q.gezahlt / q.verkauf) : 0); monate.set(id, q.mE);
+        Z.brutto = q.gezahlt; Z.steuer = a.ziel == null ? Math.min(anteilig, q.gezahlt) : anteilig; monate.set(id, q.mE);
       }
     });
     if (plaene.some(q => q.mE)) verlauf.push({ alter, stand: plaene.reduce((s, q) => s + zeile.get(q.s.p.id)!.stand, 0), preisindex: preis });
