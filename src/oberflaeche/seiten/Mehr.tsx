@@ -10,6 +10,7 @@ import { ablage } from '../../daten/speicher';
 import { MITGELIEFERT, schluessel, sucheWerte, type Wert, type Wertedatei } from '../../gesetz';
 import { Abschnitt, Mehr as Aufklappen, PlusMarke, Segment } from '../bausteine/Basis';
 import { herunterladen } from '../datei';
+import { lies, merke, SCHUTZ, SPERRE } from '../sperre';
 import { eur, nf, pm, r10, tag } from '../format';
 import { ergebnisVon, useApp, useBeste } from '../zustand';
 import { ANDROID, WEBSITE, WERTE_QUELLE } from '../umgebung';
@@ -126,6 +127,7 @@ export function Sicherung() {
   const laden = async (text: string, pw: string) => {
     try {
       const neu = await importiere(text, pw), alt = plan;
+      if (ANDROID) neu.einstellungen.plus = false;
       ersetze(neu); setDatei(null); zeige({ start: null, sim: neu.simulationen[0]!.id, entnahme: neu.entnahmen[0]!.id, zeigS: [], basis: 'H' });
       melde('Sicherung geladen.', 'Rückgängig', () => ersetze(alt));
     } catch (e) { melde(e instanceof Error ? e.message : 'Das hat nicht geklappt.'); }
@@ -155,6 +157,17 @@ export function Ueber() {
   </div>;
 }
 
+// Nur auf Android: Sperre und Bildschirmschutz
+function Geraet() {
+  const [sperre, setSperre] = useState(() => lies(SPERRE, '0')), [schutz, setSchutz] = useState(() => lies(SCHUTZ, 'an') === 'an');
+  return <Abschnitt titel="Schutz auf diesem Gerät">
+    <div className="fe"><label className="la" htmlFor="sperre">App-Sperre</label><select id="sperre" value={sperre} onChange={e => { setSperre(e.target.value); merke(SPERRE, e.target.value); }}>
+      <option value="0">sofort</option><option value="1">nach 1 Minute</option><option value="5">nach 5 Minuten</option><option value="15">nach 15 Minuten</option><option value="aus">aus</option></select></div>
+    <div className="fe"><span className="la">Vorschau und Screenshots ausblenden</span><button type="button" className="sc2" role="switch" aria-checked={schutz} aria-label="Vorschau und Screenshots ausblenden" onClick={() => { setSchutz(!schutz); merke(SCHUTZ, schutz ? 'aus' : 'an'); void import('../geraet').then(g => g.sichtschutz(!schutz)); }} /></div>
+    <p className="s">Die Sperre nutzt Fingerabdruck, Gesicht oder die Geräte-PIN. Ohne Gerätesperre kann sie nicht greifen.</p>
+  </Abschnitt>;
+}
+
 export function MehrSeite() {
   const { plan, aendere, zeige, setBlatt, speicherFehler } = useApp();
   const push = (p: string) => zeige(u => ({ stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p }] }));
@@ -170,6 +183,7 @@ export function MehrSeite() {
       <button type="button" className="lk" onClick={() => setBlatt({ t: 'wizfrage' })}>Assistent noch einmal starten</button>
       <button type="button" className="lk" onClick={() => push('ueber')}>Über die App</button>
     </section>
+    {ANDROID && <Geraet />}
     <Sicherung />
     <section className="ab"><button type="button" className="bt v" onClick={() => setBlatt({ t: 'alles' })}>Alle Daten löschen</button><p className="s">Rentspannt ist keine Beratung. Alle Ergebnisse sind Schätzungen ohne Gewähr.</p></section>
   </>;

@@ -1,0 +1,27 @@
+// Nur auf Android: App-Sperre, Bildschirmschutz, Teilen von Dateien und die Zurück-Taste.
+import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
+import { PrivacyScreen } from '@capacitor-community/privacy-screen';
+import { App } from '@capacitor/app';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+
+export async function teile(name: string, inhalt: string) {
+  const { uri } = await Filesystem.writeFile({ path: name, data: inhalt, directory: Directory.Cache, encoding: Encoding.UTF8 });
+  try { await Share.share({ title: name, files: [uri] }); } finally { await Filesystem.deleteFile({ path: name, directory: Directory.Cache }).catch(() => undefined); }
+}
+
+export const sichtschutz = (an: boolean) => (an ? PrivacyScreen.enable() : PrivacyScreen.disable());
+
+export async function geraetIstGesichert() { return (await BiometricAuth.checkBiometry()).deviceIsSecure; }
+
+// Fingerabdruck oder Gesicht, sonst die Geräte-PIN
+export async function entsperre(): Promise<boolean> {
+  if (!(await geraetIstGesichert())) return true;       // ohne Gerätesperre gibt es nichts zu prüfen
+  try {
+    await BiometricAuth.authenticate({ reason: 'Rentspannt entsperren', androidTitle: 'Rentspannt entsperren', allowDeviceCredential: true });
+    return true;
+  } catch { return false; }
+}
+
+export const beiWechsel = (aktiv: (an: boolean) => void) => App.addListener('appStateChange', s => aktiv(s.isActive));
+export const beiZurueck = (tief: () => boolean) => App.addListener('backButton', () => { if (tief()) history.back(); else void App.minimizeApp(); });

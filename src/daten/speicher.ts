@@ -27,7 +27,12 @@ function indexedDbAblage(): Ablage {
 
 export const fluechtigeAblage = (): Ablage => { let w: unknown; return { lies: async () => w, schreib: async x => { w = structuredClone(x); }, loesche: async () => { w = undefined; } }; };
 
-export const ablage: Ablage = typeof indexedDB === 'undefined' ? fluechtigeAblage() : indexedDbAblage();
+// Auf Android liegt der Plan in der verschlüsselten Datenbank. Die Webversion lädt diesen Teil gar nicht erst.
+const android = (): Ablage => {
+  const a = () => import('./android').then(m => m.androidAblage);
+  return { lies: async () => (await a()).lies(), schreib: async w => (await a()).schreib(w), loesche: async () => (await a()).loesche() };
+};
+export const ablage: Ablage = import.meta.env?.VITE_PLATTFORM === 'android' ? android() : typeof indexedDB === 'undefined' ? fluechtigeAblage() : indexedDbAblage();
 
 export async function ladePlan(a: Ablage = ablage): Promise<Plan | null> {
   const roh = await a.lies();

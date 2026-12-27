@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { istLeer } from '../daten/modell';
 import { Blaetter } from './Blaetter';
+import { Sperre } from './sperre';
 import { Icon, PlusMarke } from './bausteine/Basis';
 import { e10, eur, pm, r10 } from './format';
 import { platzFuerSim } from './aktionen';
@@ -154,4 +155,4 @@ function Geruest() {
   </>;
 }
 
-export const App = () => <Anbieter><Geruest /></Anbieter>;
+export const App = () => <Sperre><Anbieter><Geruest /></Anbieter></Sperre>;
