@@ -35,6 +35,7 @@ jobs:
           titel="Wertesuche: $([ "$CODE" = 10 ] && echo 'neue Werte bestätigt' || echo 'bitte ansehen')"
           gh issue list --state open --search "in:title $titel" --json number -q '.[0].number' | grep -q . || gh issue create --title "$titel" --body-file suche/bericht.md
       - name: Neue Version des Originals testweise einbauen
+        continue-on-error: true   # ein Ausfall hier darf den Rest nicht aufhalten
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
