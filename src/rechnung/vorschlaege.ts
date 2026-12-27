@@ -1,0 +1,70 @@
+import { neuesAvd, neuesDepot, type Depot, type Plan } from '../daten/modell';
+import { mitBeginn, nettoKostenBav, simulationAus, type Aenderung, type Aufteilung, type BesteAufteilung, type Vorschlag } from './heute';
+import { auftrag, entnahmeVon } from './auftrag';
+import { lage } from '../daten/welt';
+import { laufe, weltAufbauen } from './schleife';
+
+const real = (netto: number, preis: number) => netto / preis;
+const de = (x: number) => Math.round(x).toLocaleString('de-DE');
+
+// Netto in heutiger Kaufkraft, wenn nur diese Änderung gilt. Rechnet ohne Rechenweg, deshalb schnell.
+function pruefer(plan: Plan, entnahme: number, heute: string) {
+  const welt = weltAufbauen(plan.ich, plan.gesetz);
+  return (a: Aenderung | null) => {
+    const p = a ? { ...plan, simulationen: [simulationAus(a)] } : plan;
+    const r = laufe(auftrag(p, lage(p, a ? 'J' : 'aktuell'), entnahmeVon(p, entnahme), heute, welt));
+    const z = r.jahre[r.vollIndex]!;
+    return { netto: real(z.netto, z.preisindex), alter: z.alter };
+  };
+}
+
+export function vorschlaege(plan: Plan, entnahme: number, heute: string): Vorschlag[] {
+  const netto = pruefer(plan, entnahme, heute), jetzt = netto(null), aktiv = plan.vorsorgen.filter(v => !v.aus);
+  if (!aktiv.length) return [];
+  const out: Vorschlag[] = [], d = aktiv.find((v): v is Depot => v.art === 'depot'), wunsch = plan.ich.wunsch;
+  const dazu = (id: Vorschlag['id'], text: string, aenderung: Aenderung) => out.push({ id, text, aenderung, netto: netto(aenderung).netto });
+  if (d && wunsch > jetzt.netto) {
+    const mit = (m: number): Aenderung => ({ ich: {}, dazu: [], vorsorgen: { [d.id]: { sparrate: d.sparrate + m } } });
+    if (netto(mit(3000)).netto >= wunsch) {
+      let lo = 0, hi = 3000;
+      for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (netto(mit(m)).netto < wunsch) lo = m; else hi = m; }
+      const m = Math.ceil(hi / 10) * 10;
+      dazu('sparen', `${de(m)} € mehr im Monat ins Depot`, mit(m));
+    }
+  }
+  if (!d) dazu('depot', 'Depot mit 100 € im Monat dazu', { ich: {}, vorsorgen: {}, dazu: [neuesDepot({ id: 'vorschlag-depot', beginn: jetzt.alter })] });
+  if (!aktiv.some(v => v.art === 'avd')) dazu('avd', 'Altersvorsorgedepot mit 150 € im Monat dazu', { ich: {}, vorsorgen: {}, dazu: [neuesAvd({ id: 'vorschlag-avd', beginn: Math.min(70, Math.max(65, jetzt.alter)) })] });
+  if (jetzt.alter <= 69) {
+    const a = Math.min(70, jetzt.alter + 3);
+    dazu('spaeter', `Alles erst ab ${a} statt ab ${jetzt.alter}`, { ich: {}, dazu: [], vorsorgen: mitBeginn(aktiv, a) });
+  }
+  return out;
+}
+
+// Gleicher Netto-Aufwand, anders verteilt: Rastersuche über AVD und betriebliche Altersvorsorge, der Rest ins Depot
+export function besteAufteilung(plan: Plan, entnahme: number, heute: string): BesteAufteilung | null {
+  const aktiv = plan.vorsorgen.filter(v => !v.aus), d = aktiv.find((v): v is Depot => v.art === 'depot');
+  if (!d) return null;
+  const b = aktiv.find(v => v.art === 'betrieblich'), a = aktiv.find(v => v.art === 'avd');
+  const eigen = b?.art === 'betrieblich' ? b.eigen : 0, quote = b?.art === 'betrieblich' && b.eigen ? b.zuschuss / b.eigen : 0.15;
+  const faktor = nettoKostenBav(plan, eigen || 100);
+  const budget = Math.round(d.sparrate + (a?.art === 'avd' ? a.beitrag : 0) + eigen * faktor);
+  const netto = pruefer(plan, entnahme, heute);
+  const aenderung = (xa: number, xb: number): Aenderung & { teile: Omit<Aufteilung, 'netto'> } => {
+    const depot = Math.max(0, Math.round(budget - xa - xb)), e = b ? Math.round(xb / faktor / 5) * 5 : 0, z = Math.round(e * quote);
+    const vorsorgen: Aenderung['vorsorgen'] = { [d.id]: { sparrate: depot } };
+    if (b) vorsorgen[b.id] = { eigen: e, zuschuss: z };
+    if (a) vorsorgen[a.id] = { beitrag: xa };
+    return { ich: {}, vorsorgen, dazu: !a && xa ? [neuesAvd({ id: 'beste-avd', beitrag: xa })] : [], teile: { depot, avd: xa, bavEigen: e, bavGesamt: e + z } };
+  };
+  const bewerte = (xa: number, xb: number) => { const x = aenderung(xa, xb); return { ...x.teile, netto: netto(x).netto, aenderung: x }; };
+  const schritt = budget > 400 ? 25 : 10, liste: ReturnType<typeof bewerte>[] = [];
+  for (let xa = 0; xa <= Math.min(budget, 570); xa += schritt) for (let xb = 0; xb <= (b ? Math.min(budget - xa, 338 * faktor) : 0); xb += schritt) liste.push(bewerte(xa, xb));
+  const beste = liste.reduce((x, y) => (y.netto > x.netto ? y : x));
+  const ohne = ({ aenderung: _, ...t }: ReturnType<typeof bewerte>): Aufteilung => t;
+  return {
+    budget, anzahl: liste.length, beste: ohne(beste), nurDepot: ohne(bewerte(0, 0)),
+    jetzt: { depot: d.sparrate, avd: a?.art === 'avd' ? a.beitrag : 0, bavEigen: eigen, bavGesamt: b?.art === 'betrieblich' ? b.eigen + b.zuschuss : 0, netto: netto(null).netto },
+    aenderung: { ich: {}, vorsorgen: beste.aenderung.vorsorgen, dazu: beste.aenderung.dazu, name: 'Beste Aufteilung' },
+  };
+}

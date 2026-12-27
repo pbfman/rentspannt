@@ -1,0 +1,99 @@
+// Die eine Tür zwischen Oberfläche und Rechnung.
+import { lage } from '../daten/welt';
+import type { Plan, Welt } from '../daten/modell';
+import { auftrag, entnahmeVon } from './auftrag';
+import type { Ergebnis, Posten, Spanne } from './ergebnis';
+import { quantil, zufallsreihen } from './finanz';
+import { rechenweg } from './rechenweg';
+import { laufe, type Auftrag, type Lauf } from './schleife';
+import { isoDatum } from './zeit';
+
+export * from './ergebnis';
+export { bisherigeRendite, hochgerechnet, monatszins, rateAufbrauchen, rateErhalten, spaeterWert } from './finanz';
+export { grenzen, rentenart, type Grenzen } from './rente';
+export { alterAm, beginnMonat, isoDatum, monateZwischen, monatVon } from './zeit';
+export { lage } from '../daten/welt';
+export { nettoHeute, nettoKostenBav, mitBeginn, type Aenderung, type Aufteilung, type BesteAufteilung, type Vorschlag } from './heute';
+export { vorschlaege, besteAufteilung } from './vorschlaege';
+
+export const ANZAHL_VERLAEUFE = 500;
+export const heuteIso = () => isoDatum(new Date());
+
+function ergebnis(plan: Plan, a: Auftrag, r: Lauf, mitRechenweg: boolean): Ergebnis {
+  const voll = r.jahre[r.vollIndex]!, preis = voll.preisindex;
+  const posten: Posten[] = a.vorsorgen.filter(v => !(v.art === 'riester' && v.verwendung === 'uebertragen')).map(v => {
+    const z = voll.posten.find(p => p.id === v.id)!, d = r.detail.get(v.id)!;
+    let sicher = 0;
+    if (v.art === 'gesetzlich') sicher = z.netto;
+    else if (v.art === 'betrieblich' && z.brutto > 0) sicher = z.netto * Math.min(1, d.garantiert / z.brutto);
+    else if (v.art === 'einnahme') sicher = z.netto;
+    const beginn = v.art === 'gesetzlich' && r.rente ? r.rente.ab : v.art === 'depot' ? (a.entnahme.ab ?? v.beginn) : v.beginn;
+    return { id: v.id, art: v.art, name: v.name, beginn: Math.max(beginn, r.alterHeute), brutto: z.brutto, krankenkasse: z.krankenkasse, steuer: z.steuer, netto: z.netto, sicher, kapital: v.art === 'depot' ? kapitalBei(r, v.id, Math.max(beginn, r.alterHeute)) : d.kapitalBeginn };
+  });
+  const summe = (k: 'netto' | 'brutto' | 'steuer' | 'krankenkasse' | 'sicher' | 'kapital') => posten.reduce((s, p) => s + p[k], 0);
+  const wunsch = a.ich.wunsch * preis, netto = summe('netto');
+  let entnahme: Ergebnis['entnahme'] = null;
+  if (r.entnahme) {
+    const depotIds = new Set(a.vorsorgen.filter(v => v.art === 'depot').map(v => v.id));
+    // erstes volles Entnahmejahr
+    const i = r.jahre.findIndex(x => x.alter > r.entnahme!.ab && x.posten.some(p => depotIds.has(p.id) && p.brutto > 0));
+    const z = i >= 0 ? r.jahre[i]! : voll, teile = z.posten.filter(p => depotIds.has(p.id));
+    const f = r.entnahme.preisindex / z.preisindex;
+    entnahme = { ...r.entnahme, monatBrutto: teile.reduce((s, p) => s + p.brutto, 0) * f, monatNetto: teile.reduce((s, p) => s + p.netto, 0) * f };
+  }
+  const e: Ergebnis = {
+    alterHeute: r.alterHeute, vollAlter: voll.alter, preisindex: preis, nettoImMonat: netto, bruttoImMonat: summe('brutto'), steuer: summe('steuer'), krankenkasse: summe('krankenkasse'),
+    sicher: summe('sicher'), wunsch, luecke: wunsch - netto, kapital: summe('kapital'), posten, jahre: r.jahre, einmalig: r.einmalig, rente: r.rente, entnahme, arbeitBis: r.arbeitBis, rechenweg: {}, hinweise: r.hinweise,
+  };
+  if (mitRechenweg) e.rechenweg = rechenweg(plan, a, r, e);
+  return e;
+}
+
+const kapitalBei = (r: Lauf, id: string, alter: number) => {
+  const i = r.jahre.findIndex(x => x.alter >= alter);
+  return i > 0 ? r.jahre[i - 1]!.posten.find(p => p.id === id)?.stand ?? 0 : r.detail.get(id)!.stand0;
+};
+
+export function rechne(plan: Plan, welt: Welt, entnahme: number, heute: string = heuteIso()): Ergebnis {
+  const a = auftrag(plan, lage(plan, welt), entnahmeVon(plan, entnahme), heute);
+  return ergebnis(plan, a, laufe(a), true);
+}
+
+// Schlecht, gut und Trefferquote über alle Börsenverläufe
+export function spanne(plan: Plan, welt: Welt, entnahme: number, heute: string = heuteIso(), anzahl = ANZAHL_VERLAEUFE): Spanne {
+  const l = lage(plan, welt), E = entnahmeVon(plan, entnahme), a = auftrag(plan, l, E, heute), erwartet = laufe(a);
+  const M = zufallsreihen(anzahl, 160).map(z => laufe({ ...a, zufall: z }));
+  const vi = erwartet.vollIndex, voll = erwartet.jahre[vi]!, netto = M.map(r => r.jahre[vi]!.netto);
+  const wunsch = l.ich.wunsch * voll.preisindex;
+  const band = (wert: (r: Lauf, i: number) => number) => erwartet.jahre.map((j, i) => { const s = M.map(r => wert(r, i)); return { alter: j.alter, unten: quantil(s, 0.1), oben: quantil(s, 0.9) }; });
+  const rang = netto.map((v, i) => [v, i] as const).sort((x, y) => x[0] - y[0]);
+  const bei = (p: number) => M[rang[Math.floor(p * (rang.length - 1))]![1]]!.jahre[vi]!.posten.map(q => ({ id: q.id, netto: q.netto }));
+  const depotIds = new Set(l.vorsorgen.filter(v => v.art === 'depot').map(v => v.id));
+  return {
+    schlecht: quantil(netto, 0.1), gut: quantil(netto, 0.9),
+    treffer: Math.round(netto.filter(x => x >= wunsch - 0.005).length / M.length * 100),
+    reicht: Math.round(M.filter(r => !r.entnahme || r.entnahme.leerAlter === null).length / M.length * 100),
+    jahre: band((r, i) => r.jahre[i]!.netto),
+    kapital: band((r, i) => r.jahre[i]!.posten.reduce((s, p) => s + p.stand, 0)),
+    depot: band((r, i) => r.jahre[i]!.posten.reduce((s, p) => s + (depotIds.has(p.id) ? p.stand : 0), 0)),
+    postenSchlecht: bei(0.1), postenGut: bei(0.9),
+    bruttoSchlecht: Object.fromEntries(voll.posten.map((p, k) => [p.id, quantil(M.map(r => r.jahre[vi]!.posten[k]!.brutto), 0.1)])),
+    tragbar: tragbar(a),
+  };
+}
+
+// Höchste feste Rate (in heutiger Kaufkraft), mit der das Depot bis zum gewählten Alter reicht
+function tragbar(a: Auftrag): number {
+  if (!a.vorsorgen.some(v => v.art === 'depot')) return 0;
+  const reicht = (betrag: number) => laufe({ ...a, entnahme: { ...a.entnahme, art: 'fest', betrag, barreserve: 0 } }).entnahme!.leerAlter === null;
+  let lo = 0, hi = 50_000;
+  for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (reicht(m)) lo = m; else hi = m; }
+  return lo;
+}
+
+// Höchstes Netto, bei dem das Depot genau aufgeht. Nur für die Gegenprobe zum Original.
+export function hoechstesZiel(a: Auftrag): number {
+  let lo = 0, hi = 30_000;
+  for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (laufe({ ...a, ziel: m }).entnahme!.leerAlter !== null) hi = m; else lo = m; }
+  return lo;
+}

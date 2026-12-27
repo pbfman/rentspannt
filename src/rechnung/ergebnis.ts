@@ -1,0 +1,56 @@
+import type { Art } from '../daten/modell';
+import type { Grenzen, Rentenbeginn } from './rente';
+
+export interface PostenJahr {
+  id: string; einzahlung: number; zulage: number; stand: number;          // je Jahr bzw. Stand am Jahresende
+  brutto: number; krankenkasse: number; steuer: number; netto: number;    // im Monat
+}
+export interface Jahr { jahr: number; alter: number; preisindex: number; posten: PostenJahr[]; netto: number; brutto: number }
+
+export interface Posten {
+  id: string; art: Art; name: string; beginn: number;
+  brutto: number; krankenkasse: number; steuer: number; netto: number; sicher: number;   // im Monat, im Jahr „alles läuft“
+  kapital: number;                                                                      // angespart zum Beginn
+}
+export interface Einmalig { id: string; name: string; alter: number; preisindex: number; brutto: number; steuer: number; krankenkasse: number; netto: number; insDepot: boolean }
+
+export type Herkunft = 'eingabe' | 'geschaetzt' | 'gesetz' | 'annahme' | 'gerechnet';
+export interface Schritt { label: string; wert: string; formel: string; herkunft: Herkunft; feld?: string; quelle?: string; summe?: boolean }
+
+export interface Rente extends Rentenbeginn { ab: number; wunsch: number; versicherungsjahre: number; punkte: number; grenzen: Grenzen }
+export interface EntnahmeErgebnis {
+  ab: number; kapital: number; preisindex: number; monatBrutto: number; monatNetto: number;
+  leerAlter: number | null; bis: number; verlauf: { alter: number; stand: number; preisindex: number }[];
+}
+
+export interface Ergebnis {
+  alterHeute: number;
+  vollAlter: number;                 // ab diesem Alter läuft alles
+  preisindex: number;                // Preisniveau im Jahr „alles läuft“, für heutige Kaufkraft teilen
+  nettoImMonat: number; bruttoImMonat: number; steuer: number; krankenkasse: number;
+  sicher: number;
+  wunsch: number;                    // Wunschbetrag in Preisen dieses Jahres
+  luecke: number;                    // Wunsch minus Netto, negativ heißt Reserve
+  kapital: number;
+  posten: Posten[];
+  jahre: Jahr[];
+  einmalig: Einmalig[];
+  rente: Rente | null;
+  entnahme: EntnahmeErgebnis | null;
+  arbeitBis: number;
+  rechenweg: Record<string, Schritt[]>;
+  hinweise: string[];
+}
+
+export interface Spanne {
+  schlecht: number; gut: number;                // Netto im Monat, zehn von hundert sind schlechter bzw. besser
+  treffer: number;                              // von 100 Verläufen erreichen den Wunsch
+  reicht: number;                               // von 100 Verläufen zahlen die volle Rate bis zum gewählten Alter
+  jahre: { alter: number; unten: number; oben: number }[];
+  kapital: { alter: number; unten: number; oben: number }[];
+  depot: { alter: number; unten: number; oben: number }[];
+  postenSchlecht: { id: string; netto: number }[];
+  postenGut: { id: string; netto: number }[];
+  bruttoSchlecht: Record<string, number>;
+  tragbar: number;                              // höchste feste Monatsrate, die bei gleichmäßiger Rendite reicht
+}

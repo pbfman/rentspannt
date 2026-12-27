@@ -709,6 +709,54 @@
    "geprueftAm": "2026-12-27",
    "erklaerung": "Kostengrenze für das Standarddepot.",
    "erklaerungVon": "ki"
+  },
+  {
+   "id": "alv.beitragssatz",
+   "jahr": 2026,
+   "wert": 0.026,
+   "einheit": "Anteil",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/sgb_3/__341.html",
+   "zitat": "Der Beitragssatz beträgt 2,6 Prozent.",
+   "geprueftAm": "2026-12-27",
+   "erklaerung": "Beitrag zur Arbeitslosenversicherung, die Hälfte zahlst du.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "pv.sachsenMehr",
+   "jahr": 2026,
+   "wert": 0.005,
+   "einheit": "Anteil",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/sgb_11/__58.html",
+   "zitat": "Die in Absatz 1 genannten Beschäftigten tragen die Beiträge in Höhe von 1 vom Hundert allein",
+   "geprueftAm": "2026-12-27",
+   "erklaerung": "In Sachsen zahlen Angestellte mehr Pflegebeitrag.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "alv.beitragssatz",
+   "jahr": 2027,
+   "wert": 0.026,
+   "einheit": "Anteil",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/sgb_3/__341.html",
+   "zitat": "Der Beitragssatz beträgt 2,6 Prozent.",
+   "geprueftAm": "2026-12-27",
+   "erklaerung": "Beitrag zur Arbeitslosenversicherung, die Hälfte zahlst du.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "pv.sachsenMehr",
+   "jahr": 2027,
+   "wert": 0.005,
+   "einheit": "Anteil",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/sgb_11/__58.html",
+   "zitat": "Die in Absatz 1 genannten Beschäftigten tragen die Beiträge in Höhe von 1 vom Hundert allein",
+   "geprueftAm": "2026-12-27",
+   "erklaerung": "In Sachsen zahlen Angestellte mehr Pflegebeitrag.",
+   "erklaerungVon": "ki"
   }
  ]
 }

@@ -15,6 +15,8 @@ export interface Kern {
   incomeTax(zvE: number, L: Tarifjahr, tp: Steuerprofil): Steuer;
   kapTax(steuerpflichtig: number, verlust: number, L: Tarifjahr, zvE: number, tp: Steuerprofil, A: any, pauschbetrag?: number, t0?: number, satz?: number): { tax: number; newLoss: number };
   kapRate(kist: number): number;
+  grvYear(punkte: number, zugangsfaktor: number, jahr: number, abMonat: number, annahmen: any): number;
+  depotBuy(d: Depot, fonds: number, betrag: number, jahr: number): void;
   taxablePension(brutto: number, beginn: number, jahr: number, st: { fb: number | null }): number;
   monthsIn(jahr: number, von: number, bis: number): number;
   makeDepot(cfg: any): Depot;
