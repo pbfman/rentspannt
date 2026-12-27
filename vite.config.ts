@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
-import { kernPlugin } from './vite-kern';
+import { kernPlugin } from './vite-kern.ts';
 
 export default defineConfig({
   base: './',
