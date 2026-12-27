@@ -9,7 +9,7 @@ export const BEREICHE: Record<string, [number, number]> = {
   'rv.beitragsgrenze': [60_000, 200_000], 'rv.beitragsgrenze.knappschaft': [70_000, 250_000], 'kv.beitragsgrenze': [40_000, 150_000],
   'entgelt.durchschnitt': [30_000, 100_000], 'bezugsgroesse': [30_000, 100_000], 'rentenwert': [30, 80], 'rv.beitragssatz': [0.15, 0.30],
   'kv.allgemein': [0.1, 0.2], 'kv.zusatz': [0.005, 0.08], 'pv.beitragssatz': [0.02, 0.07], 'pv.kinderlos': [0, 0.02], 'pv.abschlagKind': [0, 0.01],
-  'bav.zuschuss': [0, 0.5], 'bav.freibetrag': [100, 500], 'bav.svfrei': [0.01, 0.1], 'bav.steuerfrei': [0.02, 0.2], 'basiszins': [-0.01, 0.1], 'sparer.pauschbetrag': [500, 5000],
+  'alv.beitragssatz': [0.01, 0.07], 'pv.sachsenMehr': [0, 0.02], 'bav.zuschuss': [0, 0.5], 'bav.freibetrag': [100, 500], 'bav.svfrei': [0.01, 0.1], 'bav.steuerfrei': [0.02, 0.2], 'basiszins': [-0.01, 0.1], 'sparer.pauschbetrag': [500, 5000],
   'teilfreistellung.aktien': [0, 0.8], 'rente.abschlagMonat': [0.001, 0.01], 'rente.zuschlagMonat': [0.001, 0.01], 'rente.regelalter': [65, 72],
   'rente.besteuerungsanteil': [0.5, 1], 'avd.zulage1': [0, 2], 'avd.zulage1Bis': [0, 2000], 'avd.zulage2': [0, 2], 'avd.foerderBis': [500, 10_000],
   'avd.mindestbeitrag': [0, 1000], 'avd.kinderzulage': [0, 2000], 'avd.hoechstbeitrag': [1000, 30_000], 'avd.auszahlungAb': [60, 70],
