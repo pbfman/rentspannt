@@ -8,6 +8,7 @@ permissions:
 jobs:
   webseite:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: veroeffentlichung
     steps:
       - uses: actions/checkout@v4
