@@ -5,5 +5,5 @@
 - [x] 11 Webseite und Docker, Website-Repo rentspannt-website
 - [x] 12 Riester, Einnahmen, Leitplanken, Ereignisse: in Rechnung und Oberfläche; Entwurf in docs/paket-12.md folgt
 - [x] 13 Vergleich mit anderen Rechnern (docs/vergleich.md)
-- [ ] 14 automatische Wertesuche
+- [x] 14 automatische Wertesuche (meldet als Issue; Signieren und Hochladen braucht Patricks Schlüssel)
 - [ ] 15 Android

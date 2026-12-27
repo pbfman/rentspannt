@@ -1,0 +1,59 @@
+# Jede Woche: neue Gesetzeswerte und neue Versionen des Rechenkerns suchen. Geändert wird nichts von selbst:
+# Funde werden als Issue gemeldet. Ohne das Geheimnis ANTHROPIC_API_KEY läuft die Suche ohne KI und kostet nichts.
+name: Wertesuche
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+jobs:
+  suchen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Gesetzeswerte
+        id: werte
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          code=0; node tools/wertesuche.mjs || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          case $code in 0|10|20) ;; *) exit $code ;; esac
+      - name: Melden
+        if: steps.werte.outputs.code != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CODE: ${{ steps.werte.outputs.code }}
+        run: |
+          titel="Wertesuche: $([ "$CODE" = 10 ] && echo 'neue Werte bestätigt' || echo 'bitte ansehen')"
+          gh issue list --state open --search "in:title $titel" --json number -q '.[0].number' | grep -q . || gh issue create --title "$titel" --body-file suche/bericht.md
+      - name: Neue Version des Originals testweise einbauen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          neu=$(node tools/kernversion.mjs)
+          [ -z "$neu" ] && exit 0
+          git clone --depth 1 https://github.com/inazr/vorsorgeplan "$RUNNER_TEMP/neu"
+          rm -rf kern/vorsorgeplan/src kern/vorsorgeplan/test
+          cp -r "$RUNNER_TEMP/neu/src" "$RUNNER_TEMP/neu/test" "$RUNNER_TEMP/neu/package.json" kern/vorsorgeplan/
+          ergebnis=bestanden; npm test > tests.log 2>&1 || ergebnis=fehlgeschlagen
+          { echo "Vorsorgeplan $neu ist erschienen. Unsere Tests damit: $ergebnis. Übernahme nur von Hand (kern/HERKUNFT.md)."; echo; echo '```'; tail -60 tests.log; echo '```'; } > kern.md
+          titel="Vorsorgeplan $neu verfügbar"
+          gh issue list --state all --search "in:title $titel" --json number -q '.[0].number' | grep -q . || gh issue create --title "$titel" --body-file kern.md
+          git checkout -- kern
+      # Ein Eintrag je Woche hält den Zeitplan aktiv (GitHub schaltet ihn sonst nach 60 Tagen Ruhe ab)
+      - name: Zuletzt geprüft
+        run: |
+          date -u +%F > werte/zuletzt-geprueft.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add werte/zuletzt-geprueft.txt
+          git diff --staged --quiet || git commit -m 'Wertesuche: zuletzt geprüft'
+          git push
