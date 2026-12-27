@@ -1,0 +1,35 @@
+# Lädt die Webversion auf das Webhosting. Läuft nur von Hand und erst, wenn die Zugangsdaten
+# als Geheimnisse hinterlegt sind (siehe docs/offene-punkte.md).
+name: Veröffentlichen
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  webseite:
+    runs-on: ubuntu-latest
+    environment: veroeffentlichung
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm test && npm run build
+        env:
+          VITE_WEBSITE: ${{ vars.WEBSITE_URL }}
+          VITE_WERTE_URL: ${{ vars.WERTE_URL }}
+          VITE_WERTE_SCHLUESSEL: ${{ vars.WERTE_SCHLUESSEL }}
+      - name: Verschlüsselt hochladen (SFTP)
+        env:
+          HOST: ${{ secrets.WEB_HOST }}
+          BENUTZER: ${{ secrets.WEB_BENUTZER }}
+          SCHLUESSEL: ${{ secrets.WEB_SSH_SCHLUESSEL }}
+          BEKANNTE_HOSTS: ${{ secrets.WEB_KNOWN_HOSTS }}
+          ZIEL: ${{ vars.WEB_ZIEL_APP }}
+        run: |
+          test -n "$HOST" -a -n "$SCHLUESSEL" -a -n "$ZIEL" || { echo 'Zugangsdaten fehlen.'; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SCHLUESSEL" > ~/.ssh/id && chmod 600 ~/.ssh/id
+          printf '%s\n' "$BEKANNTE_HOSTS" > ~/.ssh/known_hosts
+          rsync -az --delete -e 'ssh -i ~/.ssh/id' dist/ "$BENUTZER@$HOST:$ZIEL/"
