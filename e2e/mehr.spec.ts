@@ -1,0 +1,48 @@
+import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
+
+test('Neue Werte: Wirkung sehen, ablehnen und zurücknehmen', async ({ page }) => {
+  await beispiel(page);
+  await reiter(page, 'Mehr');
+  await page.getByRole('button', { name: 'Gesetze und neue Werte' }).click();
+  const haken = page.getByRole('checkbox', { name: /Beitragsgrenze Krankenkasse/ });
+  await expect(haken).toBeChecked();
+  await haken.uncheck();
+  await expect(page.getByText(/rechnet mit altem Recht/)).toBeVisible();
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  await expect(haken).toBeChecked();
+  await page.getByRole('switch', { name: 'Steuerreform 2027 mitrechnen' }).click();
+  await expect(page.getByRole('switch', { name: 'Steuerreform 2027 mitrechnen' })).toBeChecked();
+  await page.getByRole('button', { name: 'Nach neuen Werten suchen' }).click();
+  await expect(page.getByText(/noch nicht eingerichtet/)).toBeVisible();
+});
+
+test('Sicherung: speichern, alles löschen, mit Passwort wieder laden', async ({ page }) => {
+  await beispiel(page);
+  const vorher = await grosserBetrag(page);
+  await reiter(page, 'Mehr');
+  await page.getByLabel('Passwort für die Datei').fill('geheim123');
+  const [datei] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]);
+  const pfad = await datei.path();
+  await page.getByRole('button', { name: 'Alle Daten löschen' }).click();
+  await page.getByRole('button', { name: 'Endgültig löschen' }).click();
+  await page.getByRole('button', { name: /gleich zu den Details/ }).click();
+  await reiter(page, 'Mehr');
+  await page.locator('input[type=file]').setInputFiles(pfad);
+  await page.getByLabel('Diese Sicherung braucht ein Passwort').fill('geheim123');
+  await page.getByRole('button', { name: 'Öffnen' }).click();
+  await expect(page.getByText('Sicherung geladen.')).toBeVisible();
+  await reiter(page, 'Übersicht');
+  expect(await grosserBetrag(page)).toBe(vorher);
+});
+
+test('Über die App mit Lizenzen, Assistent lässt sich wiederholen', async ({ page }) => {
+  await beispiel(page);
+  await reiter(page, 'Mehr');
+  await page.getByRole('button', { name: 'Über die App' }).click();
+  await page.getByText('Vorsorgeplan', { exact: true }).click();
+  await expect(page.getByText('Stephan Ohm').first()).toBeVisible();
+  if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
+  await page.getByRole('button', { name: 'Assistent noch einmal starten' }).click();
+  await page.getByRole('button', { name: 'Mit meinen jetzigen Angaben' }).click();
+  await expect(page.getByLabel('Wann bist du geboren?')).toHaveValue('1992-03-14');
+});

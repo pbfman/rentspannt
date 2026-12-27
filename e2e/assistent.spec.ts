@@ -1,0 +1,69 @@
+import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
+
+test('Assistent: mit allem „Ja“ bis zum Ergebnis, Eingaben bleiben nach dem Neuladen', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: /Schritt für Schritt/ }).click();
+  const weiter = () => page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await page.getByLabel('Wann bist du geboren?').fill('1990-05-20');
+  await expect(page.getByText(/Jahre alt\. Reguläre Rente/)).toBeVisible();
+  await weiter();
+  await page.getByLabel('Bruttogehalt im Monat').fill('4500');
+  await weiter();
+  for (const titel of ['Gesetzliche Rente', 'Betriebliche Altersvorsorge', 'Depot', 'Altersvorsorgedepot']) {
+    await expect(page.getByRole('heading', { name: titel, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Ja', exact: true }).click();
+    await weiter();
+  }
+  await page.getByRole('button', { name: 'Ergebnis ansehen' }).click();
+  await expect(page.getByText(/netto im Monat/).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'geschätzt' })).toBeVisible();
+  const vorher = await grosserBetrag(page);
+  await page.reload();
+  await expect(page.getByText('Woher das Geld kommt')).toBeVisible();
+  expect(await grosserBetrag(page)).toBe(vorher);
+});
+
+test('Assistent: alles „Nein“ führt zu einer leeren, erklärten Übersicht', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: /Schritt für Schritt/ }).click();
+  for (let i = 0; i < 6; i++) await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await page.getByRole('button', { name: 'Ergebnis ansehen' }).click();
+  await expect(page.getByRole('heading', { name: 'Noch nichts eingetragen' })).toBeVisible();
+});
+
+test('Aktuell: ändern, Stand eintragen, Vorsorge hinzufügen und löschen', async ({ page }) => {
+  await beispiel(page);
+  await reiter(page, 'Aktuell');
+  await page.locator('.po').filter({ hasText: 'Depot' }).first().click();
+  const netto = await grosserBetrag(page);
+  await page.getByRole('button', { name: 'Sparrate im Monat mehr' }).click();
+  await page.getByLabel('Sparrate im Monat', { exact: true }).fill('600');
+  await page.getByLabel('Sparrate im Monat', { exact: true }).press('Enter');
+  await expect.poll(() => grosserBetrag(page)).not.toBe(netto);
+  await page.getByRole('button', { name: /Depotwert aktuell/ }).click();
+  await page.getByLabel('Depotwert: Betrag').fill('31000');
+  await page.getByRole('button', { name: 'Speichern' }).click();
+  await expect(page.getByRole('button', { name: /Depotwert aktuell/ })).toContainText('31.000 €');
+  if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
+  await page.getByRole('button', { name: '+ Vorsorge hinzufügen' }).click();
+  await page.getByRole('button', { name: 'Riester-Vertrag' }).click();
+  await expect(page.getByLabel('Was damit passieren soll')).toBeVisible();
+  await page.getByRole('button', { name: 'Löschen', exact: true }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Löschen', exact: true }).click();
+  await expect(page.getByText('Gelöscht.')).toBeVisible();
+});
+
+test('Über mich, Annahmen, Ereignisse und geschätzte Werte', async ({ page }) => {
+  await beispiel(page);
+  await reiter(page, 'Aktuell');
+  await page.getByRole('button', { name: /Über mich/ }).click();
+  await page.getByRole('button', { name: 'Selbstständig' }).click();
+  await expect(page.getByText('nicht mehr in die gesetzliche Rente')).toBeVisible();
+  if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
+  await page.getByRole('button', { name: /Wunsch und Annahmen/ }).click();
+  await page.getByLabel('Ereignis hinzufügen').selectOption('einmalzahlung');
+  await expect(page.getByRole('switch', { name: 'Einmalzahlung mitrechnen' })).toBeVisible();
+  if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
+  await page.getByRole('button', { name: /Werte sind geschätzt/ }).click();
+  await expect(page.getByText('Die wichtigsten zuerst.')).toBeVisible();
+});
