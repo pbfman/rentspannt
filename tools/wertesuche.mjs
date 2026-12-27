@@ -57,14 +57,17 @@ export async function frageKi(client, was, jahr, text) {
   return block ? JSON.parse(block.text) : null;
 }
 
-export async function suche({ werte, jahr, holen = fetch, ki = null, quellen = QUELLEN }) {
+export async function suche({ werte, jahr, holen = fetch, ki = null, quellen = QUELLEN, pause = 10_000 }) {
+  const tot = new Set();   // Server, die trotz aller Versuche nicht antworten: nicht für jede Seite neu warten
   const gueltig = (id, j) => werte.filter(w => w.id === id && w.jahr <= j && w.status !== 'entwurf').sort((a, b) => b.jahr - a.jahr)[0];
   const treffer = [];
   for (const q of quellen) {
     for (const j of q.jaehrlich ? [jahr, jahr + 1] : [jahr]) {
       const url = q.url(j);
       let text;
-      try { text = await seite(url, holen); } catch (e) { treffer.push({ id: q.id, jahr: j, url, ergebnis: 'quelle-fehlt', grund: String(e.message) }); continue; }
+      const server = new URL(url).host;
+      if (tot.has(server)) { treffer.push({ id: q.id, jahr: j, url, ergebnis: 'quelle-fehlt', grund: `${server} ist gerade nicht erreichbar` }); continue; }
+      try { text = await seite(url, holen, pause); } catch (e) { tot.add(server); treffer.push({ id: q.id, jahr: j, url, ergebnis: 'quelle-fehlt', grund: String(e.message) }); continue; }
       if (text === null) { if (!q.jaehrlich) treffer.push({ id: q.id, jahr: j, url, ergebnis: 'quelle-fehlt', grund: 'Seite nicht gefunden' }); continue; }
       const m = q.muster.exec(text);
       if (!m) { treffer.push({ id: q.id, jahr: j, url, ergebnis: 'quelle-fehlt', grund: 'Zahl nicht gefunden, der Text hat sich geändert' }); continue; }

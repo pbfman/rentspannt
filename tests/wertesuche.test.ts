@@ -29,6 +29,12 @@ describe('Wertesuche', () => {
     expect(await seite('https://example.org/', wackelig, 1)).toBe('da'); expect(n).toBe(3);
     await expect(seite('https://example.org/', (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch, 1)).rejects.toThrow('fetch failed');
   });
+  it('wartet bei einem ausgefallenen Server nicht für jede Seite neu', async () => {
+    let n = 0;
+    const weg = (async () => { n++; throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
+    const t = await suche({ werte: datei.werte, jahr: 2027, holen: weg, pause: 1 });
+    expect(n).toBe(4); expect(t.length).toBeGreaterThan(5); expect(exitCode(t)).toBe(20);
+  });
   it('meldet eine geänderte Seite statt still zu bleiben', async () => {
     const t = await suche({ werte: datei.werte, jahr: 2027, holen: (async () => new Response('<p>Ganz anderer Text</p>')) as unknown as typeof fetch, quellen });
     expect(t[0]!.ergebnis).toBe('quelle-fehlt');
