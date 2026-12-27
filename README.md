@@ -2,31 +2,51 @@
 
 Dein Rentenplaner: Was habe ich im Alter netto im Monat, und wie schließe ich die Lücke?
 
-Rentspannt rechnet gesetzliche Rente, betriebliche Altersvorsorge, Altersvorsorgedepot und eigenes Depot zusammen. Die App ist Open Source, braucht kein Konto und speichert alle Zahlen nur auf dem Gerät.
+Rentspannt rechnet gesetzliche Rente, betriebliche Altersvorsorge, Altersvorsorgedepot und eigenes Depot zusammen, dazu Riester und weitere Einnahmen. Die App ist Open Source, braucht kein Konto und speichert alle Zahlen nur auf dem Gerät.
 
-**Stand:** Das Projekt startet gerade. Es gibt ein Konzept, einen Klick-Prototyp und eine Machbarkeitsprobe für die Rechnung.
+## Was sie kann
+
+- Netto im Alter in heutiger Kaufkraft, nach Steuern und Krankenkasse, mit Lücke zum Wunschbetrag
+- Jeder Betrag mit Formel und Herkunft, Gesetzeswerte mit amtlicher Quelle
+- Simulationen neben den echten Daten, Entnahmearten, Crash und schwache Jahre, 500 Börsenverläufe
+- Läuft ohne Internet, hell und dunkel, am Handy und am Desktop
+
+## Selbst betreiben
+
+```bash
+docker compose up -d          # http://localhost:8080
+```
+
+Ohne Docker (Node.js ab Version 22):
+
+```bash
+npm ci
+npm run dev                   # Entwicklung
+npm run build                 # fertige Dateien in dist/
+```
+
+## Prüfen
+
+```bash
+npx playwright install chromium   # einmalig
+npm run test:alle
+```
+
+Die Rechnung wird gegen das Original von Vorsorgeplan und gegen Rechner von Finanzfluss geprüft, siehe [docs/vergleich.md](docs/vergleich.md).
 
 ## Inhalt
 
 | Ordner | Was darin liegt |
 | --- | --- |
-| `docs/umsetzung.md` | Bauplan mit Technik, Rechenregeln und Arbeitspaketen |
-| `docs/konzept.md` | Umfang, Gründe und Entscheidungen |
-| `docs/eingaben.md` | alle Felder mit Startwert und Grenzen |
-| `docs/werte-und-tests.md` | Gesetzeswerte und Testfälle |
-| `prototyp/` | Klick-Prototyp, einfach `index.html` im Browser öffnen |
+| `src/rechnung/` | eigene Jahresschleife, Entnahme, Börsenverläufe |
+| `src/gesetz/`, `werte/` | Gesetzeswerte mit Quelle, Prüfung, Signatur |
+| `src/daten/` | Datenmodell, Speicher, Export und Import |
+| `src/oberflaeche/` | Seiten, Bausteine, Diagramme, Texte |
+| `android/` | Android-Projekt, siehe [docs/android.md](docs/android.md) |
+| `tools/` | wöchentliche Wertesuche und Signatur |
 | `kern/vorsorgeplan/` | Rechenkern von Stephan Ohm, unverändert |
-| `beispiele/` | Machbarkeitsprobe zur eigenen Jahresschleife |
-| `tests/referenzfaelle.json` | nachgerechnete Testfälle |
-
-## Ausprobieren
-
-```bash
-node beispiele/jahresschleife.mjs      # Probe gegen das Original
-node tests/referenz-pruefen.mjs        # Testfälle nachrechnen
-```
-
-Beides braucht nur Node.js ab Version 20.
+| `docs/` | Bauplan, Konzept, [Entscheidungen](docs/entscheidungen.md), [offene Punkte](docs/offene-punkte.md) |
+| `prototyp/` | ursprünglicher Klick-Prototyp |
 
 ## Lizenz
 
