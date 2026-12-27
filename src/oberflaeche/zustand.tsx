@@ -1,0 +1,107 @@
+// Plan (gespeichert) und Bedienzustand (flüchtig). Ergebnisse werden nie gespeichert, sondern neu gerechnet.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MAX_ZEIGEN, neuerPlan, type Plan, type Welt } from '../daten/modell';
+import { ablage, ladePlan } from '../daten/speicher';
+import { heuteIso, rechne, type Ergebnis, type Spanne } from '../rechnung';
+import { besteImHintergrund, verlaeufe, vorschlaegeImHintergrund } from '../rechnung/hintergrund';
+import type { BesteAufteilung, Vorschlag } from '../rechnung';
+
+export type Tab = 'ov' | 'sim' | 'ent' | 'vor' | 'mehr';
+export interface Seite { p: string; x?: string }
+export interface Ui {
+  start: 'welcome' | 'wiz' | null; wizVoll: boolean; tab: Tab; stack: Seite[]; sim: string; simT: 'e' | 'v'; entnahme: number; entT: 'e' | 'v'; basis: string;
+  zeigS: string[]; zeigP: number[]; offen: Record<string, boolean>; zu: Record<string, boolean>;
+}
+export type Blatt = { t: string; k?: string; text?: string; [x: string]: unknown } | null;
+export interface Meldung { text: string; knopf?: string; tun?: () => void }
+
+interface App {
+  heute: string; plan: Plan; ui: Ui; blatt: Blatt; meldung: Meldung | null;
+  aendere(f: (entwurf: Plan) => void): void;
+  ersetze(plan: Plan): void;
+  zeige(u: Partial<Ui> | ((u: Ui) => Partial<Ui>)): void;
+  setBlatt(b: Blatt): void;
+  melde(text: string, knopf?: string, tun?: () => void): void;
+  speicherFehler: string;
+}
+
+const START: Ui = { start: 'welcome', wizVoll: false, tab: 'ov', stack: [], sim: 'A', simT: 'e', entnahme: 1, entT: 'e', basis: 'H', zeigS: [], zeigP: [1], offen: {}, zu: {} };
+const Kontext = createContext<App | null>(null);
+export const useApp = () => useContext(Kontext)!;
+
+export function Anbieter({ children }: { children: ReactNode }) {
+  const [plan, setPlan] = useState<Plan>(() => neuerPlan());
+  const [ui, setUi] = useState<Ui>(START);
+  const [blatt, setBlatt] = useState<Blatt>(null);
+  const [meldung, setMeldung] = useState<Meldung | null>(null);
+  const [geladen, setGeladen] = useState(false);
+  const [speicherFehler, setSpeicherFehler] = useState('');
+  const heute = useMemo(heuteIso, []), gespeichert = useRef<Plan | null>(null), uhr = useRef(0);
+
+  useEffect(() => {
+    ladePlan().then(p => {
+      if (p) { gespeichert.current = p; setPlan(p); if (p.vorsorgen.length) setUi(u => ({ ...u, start: null, sim: p.simulationen[0]!.id, entnahme: p.entnahmen[0]!.id, zeigS: p.simulationen.map(s => s.id).slice(0, MAX_ZEIGEN), zeigP: p.entnahmen.map(e => e.id).slice(0, MAX_ZEIGEN) })); }
+    }).catch(() => setSpeicherFehler('Gespeicherte Daten konnten nicht gelesen werden. Sie bleiben unangetastet, bis du etwas änderst.')).finally(() => setGeladen(true));
+  }, []);
+
+  useEffect(() => {
+    if (!geladen || gespeichert.current === plan) return;
+    if (!gespeichert.current && !plan.vorsorgen.length) return;   // ein leerer Startzustand überschreibt nichts
+    gespeichert.current = plan;
+    ablage.schreib(plan).catch(() => setSpeicherFehler('Deine Eingaben lassen sich gerade nicht speichern. Sichere sie unter „Mehr“ als Datei.'));
+  }, [plan, geladen]);
+
+  const aendere = useCallback((f: (p: Plan) => void) => setPlan(p => { const n = structuredClone(p); f(n); return n; }), []);
+  const zeige = useCallback((t: Partial<Ui> | ((u: Ui) => Partial<Ui>)) => setUi(u => ({ ...u, ...(typeof t === 'function' ? t(u) : t) })), []);
+  const melde = useCallback((text: string, knopf?: string, tun?: () => void) => {
+    window.clearTimeout(uhr.current); setMeldung({ text, knopf, tun }); uhr.current = window.setTimeout(() => setMeldung(null), 6000);
+  }, []);
+
+  // Verweise auf gelöschte Simulationen oder Szenarien auffangen
+  const sicher: Ui = {
+    ...ui,
+    sim: plan.simulationen.some(s => s.id === ui.sim) ? ui.sim : plan.simulationen[0]!.id,
+    entnahme: plan.entnahmen.some(e => e.id === ui.entnahme) ? ui.entnahme : plan.entnahmen[0]!.id,
+    basis: ui.basis === 'H' || plan.simulationen.some(s => s.id === ui.basis) ? ui.basis : 'H',
+  };
+  const wert: App = { heute, plan, ui: sicher, blatt, meldung, aendere, ersetze: setPlan, zeige, setBlatt, melde, speicherFehler };
+  return <Kontext.Provider value={wert}>{geladen ? children : null}</Kontext.Provider>;
+}
+
+// ── Ergebnisse ──
+const cache = new WeakMap<Plan, Map<string, Ergebnis>>();
+export function ergebnisVon(plan: Plan, welt: Welt, entnahme: number, heute: string): Ergebnis {
+  let m = cache.get(plan);
+  if (!m) cache.set(plan, (m = new Map()));
+  const k = `${welt}.${entnahme}.${heute}`;
+  let e = m.get(k);
+  if (!e) m.set(k, (e = rechne(plan, welt, entnahme, heute)));
+  return e;
+}
+export function useErgebnisse() {
+  const { plan, heute, ui } = useApp();
+  return useCallback((z: string, entnahme: number = ui.entnahme) => ergebnisVon(plan, z === 'H' ? 'aktuell' : (z as Welt), entnahme, heute), [plan, heute, ui.entnahme]);
+}
+
+// Lange Rechnungen: der letzte Stand bleibt sichtbar, bis der neue da ist
+function useLangsam<T>(f: () => Promise<T>, abhaengig: unknown[]): T | null {
+  const [wert, setWert] = useState<T | null>(null);
+  useEffect(() => {
+    let aktuell = true;
+    const t = window.setTimeout(() => { f().then(w => { if (aktuell) setWert(() => w); }).catch(e => console.error(e)); }, 60);
+    return () => { aktuell = false; window.clearTimeout(t); };
+  }, abhaengig);   // eslint-disable-line react-hooks/exhaustive-deps
+  return wert;
+}
+export function useSpannen(welten: string[], entnahme: number): Record<string, Spanne> {
+  const { plan, heute } = useApp();
+  return useLangsam(async () => Object.fromEntries(await Promise.all(welten.map(async z => [z, await verlaeufe(plan, z === 'H' ? 'aktuell' : (z as Welt), entnahme, heute)] as const))), [plan, heute, welten.join(), entnahme]) ?? {};
+}
+export const useVorschlaege = (): Vorschlag[] | null => { const { plan, heute, ui } = useApp(); return useLangsam(() => vorschlaegeImHintergrund(plan, ui.entnahme, heute), [plan, heute, ui.entnahme]); };
+export const useBeste = (): BesteAufteilung | null => { const { plan, heute, ui } = useApp(); return useLangsam(() => besteImHintergrund(plan, ui.entnahme, heute), [plan, heute, ui.entnahme]); };
+
+// Betrag in der gewählten Sicht: heutige Kaufkraft oder wie später auf dem Konto
+export function useKk() {
+  const { plan } = useApp();
+  return useCallback((betrag: number, preisindex: number) => (plan.einstellungen.kaufkraft ? betrag / preisindex : betrag), [plan.einstellungen.kaufkraft]);
+}

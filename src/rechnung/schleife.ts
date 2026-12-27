@@ -488,7 +488,7 @@ export function laufe(a: Auftrag): Lauf {
   return {
     jahre, einmalig, rente, detail, alterHeute, hinweise, steuerVoll,
     vollIndex: Math.max(0, jahre.findIndex(x => x.jahr === vollJahr)),
-    arbeitBis: (arbeitEnde - monatVon(ich.geburtsdatum)) / 12,
+    arbeitBis: ich.arbeitBis ?? (rente ? rente.ab : Math.floor((arbeitEnde - monatVon(ich.geburtsdatum)) / 12)),
     entnahme: dep.length ? { ab: entAbAlter, kapital: entKapital, preisindex: entPreis, leerAlter: entLeer, bis: E.bis, verlauf } : null,
   };
 }

@@ -1,0 +1,138 @@
+import { istLeer, MAX_PLAENE, MAX_ZEIGEN, type Vorsorge } from '../../daten/modell';
+import { Abschnitt, Icon, Klappe, Muster, PlusMarke } from '../bausteine/Basis';
+import { Diagramm, Legende } from '../bausteine/Diagramm';
+import { Feld } from '../bausteine/Feld';
+import { FARBE, LANG } from '../felder';
+import { eur, nf, r10 } from '../format';
+import { beitragVon, entnahmeName, simName, stilS } from '../namen';
+import { alleVon, setze } from '../pfade';
+import { useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
+import { Balken } from './Balken';
+import { Vorschlaege } from './gemeinsam';
+import { Leer } from './Leer';
+import { Felder } from './Posten';
+import { Waehler } from './Waehler';
+
+function Karte({ z, v }: { z: string; v: Vorsorge }) {
+  const { plan, ui, zeige, aendere, melde } = useApp();
+  const s = plan.simulationen.find(x => x.id === z)!, offen = !!ui.offen[`p${v.id}`], nurSim = s.dazu.some(x => x.id === v.id), an = !v.aus;
+  const neu = nurSim || !!s.vorsorgen[v.id];
+  const kurz = v.art === 'gesetzlich' ? `${eur(v.rente)} laut Rentenbrief, ab ${v.beginn}` : `${eur(beitragVon(v))} im Monat, ab ${v.beginn}`;
+  const auf = () => zeige(u => ({ offen: { ...u.offen, [`p${v.id}`]: !offen } }));
+  return <div className={`ka${neu ? ' neu' : ''}`}>
+    <div className="kh">
+      <button type="button" aria-expanded={offen} onClick={auf}><b>{v.name}</b><br /><span className="s">{nurSim ? 'nur simuliert, ' : ''}{an ? kurz : 'ausgeblendet'}</span></button>
+      <button type="button" className="sc2" role="switch" aria-checked={an} aria-label={`${v.name} mitrechnen`} onClick={() => aendere(p => setze(p, `${z}.post.${v.id}.aus`, an))} />
+      <button type="button" className="pf" aria-label={`Details ${v.name}`} aria-expanded={offen} onClick={auf}>{offen ? '▴' : '▾'}</button>
+    </div>
+    {offen && <div className="in"><Felder z={z} v={v} />{nurSim && <button type="button" className="tx" onClick={() => {
+      const alt = structuredClone(s);
+      aendere(p => { const x = p.simulationen.find(q => q.id === z)!; x.dazu = x.dazu.filter(q => q.id !== v.id); delete x.vorsorgen[v.id]; });
+      melde('Aus der Simulation genommen.', 'Rückgängig', () => aendere(p => { p.simulationen = p.simulationen.map(q => (q.id === z ? alt : q)); }));
+    }}><Icon name="weg" />Aus der Simulation nehmen</button>}</div>}
+  </div>;
+}
+
+export function SimEinstellen({ breit }: { breit: boolean }) {
+  const { plan, ui, setBlatt, zeige } = useApp(), z = ui.sim, s = plan.simulationen.find(x => x.id === z)!;
+  return <>
+    <Waehler k="S" stil={stilS(z)} titel={`Simulation ${z}`} name={simName(plan, s)} />
+    {istLeer(s) && !breit && <Abschnitt titel="Womit möchtest du anfangen?"><Vorschlaege /></Abschnitt>}
+    <Klappe k="sp" titel="Deine Vorsorge">
+      <p className="s">Aufklappen und ändern. Gestrichelt heißt: anders als aktuell.</p>
+      {alleVon(plan, z).map(v => <Karte key={v.id} z={z} v={v} />)}
+      <button type="button" className="bt v d" onClick={() => setBlatt({ t: 'posten', k: z })}>+ Vorsorge dazustellen</button>
+    </Klappe>
+    <Klappe k="sa" titel="Arbeit und Annahmen"><Feld pfad={`${z}.ich.arbeitBis`} /><Feld pfad={`${z}.ich.brutto`} /><Feld pfad={`${z}.ich.inflation`} /></Klappe>
+    <section className="ab"><button type="button" className="lk" onClick={() => (plan.einstellungen.plus ? zeige(u => ({ stack: [...u.stack, { p: 'best' }] })) : setBlatt({ t: 'plus', text: 'Die App probiert selbst durch, wie viel in Depot, AVD und betrieblicher Altersvorsorge am meisten bringt.' }))}>
+      <span>Beste Aufteilung finden {!plan.einstellungen.plus && <PlusMarke />}<br /><span className="s">Depot, AVD und betriebliche Altersvorsorge automatisch verteilen</span></span></button></section>
+  </>;
+}
+
+export function SimVergleich({ breit }: { breit: boolean }) {
+  const { plan, ui, zeige, setBlatt, melde } = useApp(), ergebnis = useErgebnisse(), kk = useKk();
+  const belegt = plan.simulationen.filter(s => !istLeer(s));
+  const zs = (ui.zeigS.length ? ui.zeigS : belegt.map(s => s.id)).filter(i => belegt.some(s => s.id === i)).slice(0, MAX_ZEIGEN);
+  const ids = ['H', ...zs], spannen = useSpannen(ids, ui.entnahme);
+  if (!belegt.length) return <>
+    <section className="ab oz"><h2>Noch nichts zu vergleichen</h2><p>{breit ? 'Ändere links etwas oder nimm einen Vorschlag. Das Ergebnis erscheint sofort hier.' : 'Lege eine Simulation an. Dann siehst du sie hier neben deinem aktuellen Stand.'}</p></section>
+    <Abschnitt titel="Zum Beispiel"><Vorschlaege /></Abschnitt>
+  </>;
+  const C = Object.fromEntries(ids.map(i => [i, ergebnis(i)])), H = C.H!, nm = (i: string) => (i === 'H' ? 'Aktuell' : i);
+  const real = (i: string, x: number) => kk(x, C[i]!.preisindex), z = (i: string, x: number) => nf(r10(real(i, x)));
+  const mx = Math.max(H.wunsch / H.preisindex, ...ids.map(i => C[i]!.nettoImMonat / C[i]!.preisindex)) * 1.03;
+  const gm = Math.max(H.wunsch / H.preisindex, ...ids.map(i => (spannen[i]?.gut ?? C[i]!.nettoImMonat) / C[i]!.preisindex)) * 1.03;
+  const pc = (i: string, x: number) => x / C[i]!.preisindex / gm * 100;
+  const zeile = (t: string, f: (i: string) => React.ReactNode) => <tr><td>{t}</td>{ids.map(i => <td key={i}>{f(i)}</td>)}</tr>;
+  const legende = ids.map(i => ({ n: nm(i), ...stilS(i), linie: true }));
+  const da = ids.filter(i => C[i]!.posten.length), mitDepot = ids.filter(i => C[i]!.entnahme);
+  const jahre = (i: string) => C[i]!.jahre.filter(j => j.alter >= C[i]!.vollAlter - 8);
+  const E = plan.entnahmen.find(e => e.id === ui.entnahme)!;
+  const umschalten = (id: string) => {
+    if (zs.includes(id)) return zeige({ zeigS: zs.filter(x => x !== id) });
+    if (zs.length >= MAX_ZEIGEN) return melde(`Bis zu ${MAX_ZEIGEN} nebeneinander. Blende zuerst eine Linie aus.`);
+    zeige({ zeigS: [...zs, id].sort() });
+  };
+  return <>
+    <section className="ab oz">
+      {breit && <h2>Aktuell und Simulationen im Vergleich</h2>}
+      <div className="lg">
+        <button type="button" role="checkbox" aria-checked="true" disabled><Muster s={stilS('H')} /><span>Aktuell</span><b>{z('H', H.nettoImMonat)} €</b></button>
+        {belegt.map(s => <button type="button" role="checkbox" key={s.id} aria-checked={zs.includes(s.id)} onClick={() => umschalten(s.id)}><Muster s={stilS(s.id)} /><span>{s.id}: {simName(plan, s)}</span><b>{nf(r10(kk(ergebnis(s.id).nettoImMonat, ergebnis(s.id).preisindex)))} €</b></button>)}
+      </div>
+      {plan.einstellungen.plus ? <p className="s">{plan.simulationen.length} von {MAX_PLAENE} Simulationen angelegt, bis zu {MAX_ZEIGEN} zeigen wir nebeneinander.</p>
+        : <button type="button" className="lk" onClick={() => setBlatt({ t: 'plus', text: `Kostenlos gibt es eine Simulation, die du mit „Aktuell“ vergleichst. Mit Plus legst du bis zu ${MAX_PLAENE} an und siehst bis zu ${MAX_ZEIGEN} nebeneinander.` })}><span>Weitere Simulationen daneben legen <PlusMarke /></span></button>}
+    </section>
+    <Abschnitt titel="Netto im Monat">
+      {ids.map(i => <div className="vb" key={i}><span><Muster s={stilS(i)} /><span className="s">{nm(i)}</span></span><Balken posten={C[i]!.posten.map(p => ({ ...p, netto: p.netto / C[i]!.preisindex }))} mx={mx} wunsch={C[i]!.wunsch / C[i]!.preisindex} /><b>{z(i, C[i]!.nettoImMonat)} €</b></div>)}
+      <Legende liste={[...new Set(ids.flatMap(i => C[i]!.posten.map(p => p.art)))].map(a => ({ n: LANG[a]!, f: FARBE[a]! }))} />
+    </Abschnitt>
+    <Abschnitt titel="Wenn die Börse schwankt" info="boerse">
+      <p className="s">Netto in € im Monat.</p>
+      {ids.map(i => { const v = spannen[i], c = C[i]!; if (!v) return <p className="s" key={i} role="status">{nm(i)}: wird gerechnet …</p>; return <div className="bo" key={i} style={{ ['--f' as string]: `var(${stilS(i).f})` }}>
+        <div className="row"><span className="ti"><Muster s={stilS(i)} /><b>{nm(i)}</b></span><span className="s">reicht in {v.treffer} von 100</span></div>
+        <div className="bb" role="img" aria-label={`Schlecht ${z(i, v.schlecht)}, erwartet ${z(i, c.nettoImMonat)}, gut ${z(i, v.gut)} Euro`}>
+          <i className="si" style={{ width: `${pc(i, c.sicher)}%` }} /><i className="sp" style={{ left: `${pc(i, v.schlecht)}%`, width: `${pc(i, v.gut - v.schlecht)}%` }} /><i className="er" style={{ left: `${pc(i, c.nettoImMonat)}%` }} /><i className="wu" style={{ left: `${pc(i, c.wunsch)}%` }} />
+        </div>
+        <div className="bz"><span>schlecht <b>{z(i, v.schlecht)}</b></span><span>erwartet <b>{z(i, c.nettoImMonat)}</b></span><span>gut <b>{z(i, v.gut)}</b></span></div>
+      </div>; })}
+      <div className="ml"><span><i style={{ background: 'var(--edge)' }} />sicher</span><span><i style={{ background: 'var(--s1)', width: 22 }} />schlecht bis gut</span><span><i className="ek" />erwartet</span><span><i style={{ background: 'var(--ab)', width: 4 }} />Wunsch</span></div>
+    </Abschnitt>
+    <Abschnitt titel="Zahlen nebeneinander"><div className="sc"><table><thead><tr><th />{ids.map(i => <th key={i}><Muster s={stilS(i)} />{nm(i)}</th>)}</tr></thead><tbody>
+      {zeile('Netto, €', i => z(i, C[i]!.nettoImMonat))}
+      {zeile('Unterschied, €', i => { if (i === 'H') return '–'; const d = r10(real(i, C[i]!.nettoImMonat)) - r10(real('H', H.nettoImMonat)); return (d >= 0 ? '+' : '') + nf(d); })}
+      {zeile('Sicher, €', i => z(i, C[i]!.sicher))}
+      {zeile('Schlecht, €', i => (spannen[i] ? z(i, spannen[i]!.schlecht) : '…'))}
+      {zeile('Gut, €', i => (spannen[i] ? z(i, spannen[i]!.gut) : '…'))}
+      {zeile('Kapital, T€', i => nf(real(i, C[i]!.kapital) / 1000))}
+      {zeile('Wunsch erreicht', i => (spannen[i] ? `${spannen[i]!.treffer} %` : '…'))}
+      {zeile('Alles läuft ab', i => C[i]!.vollAlter)}
+    </tbody></table></div></Abschnitt>
+    {!!da.length && <>
+      <Abschnitt titel="Einkommen im Alter" info="einkommen">
+        <Diagramm id="veink" o={(() => { const x0 = Math.min(...da.map(i => jahre(i)[0]!.alter)), x1 = Math.max(...da.map(i => jahre(i).at(-1)!.alter + 1)); return { titel: 'Einkommen im Vergleich', monat: true, stufen: true, rechts: true, wunsch: plan.einstellungen.kaufkraft ? plan.ich.wunsch : 0, x0, x1, serien: da.map(i => ({ x0: jahre(i)[0]!.alter, y: jahre(i).map(j => kk(j.netto, j.preisindex)), ...stilS(i), n: nm(i) })) }; })()} />
+        <Legende liste={legende} />
+      </Abschnitt>
+      <Abschnitt titel="So wächst dein Kapital">
+        <p className="s">Bis zum Beginn aller Auszahlungen.</p>
+        <Diagramm id="vkap" o={{ titel: 'Kapital im Vergleich', x0: H.alterHeute, x1: Math.max(...da.map(i => C[i]!.vollAlter)), serien: da.map(i => ({ x0: C[i]!.alterHeute, y: C[i]!.jahre.filter(j => j.alter <= Math.max(...da.map(k => C[k]!.vollAlter))).map(j => kk(j.posten.reduce((s, p) => s + p.stand, 0), j.preisindex)), ...stilS(i), n: nm(i) })) }} />
+        <Legende liste={legende} />
+      </Abschnitt>
+    </>}
+    {!!mitDepot.length && <Abschnitt titel="Entnahme aus dem Depot">
+      <p className="s">Alle mit Szenario {E.id}: {entnahmeName(E)}</p>
+      <Diagramm id="vent" o={(() => { const von = (i: string) => C[i]!.entnahme!.ab; const x0 = Math.min(...mitDepot.map(von)); return { titel: 'Depot in der Rente im Vergleich', rechts: true, x0, x1: Math.max(E.bis, x0 + 1), serien: mitDepot.map(i => ({ x0: von(i), y: [kk(C[i]!.entnahme!.kapital, C[i]!.entnahme!.preisindex), ...C[i]!.entnahme!.verlauf.filter(q => q.alter >= von(i) && q.alter < E.bis).map(q => kk(q.stand, q.preisindex))], ...stilS(i), n: nm(i) })) }; })()} />
+      <Legende liste={legende} />
+      <button type="button" className="lk" onClick={() => zeige({ tab: 'ent', stack: [] })}>Entnahme einstellen</button>
+    </Abschnitt>}
+  </>;
+}
+
+export function Simulation() {
+  const { plan, ui, zeige } = useApp();
+  if (!plan.vorsorgen.length && plan.simulationen.every(istLeer)) return <Leer />;
+  return <>
+    <div className="seg">{([['e', 'Einstellen'], ['v', 'Vergleichen']] as const).map(([k, t]) => <button type="button" key={k} aria-pressed={ui.simT === k} onClick={() => zeige({ simT: k })}>{t}</button>)}</div>
+    {ui.simT === 'v' ? <SimVergleich breit={false} /> : <SimEinstellen breit={false} />}
+  </>;
+}

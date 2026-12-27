@@ -31,4 +31,11 @@ Rentenplaner für Deutschland. Zeigt das Netto im Alter in heutiger Kaufkraft. O
 - `node tests/referenz-pruefen.mjs`: Referenzfälle
 - `cd kern/vorsorgeplan && node test/run-tests.mjs`: 263 Prüfungen des Originals
 
-Nach Paket 1 hier die neuen Befehle für Start, Test und Bau ergänzen.
+- `npm run dev`: App lokal starten
+- `npm run build`: Typen prüfen und nach `dist/` bauen, `npm run preview` zeigt das Ergebnis
+- `npm test`: Rechnung, Gesetzeswerte und Daten (Vitest)
+- `npm run test:original`: Prüfsummen und die 263 Prüfungen des Originals
+- `npm run test:e2e`: Bedienung im Browser (Playwright), vorher `npm run build`
+- `npm run test:alle`: alles nacheinander
+
+Stand der Arbeitspakete: `docs/stand.md`.

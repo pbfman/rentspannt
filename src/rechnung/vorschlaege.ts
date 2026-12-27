@@ -12,9 +12,9 @@ function pruefer(plan: Plan, entnahme: number, heute: string) {
   const welt = weltAufbauen(plan.ich, plan.gesetz);
   return (a: Aenderung | null) => {
     const p = a ? { ...plan, simulationen: [simulationAus(a)] } : plan;
-    const r = laufe(auftrag(p, lage(p, a ? 'J' : 'aktuell'), entnahmeVon(p, entnahme), heute, welt));
-    const z = r.jahre[r.vollIndex]!;
-    return { netto: real(z.netto, z.preisindex), alter: z.alter };
+    const l = lage(p, a ? 'J' : 'aktuell'), r = laufe(auftrag(p, l, entnahmeVon(p, entnahme), heute, welt));
+    const z = r.jahre[r.vollIndex]!, alter = Math.floor(Math.max(...l.vorsorgen.map(v => (v.art === 'gesetzlich' && r.rente ? r.rente.ab : v.beginn))));
+    return { netto: real(z.netto, z.preisindex), alter };
   };
 }
 

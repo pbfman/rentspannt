@@ -30,6 +30,8 @@ function ergebnis(plan: Plan, a: Auftrag, r: Lauf, mitRechenweg: boolean): Ergeb
     const beginn = v.art === 'gesetzlich' && r.rente ? r.rente.ab : v.art === 'depot' ? (a.entnahme.ab ?? v.beginn) : v.beginn;
     return { id: v.id, art: v.art, name: v.name, beginn: Math.max(beginn, r.alterHeute), brutto: z.brutto, krankenkasse: z.krankenkasse, steuer: z.steuer, netto: z.netto, sicher, kapital: v.art === 'depot' ? kapitalBei(r, v.id, Math.max(beginn, r.alterHeute)) : d.kapitalBeginn };
   });
+  // Angezeigt wird das Alter des letzten Beginns; die Beträge stammen aus dem ersten vollen Jahr danach.
+  const vollAlter = posten.length ? Math.floor(Math.max(...posten.map(p => p.beginn), a.ich.arbeitBis ?? 0)) : voll.alter;
   const summe = (k: 'netto' | 'brutto' | 'steuer' | 'krankenkasse' | 'sicher' | 'kapital') => posten.reduce((s, p) => s + p[k], 0);
   const wunsch = a.ich.wunsch * preis, netto = summe('netto');
   let entnahme: Ergebnis['entnahme'] = null;
@@ -42,7 +44,7 @@ function ergebnis(plan: Plan, a: Auftrag, r: Lauf, mitRechenweg: boolean): Ergeb
     entnahme = { ...r.entnahme, monatBrutto: teile.reduce((s, p) => s + p.brutto, 0) * f, monatNetto: teile.reduce((s, p) => s + p.netto, 0) * f };
   }
   const e: Ergebnis = {
-    alterHeute: r.alterHeute, vollAlter: voll.alter, preisindex: preis, nettoImMonat: netto, bruttoImMonat: summe('brutto'), steuer: summe('steuer'), krankenkasse: summe('krankenkasse'),
+    alterHeute: r.alterHeute, vollAlter, preisindex: preis, nettoImMonat: netto, bruttoImMonat: summe('brutto'), steuer: summe('steuer'), krankenkasse: summe('krankenkasse'),
     sicher: summe('sicher'), wunsch, luecke: wunsch - netto, kapital: summe('kapital'), posten, jahre: r.jahre, einmalig: r.einmalig, rente: r.rente, entnahme, arbeitBis: r.arbeitBis, rechenweg: {}, hinweise: r.hinweise,
   };
   if (mitRechenweg) e.rechenweg = rechenweg(plan, a, r, e);
