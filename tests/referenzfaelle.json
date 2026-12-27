@@ -1,0 +1,29 @@
+{
+  "hinweis": "Nachgerechnete Fälle aus docs/werte-und-tests.md. Beträge in Euro, Anteile als Dezimalzahl.",
+  "einkommensteuer2026": { "genauigkeit": 1, "faelle": [[15000, 435], [30000, 4217], [50000, 10548], [70600, 18516], [100000, 30864]] },
+  "besteuerungsanteil": { "genauigkeit": 0.000001, "faelle": [[2026, 0.84], [2027, 0.845], [2058, 1]] },
+  "grundzulageAvd": { "genauigkeit": 0.01, "faelle": [[100, 0], [120, 60], [1000, 340], [1800, 540]] },
+  "rentenbeginn": {
+    "jahrgang": 1992,
+    "faelle": [
+      { "ab": 67, "versicherungsjahre": 40, "schwerbehindert": false, "moeglich": true, "prozent": 0 },
+      { "ab": 63, "versicherungsjahre": 35, "schwerbehindert": false, "moeglich": true, "prozent": -14.4 },
+      { "ab": 63, "versicherungsjahre": 34, "schwerbehindert": false, "moeglich": false, "ersatz": 67 },
+      { "ab": 65, "versicherungsjahre": 45, "schwerbehindert": false, "moeglich": true, "prozent": 0 },
+      { "ab": 62, "versicherungsjahre": 35, "schwerbehindert": true, "moeglich": true, "prozent": -10.8 },
+      { "ab": 70, "versicherungsjahre": 40, "schwerbehindert": false, "moeglich": true, "prozent": 18 }
+    ]
+  },
+  "betrieblicheAltersvorsorge2027": { "brutto": 270, "freibetrag": 206.5, "krankenkasse": 0.175, "pflege": 0.036, "steuersatz": 0.2, "netto": 199.33, "genauigkeit": 0.01 },
+  "kaufkraft": { "heute": 2000, "inflation": 0.02, "jahre": 32, "spaeter": 3769.08, "genauigkeit": 0.01 },
+  "bisherigeRendite": { "beitragImMonat": 300, "monate": 84, "stand": 33000, "renditeImJahr": 0.0775, "genauigkeit": 0.0001 },
+  "entnahme": [
+    { "name": "Kapital erhalten", "kapital": 100000, "rendite": 0.05, "monatsbetrag": 407.41, "genauigkeit": 0.02, "quelle": "Finanzfluss Entnahmeplan" },
+    { "name": "In 20 Jahren aufbrauchen", "kapital": 100000, "rendite": 0.05, "jahre": 20, "monatsbetrag": 653.83, "genauigkeit": 0.02, "quelle": "Finanzfluss Entnahmeplan" }
+  ],
+  "renditereihenfolge": {
+    "kapital": 400000, "entnahmeJeJahresanfang": 18000, "schlecht": { "jahre": 3, "rendite": -0.2 }, "gut": { "jahre": 27, "rendite": 0.07 },
+    "schlechtZuerst": { "leerImJahr": 18 }, "gutZuerst": { "rest": 502970, "genauigkeit": 1 }
+  },
+  "gegenprobeOriginal": { "datei": "beispiele/jahresschleife.mjs", "nettoImMonat": 3706.05, "abweichungHoechstens": 0.01 }
+}
