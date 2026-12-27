@@ -7,7 +7,7 @@ export function webPlugin(werteUrl = process.env.VITE_WERTE_URL): Plugin {
   const csp = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src ${quellen}; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`;
   return {
     name: 'rentspannt-web',
-    apply: 'build',
+    apply: (_, umgebung) => umgebung.command === 'build' && process.env.VITE_PLATTFORM !== 'android',
     transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' }],
     generateBundle(_, bundle) {
       const dateien = ['./', './index.html', './icon.svg', './manifest.webmanifest', ...Object.keys(bundle).filter(f => f !== 'index.html').map(f => `./${f}`)];

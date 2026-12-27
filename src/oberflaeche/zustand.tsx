@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MAX_ZEIGEN, neuerPlan, type Plan, type Welt } from '../daten/modell';
 import { ablage, ladePlan } from '../daten/speicher';
+import { ANDROID } from './umgebung';
 import { heuteIso, rechne, type Ergebnis, type Spanne } from '../rechnung';
 import { besteImHintergrund, verlaeufe, vorschlaegeImHintergrund } from '../rechnung/hintergrund';
 import type { BesteAufteilung, Vorschlag } from '../rechnung';
@@ -40,6 +41,7 @@ export function Anbieter({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     ladePlan().then(p => {
+      if (p && ANDROID) p.einstellungen.plus = false;
       if (p) { gespeichert.current = p; setPlan(p); if (p.vorsorgen.length) setUi(u => ({ ...u, start: null, sim: p.simulationen[0]!.id, entnahme: p.entnahmen[0]!.id, zeigS: p.simulationen.map(s => s.id).slice(0, MAX_ZEIGEN), zeigP: p.entnahmen.map(e => e.id).slice(0, MAX_ZEIGEN) })); }
     }).catch(() => setSpeicherFehler('Gespeicherte Daten konnten nicht gelesen werden. Sie bleiben unangetastet, bis du etwas änderst.')).finally(() => setGeladen(true));
   }, []);
