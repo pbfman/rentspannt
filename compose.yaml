@@ -1,0 +1,11 @@
+# Selbst betreiben: docker compose up -d, dann http://localhost:8080
+services:
+  rentspannt:
+    build: .
+    image: rentspannt
+    ports: ['8080:8080']
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    restart: unless-stopped

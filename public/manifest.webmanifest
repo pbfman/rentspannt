@@ -1,0 +1,10 @@
+{
+  "name": "Rentspannt – dein Rentenplaner",
+  "short_name": "Rentspannt",
+  "lang": "de",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#7cc6ee",
+  "theme_color": "#7cc6ee",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

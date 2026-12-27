@@ -28,3 +28,21 @@ jobs:
         with:
           name: ansichten
           path: test-results/
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: docker compose up -d --build
+      - run: npm ci && npx playwright install --with-deps chromium
+      - name: Bedienung gegen den Container, ohne Anfragen nach außen
+        run: npx playwright test assistent uebersicht offline
+        env:
+          E2E_URL: http://localhost:8080/
+      - run: curl -sSI http://localhost:8080/ | grep -i content-security-policy
+      - if: always()
+        run: docker compose logs && docker compose down
