@@ -10,6 +10,8 @@ Stand 27. Dezember 2026.
 4. **Paket 12** ist gebaut, ohne dass du den Entwurf vorher gesehen hast: siehe [paket-12.md](paket-12.md).
 5. **Nicht vom Bauplan abgedeckt oder vereinfacht:** die beiden Punkte in [entscheidungen.md](entscheidungen.md) unter „Vereinfachungen“.
 
+6. **Wertesuche erreicht die Quelle nicht zuverlässig.** Am 27.12.2026 kam von vier Läufen bei GitHub nur der erste an gesetze-im-internet.de heran („fetch failed“, Ursache unbekannt). Vom elitedesk aus klappte der Probelauf. Die Suche meldet das als Issue und übernimmt nichts Falsches. Bleibt es so, wäre ein wöchentlicher Cronjob auf dem elitedesk (`node tools/wertesuche.mjs`) der nächste Schritt.
+
 ## Was nur du machen kannst
 
 - [ ] „Rentspannt“ im Play Store und beim DPMA prüfen, rentspannt.de registrieren
