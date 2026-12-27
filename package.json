@@ -1,0 +1,34 @@
+{
+  "name": "rentspannt",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Rentspannt – dein Rentenplaner",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typen": "tsc --noEmit",
+    "test": "vitest run",
+    "test:original": "node tests/original.mjs",
+    "test:e2e": "playwright test",
+    "test:alle": "npm run typen && npm run test:original && npm test && npm run build && npm run test:e2e"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^6.0.1",
+    "@fontsource/outfit": "^6.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
