@@ -1,0 +1,28 @@
+{
+  "hinweis": "Am 27.12.2026 von Hand bzw. per Browser aus den Rechnern auf finanzfluss.de abgelesen. Alle Eingaben sind erfunden.",
+  "entnahme": {
+    "url": "https://www.finanzfluss.de/rechner/entnahmeplan/",
+    "aufbrauchen": [[100000, 5, 10, 1055, 1], [100000, 5, 20, 653.84, 0.02], [250000, 4, 30, 1183, 1], [400000, 6, 25, 2538, 1], [50000, 2, 15, 321.34, 0.02]],
+    "erhalten": [[100000, 5, 407.41], [250000, 4, 818.43]]
+  },
+  "bruttoNetto": {
+    "url": "https://www.finanzfluss.de/rechner/brutto-netto-rechner/",
+    "eingabe": "Abrechnungsjahr 2026, Steuerklasse I, ohne Kirche, ohne Kinder, Jahrgang 1990, Zusatzbeitrag 2,9 %",
+    "faelle": [[2500, 1768.92], [4200, 2712.59], [6000, 3641.58], [9000, 5181.95]]
+  },
+  "altersvorsorgedepot": {
+    "url": "https://www.finanzfluss.de/rechner/altersvorsorgedepot/",
+    "eingabe": "Rente mit 67, Rendite 6 %, Zusatzkosten 0,2 %, ohne Inflation, Auszahlung bis 85 mit 3 %, keine Kinder",
+    "faelle": [[35, 50000, 1800, 228547], [35, 50000, 600, 78224], [45, 40000, 1200, 71970], [30, 70000, 3600, 556232]]
+  },
+  "rentenrechner": {
+    "url": "https://www.finanzfluss.de/rechner/rentenrechner/",
+    "eingabe": "Gehaltssteigerung 0 %; ohne und mit 2,6 % Rentenanpassung; Jahrgang 1970",
+    "faelle": [[18, 32000, 1080], [10, 50400, 920.29], [30, 60000, 1865]],
+    "mitAnpassung": { "punkte": 18, "brutto": 32000, "anpassung": 2.6, "rente": 1469 }
+  },
+  "rentenluecke": {
+    "url": "https://www.finanzfluss.de/rechner/rentenluecke-berechnen/",
+    "gesetzlich": 950, "betrieblich": 100, "wunsch": 2200, "netto": 1047, "luecke": 1153
+  }
+}

@@ -9,8 +9,8 @@ export interface Aufteilung { depot: number; avd: number; bavEigen: number; bavG
 export interface BesteAufteilung { budget: number; anzahl: number; jetzt: Aufteilung; beste: Aufteilung; nurDepot: Aufteilung; aenderung: Aenderung }
 
 // Netto vom Gehalt heute, im Monatsmittel eines Jahres
-export function nettoHeute(ich: Ich, plan: Pick<Plan, 'gesetz'>, bavEigen = 0): number {
-  const { K, A, werte } = weltAufbauen(ich, plan.gesetz), jahr = 2027, L = K.lawYear(jahr, A);
+export function nettoHeute(ich: Ich, plan: Pick<Plan, 'gesetz'>, bavEigen = 0, jahr = 2027): number {
+  const { K, A, werte } = weltAufbauen(ich, plan.gesetz), L = K.lawYear(jahr, A);
   const brutto = Math.max(0, ich.brutto * ich.gehaelter - bavEigen * 12);
   const kinderlos = ich.kinder === 0, sachsen = ich.bundesland === 'Sachsen' ? wertFuer(werte, 'pv.sachsenMehr', jahr) : 0, abschlag = 0.0025 * Math.min(4, Math.max(0, ich.kinder - 1));
   const kv = (K.SV.kvGen + L.zus) / 2, pv = L.pv / 2 + sachsen + (kinderlos ? K.SV.pvKinderlos : -abschlag);
