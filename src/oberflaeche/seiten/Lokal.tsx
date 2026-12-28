@@ -31,7 +31,7 @@ function Nachweis() {
   return <>
     <p>Dein Browser hat seit dem Öffnen {n} {n === 1 ? 'Datei' : 'Dateien'} geladen{fremde.length ? '.' : `, alle von ${location.host}. Das ist die App selbst.`}</p>
     {[...eigene, ...fremde].map(x => <details key={x.host}><summary>{x.host} ({x.dateien.length})</summary><p className="s">{x.dateien.join(', ')}</p></details>)}
-    <p>{WERTE_QUELLE ? 'Im Hintergrund erlaubt er dieser Seite nur eine einzige Verbindung: die Datei mit neuen Gesetzeswerten. Alles andere sperrt er.' : 'Verbindungen im Hintergrund sperrt er für diese Seite ganz.'}</p>
+    <p>{WERTE_QUELLE ? 'Außer ihren eigenen Dateien darf diese Seite nur eines laden: die Datei mit neuen Gesetzeswerten. Alles andere sperrt dein Browser.' : 'Außer ihren eigenen Dateien darf diese Seite nichts laden. Alles andere sperrt dein Browser.'}</p>
     <p>Wie die App das macht, steht offen im <a href="https://github.com/pbfman/rentspannt" target="_blank" rel="noopener noreferrer">Quelltext</a>.</p>
   </>;
 }
