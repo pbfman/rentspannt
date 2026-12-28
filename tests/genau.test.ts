@@ -1,7 +1,7 @@
 // Einzelne Rechenstellen von Hand nachgerechnet. Anlass war ein Probelauf mit absichtlich verfälschten Formeln.
 import { describe, expect, it } from 'vitest';
 import { neueBetriebliche, neueEntnahme, neueGesetzliche, neuerPlan, neuesAvd, neuesDepot, neuesIch, neuesRiester, type Plan } from '../src/daten/modell';
-import { altersText, besteAufteilung, grenzen, hochgerechnet, isoDatum, nettoHeute, nettoKostenBav, rateAufbrauchen, rechne } from '../src/rechnung';
+import { altersText, besteAufteilung, grenzen, hochgerechnet, isoDatum, nettoHeute, nettoKostenBav, rateAufbrauchen, rechne, spanne } from '../src/rechnung';
 import { auftrag } from '../src/rechnung/auftrag';
 import { laufe } from '../src/rechnung/schleife';
 import { lage } from '../src/daten/welt';
@@ -147,4 +147,31 @@ describe('Sicherer Teil und Entnahme', () => {
     expect(e.entnahme!.aufEinmal).toMatchObject({ steuer: 0 }); expect(e.entnahme!.aufEinmal.netto).toBeCloseTo(120000, 6);
   });
   it('Datum in der eigenen Zeitzone, auch kurz nach Mitternacht', () => expect(isoDatum({ getTime: () => Date.UTC(2026, 11, 31, 23, 30), getTimezoneOffset: () => -60 } as Date)).toBe('2027-01-01'));
+});
+
+describe('Summen und Bänder', () => {
+  const p = planMit({ ich: ich(), vorsorgen: [neueBetriebliche({ id: 'b', beginn: 65, staende: stand(20000) }), neuesDepot({ id: 'd', beginn: 67, staende: stand(30000), einstand: 30000 }), neuesAvd({ id: 'a', beginn: 66 })] });
+  it('Kapital ist die Summe der Guthaben zum jeweiligen Beginn, in Preisen desselben Jahres', () => { const e = r(p); expect(e.kapital / e.preisindex).toBeCloseTo(e.posten.reduce((s, x) => s + x.kapital / x.kapitalIndex, 0), 6); expect(e.kapital).toBeGreaterThan(Math.max(...e.posten.map(x => x.kapital))); });
+  it('das Depotband enthält nur Depots und liegt um den erwarteten Stand', () => {
+    const e = r(p), s = spanne(p, 'aktuell', 1, HEUTE, 200), i = e.jahre.findIndex(j => j.alter === 60), d = e.jahre[i]!.posten.find(x => x.id === 'd')!.stand;
+    expect(s.depot[i]!.unten).toBeGreaterThan(0); expect(s.depot[i]!.unten).toBeLessThan(d); expect(s.depot[i]!.oben).toBeGreaterThan(d); expect(s.kapital[i]!.unten).toBeGreaterThan(s.depot[i]!.unten);
+  });
+});
+
+describe('AVD, kurze Laufzeit', () => {
+  it('die Hälfte gilt, sobald zwölf Jahre voll sind, auch während der Auszahlung', () => {
+    // Geboren Dezember 1964, Beginn Januar 2032 mit fünf Jahren Laufzeit. Ab 2039 sind zwölf Jahre voll.
+    const e = roh(planMit({ ich: neuesIch({ geburtsdatum: '1964-12-15', brutto: 4200, inflation: 0, steuergrenzenWachsen: true }), vorsorgen: [neueGesetzliche({ id: 'g', rente: 2500, rentenPlus: null }), neuesAvd({ id: 'a', beitrag: 570, rendite: 6, kosten: 0, erstattung: 'ausgeben' })] }));
+    const quote = (j: number) => { const q = e.jahre.find(x => x.jahr === j)!.posten.find(x => x.id === 'a')!; return q.steuer / q.brutto; };
+    expect(quote(2039)).toBeLessThan(quote(2038) * 0.97); expect(quote(2038)).toBeGreaterThan(quote(2037) * 0.98);
+  });
+});
+
+describe('Einmalige Einzahlungen', () => {
+  const p = (d: object, i = {}) => r(planMit({ ich: ich(i), vorsorgen: [neuesDepot({ id: 'd', sparrate: 0, rendite: 0, kosten: 0, staende: stand(1000), einstand: 1000, ...d }), neuesDepot({ id: 'e', sparrate: 0, rendite: 0, kosten: 0, staende: stand(500), einstand: 500 })] }));
+  it('„Einmalig dazu“ zählt sofort und als eigene Einzahlung', () => { const x = p({ einmalig: 4000 }); expect(x.posten[0]!.kapital).toBeCloseTo(5000, 6); expect(x.posten[0]!.standJetzt).toBeCloseTo(1000, 6); expect(x.entnahme!.aufEinmal.steuer).toBeCloseTo(0, 9); });
+  it('Ereignis: genau einmal, nur im gewählten Jahr und nur in diesen Vertrag', () => {
+    const e = p({}, { ereignisse: [{ id: 'x', art: 'einmalzahlung', ab: 50, wert: 700, vorsorge: 'd', an: true }] }), bei = (id: string, a: number) => e.jahre.find(j => j.alter === a)!.posten.find(q => q.id === id)!.stand;
+    expect([bei('d', 49), bei('d', 50), bei('d', 51), bei('e', 51)].map(Math.round)).toEqual([1000, 1700, 1700, 500]);
+  });
 });

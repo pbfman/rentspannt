@@ -49,7 +49,7 @@ export function SimEinstellen({ breit }: { breit: boolean }) {
   const { plan, ui, setBlatt, zeige } = useApp(), z = ui.sim, s = plan.simulationen.find(x => x.id === z)!;
   return <>
     <Waehler k="S" stil={stilS(z)} titel={`Simulation ${z}`} name={simName(plan, s)} />
-    {istLeer(s) && !breit && <Abschnitt titel="Womit möchtest du anfangen?"><Vorschlaege /></Abschnitt>}
+    {istLeer(s) && !breit && <Abschnitt titel="Womit möchtest du anfangen?"><p className="s">Netto im Monat, wenn du nur das änderst.</p><Vorschlaege /></Abschnitt>}
     <Klappe k="sp" titel="Deine Vorsorge">
       <p className="s">Aufklappen und ändern. Gestrichelt heißt: anders als aktuell. <InfoKnopf k="sim" /></p>
       {alleVon(plan, z).map(v => <Karte key={v.id} z={z} v={v} />)}
