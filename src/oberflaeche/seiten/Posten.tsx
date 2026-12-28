@@ -1,6 +1,6 @@
 // Angaben je Vorsorge, gleich auf der Detailseite und in der Simulation.
 import type { Riester, Vorsorge } from '../../daten/modell';
-import { beginnMonat, bisherigeRendite, hochgerechnet, monateZwischen, rechne } from '../../rechnung';
+import { beginnMonat, bisherigeRendite, monateZwischen, rechne } from '../../rechnung';
 import type { Plan, Welt } from '../../daten/modell';
 import { InfoKnopf, Mehr } from '../bausteine/Basis';
 import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
@@ -12,17 +12,13 @@ import { lies, setze } from '../pfade';
 import { useApp, useErgebnisse, useKk } from '../zustand';
 import { Sparplaene } from './Sparplaene';
 
-export const hochgerechnetVon = (v: Vorsorge, heute: string) => {
-  const s = v.staende.at(-1);
-  if (!s) return 0;
-  const r = v.art === 'depot' || v.art === 'avd' ? (v.rendite - v.kosten) / 100 : v.art === 'betrieblich' ? (v.fondsanteil * v.renditeFonds + (100 - v.fondsanteil) * v.renditeRest) / 1e4 - v.kosten / 100 : v.art === 'riester' ? (v.rendite - v.kosten) / 100 : 0;
-  return hochgerechnet(s.betrag, beitragVon(v), r, monateZwischen(s.am, heute));
-};
+// Letzter Stand, bis heute hochgerechnet, genau wie in der Rechnung
+export function useStandJetzt() { const e = useErgebnisse()('H'); return (v: Vorsorge) => e.posten.find(p => p.id === v.id)?.standJetzt ?? v.staende.at(-1)?.betrag ?? 0; }
 
 function StandZeile({ z, v }: { z: string; v: Vorsorge }) {
-  const { heute, setBlatt, plan } = useApp(), [n] = STAND[v.art]!, s = v.staende.at(-1);
+  const { heute, setBlatt, plan } = useApp(), jetzt = useStandJetzt(), [n] = STAND[v.art]!, s = v.staende.at(-1);
   if (z === 'H') {
-    const hoch = s && monateZwischen(s.am, heute) ? `, hochgerechnet ${eur(hochgerechnetVon(v, heute))}` : '';
+    const hoch = s && monateZwischen(s.am, heute) ? `, hochgerechnet ${eur(jetzt(v))}` : '';
     return <button type="button" className="ze" onClick={() => setBlatt({ t: 'stand', k: v.id })}><span>{n} aktuell<span className="s">{s ? `Stand vom ${tag(s.am)}${hoch}` : 'noch nicht eingetragen'}</span></span><b>{eur(s?.betrag ?? 0)}</b></button>;
   }
   if (!plan.vorsorgen.some(x => x.id === v.id)) return null;

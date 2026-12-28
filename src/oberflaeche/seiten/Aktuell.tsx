@@ -10,12 +10,12 @@ import { FARBE, FELDER, KURZ, STAND, STATUS } from '../felder';
 import { e10, e1k, eur, jm, monatName, nf, zahl } from '../format';
 import { beitragVon } from '../namen';
 import { useApp, useErgebnisse, useKk, ergebnisVon, useLohnt, useSpannen } from '../zustand';
-import { Felder, hochgerechnetVon } from './Posten';
+import { Felder, useStandJetzt } from './Posten';
 import { Leer } from './Leer';
 import { herunterladen } from '../datei';
 
 export function ListeAktuell({ aktiv }: { aktiv?: string }) {
-  const { plan, heute, zeige, setBlatt } = useApp(), schaetz = useGeschaetzt();
+  const { plan, heute, zeige, setBlatt } = useApp(), schaetz = useGeschaetzt(), jetzt = useStandJetzt();
   const gehe = (p: string, x?: string) => zeige(u => ({ stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p, x }] }));
   const m = plan.ich;
   return <>
@@ -24,7 +24,7 @@ export function ListeAktuell({ aktiv }: { aktiv?: string }) {
     <div>{plan.vorsorgen.map(v => <button type="button" className="po" key={v.id} aria-current={aktiv === v.id || undefined} onClick={() => gehe('detail', v.id)}>
       <i style={{ background: `var(${FARBE[v.art]})` }} />
       <span><b style={{ textAlign: 'left' }}>{v.name}</b><span className="s">{v.art === 'gesetzlich' ? `laut Rentenbrief, ab ${jm(v.beginn)}` : `${eur(beitragVon(v))} im Monat, ab ${jm(v.beginn)}`}</span></span>
-      <b>{v.art === 'gesetzlich' ? eur(v.rente) : v.art === 'einnahme' ? eur(v.betrag) : eur(hochgerechnetVon(v, heute))}</b>
+      <b>{v.art === 'gesetzlich' ? eur(v.rente) : v.art === 'einnahme' ? eur(v.betrag) : eur(jetzt(v))}</b>
     </button>)}</div>
     {!!plan.vorsorgen.length && <button type="button" className="bt v d" onClick={() => setBlatt({ t: 'posten', k: 'H' })}>+ Vorsorge hinzufügen</button>}
     {plan.vorsorgen.some(v => v.art === 'riester') && plan.vorsorgen.some(v => v.art === 'avd') && <p className="warn">Riester und AVD zusammen: Der Wechsel in die neue Förderung ist endgültig. <InfoKnopf k="riesterWarnung" /></p>}
@@ -49,7 +49,7 @@ function Rechenweg({ id }: { id: string }) {
     ['Rendite', 'Rendite im Jahr', p => p.rendite], ['Kosten', 'Kosten im Jahr', p => -p.kosten], ['Auszahlung', 'Auszahlung im Jahr', p => -p.auszahlung], ['Steuern', 'Steuern im Jahr', p => -p.steuerJahr], ['Stand', 'Stand am Jahresende', p => p.stand], ['Netto/Monat', 'Netto im Monat', p => p.netto],
   ] : [['Brutto/Monat', 'Brutto im Monat', p => p.brutto], ['Kasse', 'Kranken- und Pflegekasse im Monat', p => -p.krankenkasse], ['Steuer', 'Steuer im Monat', p => -p.steuer], ['Netto/Monat', 'Netto im Monat', p => p.netto]];
   const zelle = (s: string) => (/[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
-  const wegCsv = () => herunterladen(`rentspannt-${KURZ[v.art]}-rechenweg.csv`, 'text/csv', '\ufeff' + [['Schritt', 'Wert', 'So gerechnet', 'Herkunft', 'Quelle'], ...zeilen.map(r => [r.label, r.wert, r.formel, HERKUNFT[r.herkunft], r.quelle ?? ''])].map(z => z.map(zelle).join(';')).join('\r\n'));
+  const wegCsv = () => void herunterladen(`rentspannt-${KURZ[v.art]}-rechenweg.csv`, 'text/csv', '\ufeff' + [['Schritt', 'Wert', 'So gerechnet', 'Herkunft', 'Quelle'], ...zeilen.map(r => [r.label, r.wert, r.formel, HERKUNFT[r.herkunft], r.quelle ?? ''])].map(z => z.map(zelle).join(';')).join('\r\n'));
   // Eigene Angaben lassen sich gleich hier ändern
   const wert = (r: Schritt) => {
     if (r.feld === 'stand') return <button type="button" className="tx" onClick={() => setBlatt({ t: 'stand', k: id })}>{r.wert}</button>;
@@ -57,7 +57,7 @@ function Rechenweg({ id }: { id: string }) {
     if (!m || typeof x !== 'number') return r.wert;
     return <span className="nw"><Eingabe aria-label={r.label} inputMode="decimal" autoComplete="off" wert={nf(x, 2).replace('−', '-')} fertig={s => { const n = zahl(s, m[3], m[4]); if (n != null) aendere(p => setze(p, pfad, n)); }} /> {m[1]}</span>;
   };
-  const csv = () => herunterladen(`rentspannt-${KURZ[v.art]}-jahre.csv`, 'text/csv', '﻿' + [
+  const csv = () => void herunterladen(`rentspannt-${KURZ[v.art]}-jahre.csv`, 'text/csv', '﻿' + [
     ['Alter', 'Jahr', ...spalten.map(s => s[1])].join(';'),
     ...jahre.map(({ j, p }) => [j.alter, j.jahr, ...spalten.map(s => s[2](p)).map(x => kk(x, j.preisindex).toFixed(2).replace('.', ','))].join(';'))].join('\r\n'));
   return <>

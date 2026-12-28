@@ -1,36 +1,34 @@
-# Lädt die Webversion auf das Webhosting. Läuft nur von Hand und erst, wenn die Zugangsdaten
-# als Geheimnisse hinterlegt sind (siehe docs/offene-punkte.md).
+# Baut die Webversion und legt sie fertig in den Zweig „webversion“. Das Webhosting holt sie sich von dort (Plesk, Git).
+# Läuft nur von Hand oder nach bestätigten neuen Gesetzeswerten, sobald es den Zweig gibt.
 name: Veröffentlichen
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
-  webseite:
+  webversion:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: veroeffentlichung
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - run: npm ci && npm test && npm run build
+      - run: npm ci && npm test
+      - run: node tools/webbau.mjs
         env:
-          VITE_WEBSITE: ${{ vars.WEBSITE_URL }}
-          VITE_WERTE_URL: ${{ vars.WERTE_URL }}
-          VITE_WERTE_SCHLUESSEL: ${{ vars.WERTE_SCHLUESSEL }}
-      - name: Verschlüsselt hochladen (SFTP)
+          WERTE_SIGNIER_SCHLUESSEL: ${{ secrets.WERTE_SIGNIER_SCHLUESSEL }}
+      - name: In den Zweig legen
         env:
-          HOST: ${{ secrets.WEB_HOST }}
-          BENUTZER: ${{ secrets.WEB_BENUTZER }}
-          SCHLUESSEL: ${{ secrets.WEB_SSH_SCHLUESSEL }}
-          BEKANNTE_HOSTS: ${{ secrets.WEB_KNOWN_HOSTS }}
-          ZIEL: ${{ vars.WEB_ZIEL_APP }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          test -n "$HOST" -a -n "$SCHLUESSEL" -a -n "$ZIEL" || { echo 'Zugangsdaten fehlen.'; exit 1; }
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$SCHLUESSEL" > ~/.ssh/id && chmod 600 ~/.ssh/id
-          printf '%s\n' "$BEKANNTE_HOSTS" > ~/.ssh/known_hosts
-          rsync -az --delete -e 'ssh -i ~/.ssh/id' dist/ "$BENUTZER@$HOST:$ZIEL/"
+          ziel="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
+          git clone -q --depth 1 --branch webversion "$ziel" "$RUNNER_TEMP/web" 2>/dev/null || { git init -q -b webversion "$RUNNER_TEMP/web"; git -C "$RUNNER_TEMP/web" remote add origin "$ziel"; }
+          rsync -a --delete --exclude .git dist/ "$RUNNER_TEMP/web/"
+          cd "$RUNNER_TEMP/web"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --staged --quiet || git commit -qm "Webversion aus ${GITHUB_SHA::7}"
+          git push -q origin webversion

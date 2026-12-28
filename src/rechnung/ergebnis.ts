@@ -12,6 +12,7 @@ export interface Jahr { jahr: number; alter: number; preisindex: number; posten:
 export interface Posten {
   id: string; art: Art; name: string; beginn: number;
   brutto: number; krankenkasse: number; pflege: number; steuer: number; netto: number; sicher: number;   // im Monat, im Jahr „alles läuft“
+  standJetzt: number;                                                                   // letzter eingetragener Stand, bis heute hochgerechnet
   kapital: number; kapitalIndex: number;                                                // angespart zum Beginn, mit dem Preisniveau dieses Jahres
   kapitalGarantiert: number; garantiert: number;                                        // zugesagtes Guthaben und zugesagte Monatsrente vor Abzügen
 }

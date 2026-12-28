@@ -138,7 +138,7 @@ export function BesteSeite() {
 export function Sicherung() {
   const { plan, heute, ersetze, zeige, melde } = useApp();
   const [passwort, setPasswort] = useState(''), [datei, setDatei] = useState<string | null>(null), [pw2, setPw2] = useState('');
-  const sichern = async () => { herunterladen(`rentspannt-${heute}.json`, 'application/json', await exportiere(plan, passwort)); melde(passwort ? 'Verschlüsselte Sicherung gespeichert.' : 'Sicherung gespeichert.'); };
+  const sichern = async () => { if (await herunterladen(`rentspannt-${heute}.json`, 'application/json', await exportiere(plan, passwort))) melde(passwort ? 'Verschlüsselte Sicherung gespeichert.' : 'Sicherung gespeichert.'); };
   const laden = async (text: string, pw: string) => {
     try {
       const neu = await importiere(text, pw), alt = plan;

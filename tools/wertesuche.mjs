@@ -91,6 +91,18 @@ export async function suche({ werte, jahr, holen = fetch, ki = null, quellen = Q
   return treffer;
 }
 
+// Trägt bestätigte Werte in die Wertedatei ein. In der App gelten sie trotzdem erst nach dem Haken.
+export function trageEin(datei, treffer, heute) {
+  const neu = treffer.filter(t => t.ergebnis === 'bestaetigt');
+  for (const t of neu) {
+    const vorbild = datei.werte.filter(w => w.id === t.id && w.status !== 'entwurf').sort((a, b) => b.jahr - a.jahr)[0], da = datei.werte.findIndex(w => w.id === t.id && w.jahr === t.jahr);
+    const eintrag = { ...vorbild, jahr: t.jahr, wert: t.neu, status: t.jahr <= Number(heute.slice(0, 4)) ? 'geltend' : 'beschlossen', quelle: t.url, zitat: t.zitat, geprueftAm: heute, erklaerung: t.erklaerung ?? vorbild.erklaerung, erklaerungVon: t.erklaerung ? 'ki' : vorbild.erklaerungVon };
+    if (da >= 0) datei.werte[da] = eintrag; else datei.werte.push(eintrag);
+  }
+  if (neu.length) datei.stand = heute;
+  return neu.length;
+}
+
 // Ergebnis für die Action: 0 nichts Neues, 10 bestätigte Änderung, 20 bitte ansehen (alter Wert bleibt)
 export const exitCode = t => (t.some(x => x.ergebnis !== 'bestaetigt') ? 20 : t.length ? 10 : 0);
 
@@ -114,5 +126,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(new URL('suche/ergebnis.json', wurzel), JSON.stringify({ am: heute, treffer }, null, 1));
   writeFileSync(new URL('suche/bericht.md', wurzel), `Wertesuche vom ${heute}${ki ? '' : ' (ohne KI-Gegenprobe, kein API-Schlüssel)'}\n\n${bericht(treffer)}\n`);
   console.log(bericht(treffer));
+  if (process.argv.includes('--eintragen') && exitCode(treffer) === 10 && trageEin(datei, treffer, heute)) writeFileSync(new URL('werte/2027-01.json', wurzel), `${JSON.stringify(datei, null, 1)}\n`);
   process.exitCode = exitCode(treffer);
 }
