@@ -89,6 +89,7 @@ export function spanne(plan: Plan, welt: Welt, entnahme: number, heute: string =
     postenSchlecht: bei(0.1), postenGut: bei(0.9),
     bruttoSchlecht: Object.fromEntries(voll.posten.map((p, k) => [p.id, quantil(M.map(r => r.jahre[vi]!.posten[k]!.brutto), 0.1)])),
     kapitalSchlecht: Object.fromEntries(l.vorsorgen.map(v => [v.id, quantil(M.map(r => { const d = r.detail.get(v.id)!; return d.beginnPreis ? d.kapitalBeginn / d.beginnPreis : 0; }), 0.1)])),
+    kapitalBeginn: (() => { const k = M.map(r => l.vorsorgen.reduce((s, v) => { const d = r.detail.get(v.id)!; return s + (d.beginnPreis ? d.kapitalBeginn / d.beginnPreis : 0); }, 0)); return { unten: quantil(k, 0.1), oben: quantil(k, 0.9) }; })(),
     tragbar: tragbar(a),
   };
 }

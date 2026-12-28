@@ -4,19 +4,19 @@ Stand 28. Dezember 2026.
 
 ## Zweite, unabhängige Rechnung
 
-`tests/zweitrechnung.ts` rechnet Monat für Monat und ist aus Gesetz und Bauplan neu geschrieben, ohne Rechenkern und ohne `src/rechnung`. 300 zufällige Pläne laufen an drei verschiedenen Tagen gegen die App.
+`tests/zweitrechnung.ts` rechnet Monat für Monat und ist aus Gesetz und Bauplan neu geschrieben, ohne Rechenkern und ohne `src/rechnung`. 1.000 zufällige Pläne laufen an drei verschiedenen Tagen gegen die App. Jeder zweite hat Ereignisse und ein schwieriges Entnahme-Szenario mit Einmalentnahme, Barreserve, Crash, schwachen Jahren oder Leitplanken.
 
 | Verglichen | Erlaubt | Erklärung |
 | --- | --- | --- |
 | Rente, bAV, Riester, Einnahmen: jeder Bruttobetrag in jedem Jahr | 0,7 % | Beitragsgrenze je Jahr statt je Monat |
 | AVD: jeder Bruttobetrag in jedem Jahr | 1,5 % | Jahres- statt Monatsschritte im letzten Jahr |
 | Guthaben in jedem Jahr der Ansparphase | 1 % | Jahres- statt Monatsschritte |
-| Netto zusammen im angezeigten Jahr | 1,2 % | größter Unterschied, wenn im Depot der alte Bestand aufgebraucht ist |
+| Netto zusammen im angezeigten Jahr | 1,2 %, mit schwierigem Szenario 2,5 % | größter Unterschied in dem Jahr, in dem im Depot der alte Bestand aufgebraucht ist |
 | Netto über die ganze Rentenzeit | 1 % | – |
 
-Der Vergleich hat fünf Fehler der App gezeigt, alle sind behoben. Der wichtigste: Bei einer Rente vor 67 fehlten die Beitragsjahre erst nach und nach statt ab dem ersten Jahr.
+Der Vergleich hat Fehler der App gezeigt, alle sind behoben. Die wichtigsten: Bei einer Rente vor 67 fehlten die Beitragsjahre erst nach und nach statt ab dem ersten Jahr. Eine Barreserve blieb am Ende liegen, statt mitzuzählen. Das Entnahme-Szenario galt schon ab dem 1. Januar statt ab dem Beginn.
 
-Dazu ein Probelauf mit 300 absichtlich verfälschten Rechenstellen. Was die Tests nicht bemerkten, ist seitdem in `tests/genau.test.ts` von Hand nachgerechnet.
+Dazu kamen Probeläufe mit absichtlich verfälschten Rechenstellen. Was die Tests dabei nicht bemerkten, ist in `tests/genau.test.ts` von Hand nachgerechnet; Reste ohne Wirkung auf die Anzeige sind geblieben.
 
 ## Bundesfinanzministerium
 

@@ -1,9 +1,10 @@
 // Einzelne Rechenstellen von Hand nachgerechnet. Anlass war ein Probelauf mit absichtlich verfälschten Formeln.
 import { describe, expect, it } from 'vitest';
 import { neueBetriebliche, neueEntnahme, neueGesetzliche, neuerPlan, neuesAvd, neuesDepot, neuesIch, neuesRiester, type Plan } from '../src/daten/modell';
-import { altersText, besteAufteilung, grenzen, hochgerechnet, isoDatum, nettoHeute, nettoKostenBav, rateAufbrauchen, rechne, spanne } from '../src/rechnung';
+import { altersText, besteAufteilung, grenzen, hochgerechnet, isoDatum, mitBeginn, nettoHeute, nettoKostenBav, rateAufbrauchen, rechne, spanne, vorschlaege, wirkungBav } from '../src/rechnung';
 import { auftrag } from '../src/rechnung/auftrag';
-import { laufe } from '../src/rechnung/schleife';
+import { sozialabgaben } from '../src/rechnung/abgaben';
+import { jahreswerte, laufe, weltAufbauen } from '../src/rechnung/schleife';
 import { lage } from '../src/daten/welt';
 import { HEUTE, planMit, stand } from './hilfen';
 
@@ -95,6 +96,7 @@ describe('Pause mit Arbeitslosengeld und zwei betrieblichen Verträgen', () => {
 describe('Beste Aufteilung, Grenzen', () => {
   const p = planMit({ ich: ich({ brutto: 8000 }), vorsorgen: [neueBetriebliche({ id: 'b', eigen: 100, zuschuss: 100, rentenfaktor: 45, kosten: 0 }), neuesDepot({ id: 'd', sparrate: 900, rendite: 1 })] }), b = besteAufteilung(p, 1, HEUTE)!;
   it('der eigene Anteil bleibt im beitragsfreien Rahmen (4 % der Beitragsgrenze), der Zuschuss kommt dazu', () => { expect(b.beste.bavEigen).toBeGreaterThan(280); expect(b.beste.bavEigen).toBeLessThanOrEqual(101400 * 0.04 / 12 + 5); expect(b.beste.bavGesamt).toBe(b.beste.bavEigen * 2); });
+  it('der Zuschuss wächst im selben Verhältnis mit', () => { const q = planMit({ ich: ich({ brutto: 8000 }), vorsorgen: [neueBetriebliche({ id: 'b', eigen: 100, zuschuss: 50, rentenfaktor: 45, kosten: 0 }), neuesDepot({ id: 'd', sparrate: 900, rendite: 1 })] }), x = besteAufteilung(q, 1, HEUTE)!.beste; expect(x.bavEigen).toBeGreaterThan(0); expect(x.bavGesamt).toBe(x.bavEigen + Math.round(x.bavEigen * 0.5)); });
 });
 
 
@@ -152,6 +154,7 @@ describe('Sicherer Teil und Entnahme', () => {
 describe('Summen und Bänder', () => {
   const p = planMit({ ich: ich(), vorsorgen: [neueBetriebliche({ id: 'b', beginn: 65, staende: stand(20000) }), neuesDepot({ id: 'd', beginn: 67, staende: stand(30000), einstand: 30000 }), neuesAvd({ id: 'a', beginn: 66 })] });
   it('Kapital ist die Summe der Guthaben zum jeweiligen Beginn, in Preisen desselben Jahres', () => { const e = r(p); expect(e.kapital / e.preisindex).toBeCloseTo(e.posten.reduce((s, x) => s + x.kapital / x.kapitalIndex, 0), 6); expect(e.kapital).toBeGreaterThan(Math.max(...e.posten.map(x => x.kapital))); });
+  it('Band zum Beginn: umfasst die erwartete Summe der Guthaben', () => { const e = r(p), k = spanne(p, 'aktuell', 1, HEUTE, 200).kapitalBeginn, m = e.kapital / e.preisindex; expect(k.unten).toBeLessThan(m); expect(k.oben).toBeGreaterThan(m); expect(k.unten).toBeGreaterThan(m * 0.3); });
   it('das Depotband enthält nur Depots und liegt um den erwarteten Stand', () => {
     const e = r(p), s = spanne(p, 'aktuell', 1, HEUTE, 200), i = e.jahre.findIndex(j => j.alter === 60), d = e.jahre[i]!.posten.find(x => x.id === 'd')!.stand;
     expect(s.depot[i]!.unten).toBeGreaterThan(0); expect(s.depot[i]!.unten).toBeLessThan(d); expect(s.depot[i]!.oben).toBeGreaterThan(d); expect(s.kapital[i]!.unten).toBeGreaterThan(s.depot[i]!.unten);
@@ -174,4 +177,97 @@ describe('Einmalige Einzahlungen', () => {
     const e = p({}, { ereignisse: [{ id: 'x', art: 'einmalzahlung', ab: 50, wert: 700, vorsorge: 'd', an: true }] }), bei = (id: string, a: number) => e.jahre.find(j => j.alter === a)!.posten.find(q => q.id === id)!.stand;
     expect([bei('d', 49), bei('d', 50), bei('d', 51), bei('e', 51)].map(Math.round)).toEqual([1000, 1700, 1700, 500]);
   });
+});
+
+describe('Versicherungsjahre, spätere Rente, Rendite in der Entnahme', () => {
+  const p = (t: object) => r(planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g', versicherungsjahre: 14, ...t })] })).rente!.versicherungsjahre;
+  it('eine Pause ohne Beiträge zählt nicht mit, eine mit Arbeitslosengeld schon', () => { expect(p({})).toBeCloseTo(14 + 32, 9); expect(p({ pause: { ab: 45, jahre: 5, beitrag: 0 } })).toBeCloseTo(14 + 27, 9); expect(p({ pauseAnteil: 80, pause: { ab: 45, jahre: 5, beitrag: 0 } })).toBeCloseTo(14 + 32, 9); });
+  it('Vorschlag „später“: drei Jahre, höchstens bis 70', () => {
+    const v = (beginn: number) => vorschlaege(planMit({ ich: ich({ wunsch: 5000 }), vorsorgen: [neueGesetzliche({ id: 'g', beginn, versicherungsjahre: 14 }), neuesDepot({ id: 'd', beginn })] }), 1, HEUTE).find(x => x.id === 'spaeter')!;
+    expect(v(65).aenderung.vorsorgen).toEqual({ g: { beginn: 68 }, d: { beginn: 68 } }); expect(v(68).aenderung.vorsorgen).toEqual({ g: { beginn: 70 }, d: { beginn: 70 } }); expect(v(65).text).toBe('Alles erst ab 68 statt ab 65');
+  });
+  it('auch während der Entnahme steht in der Jahresrechnung die echte Rendite, trotz Steuern', () => {
+    const e = r(planMit({ ich: ich(), vorsorgen: [neuesDepot({ id: 'd', sparrate: 0, rendite: 6, kosten: 1, beginn: 60, staende: stand(500000), einstand: 50000 })] })); let vor = 0;
+    for (const j of e.jahre) { const q = j.posten[0]!; if (j.alter > 60 && j.alter < 85) expect(Math.abs(q.rendite / ((vor + q.stand) / 2) - 0.06)).toBeLessThan(0.002); vor = q.stand; }
+  });
+});
+
+describe('Abgaben und Einmalbeträge im Einzelnen', () => {
+  it('Angestellte: abgezogen und steuerlich abziehbar (§ 10 Abs. 1 Nr. 3 EStG: ohne 4 % für das Krankengeld, ohne Arbeitslosenversicherung)', () => {
+    const i = neuesIch({ kinder: 1, brutto: 4000 }), w = weltAufbauen(i, neuerPlan().gesetz), s = sozialabgaben(w.K, jahreswerte(w, 2027), i, w.werte, 48000);
+    expect(s.gesamt).toBeCloseTo(48000 * (0.0875 + 0.018 + 0.093 + 0.013), 6); expect(s.abziehbar).toBeCloseTo(48000 * (0.0875 * 0.96 + 0.018 + 0.093), 6);
+    const sachsen = neuesIch({ kinder: 0, bundesland: 'Sachsen' }); expect(sozialabgaben(w.K, jahreswerte(w, 2027), sachsen, w.werte, 48000).gesamt).toBeCloseTo(48000 * (0.0875 + 0.018 + 0.005 + 0.006 + 0.093 + 0.013), 6);
+  });
+  it('Riester mit älterem Stand: Kosten gehen von der Rendite ab', () => expect(r(planMit({ ich: ich(), vorsorgen: [neuesRiester({ id: 'r', rendite: 3, kosten: 1, staende: [{ betrag: 10000, am: '2024-12-27' }] })] })).posten[0]!.standJetzt).toBeCloseTo(10404, 6));
+  it('zwei Einmalbeträge im selben Jahr: gemeinsam versteuert, Abzüge nach Größe verteilt', () => {
+    const e = r(planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g' }), neueBetriebliche({ id: 'b', eigen: 0, zuschuss: 0, auszahlung: 'kapital', staende: stand(30000) }), neueBetriebliche({ id: 'c', eigen: 0, zuschuss: 0, auszahlung: 'kapital', staende: stand(10000) })] })), [b, c] = e.einmalig as [typeof e.einmalig[number], typeof e.einmalig[number]];
+    expect(e.einmalig).toHaveLength(2); expect(b.brutto / c.brutto).toBeCloseTo(3, 9); expect(b.steuer / c.steuer).toBeCloseTo(3, 9); expect(b.krankenkasse / c.krankenkasse).toBeCloseTo(3, 9);
+    const eins = r(planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g' }), neueBetriebliche({ id: 'b', eigen: 0, zuschuss: 0, auszahlung: 'kapital', staende: stand(40000) })] })).einmalig[0]!;
+    expect(b.steuer + c.steuer).toBeCloseTo(eins.steuer, 4); expect(b.krankenkasse + c.krankenkasse).toBeCloseTo(eins.krankenkasse, 4);
+  });
+  it('Entgeltumwandlung: Die Rente sinkt um die Punkte auf den eigenen Anteil', () => {
+    const p = planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1700.8 }), neueBetriebliche({ id: 'b', eigen: 160, zuschuss: 40 })] }), e = r(p), g = e.posten[0]!;
+    // Der Brief kennt die Umwandlung schon. Ohne sie wären es 32 Jahre × 1.920 € ÷ 51.944 € Punkte mehr
+    expect(wirkungBav(p, 'b', HEUTE)!.renteWeniger).toBeCloseTo(g.brutto / e.preisindex * (32 * 1920 / 51944) / 40, 4);
+  });
+});
+
+describe('Gemeinsamer Beginn in Simulationen', () => {
+  it('AVD vor 65 nur zusammen mit der gesetzlichen Rente, bAV ab 62', () => {
+    const a = neuesAvd({ id: 'a' }), g = neueGesetzliche({ id: 'g' }), b = neueBetriebliche({ id: 'b' }), d = neuesDepot({ id: 'd' });
+    expect(mitBeginn([a, b, d], 60)).toEqual({ a: { beginn: 65 }, b: { beginn: 62 }, d: { beginn: 60 } }); expect(mitBeginn([g, a], 63)).toEqual({ g: { beginn: 63 }, a: { beginn: 63 } }); expect(mitBeginn([a, d], 74)).toEqual({ a: { beginn: 70 }, d: { beginn: 74 } });
+  });
+  it('geht die gesetzliche Rente mit 63 nicht, beginnt auch das AVD erst mit 65, mit Hinweis', () => {
+    const p = (versicherungsjahre: number) => r(planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g', beginn: 63, versicherungsjahre }), neuesAvd({ id: 'a', beginn: 63 })] }));
+    expect(p(14).posten[1]!.beginn).toBe(63); expect(p(2).posten[1]!.beginn).toBe(65); expect(p(2).hinweise.join()).toContain('frühestens ab 65'); expect(p(14).hinweise.join()).not.toContain('frühestens');
+  });
+});
+
+describe('Barreserve', () => {
+  const p = (e: object, d = {}, i = {}) => r(planMit({ ich: neuesIch({ geburtsdatum: '1960-01-01', arbeitBis: 66, inflation: 0, ...i }), vorsorgen: [neuesDepot({ id: 'd', sparrate: 0, rendite: 0, kosten: 0, beginn: 67, staende: stand(280000), einstand: 280000, ...d })], entnahmen: [neueEntnahme(1, { barreserve: 2, ...e })] }));
+  const rate = (e: ReturnType<typeof p>, a: number) => e.jahre.find(j => j.alter === a)!.posten[0]!;
+  it('ohne Zins ändert sie nichts: 280.000 € auf 336 Monate, am Ende ist alles weg', () => { const e = p({}); expect(e.entnahme!.leerAlter).toBeNull(); for (const a of [67, 80, 94]) expect(rate(e, a).brutto).toBeCloseTo(280000 / 336, 6); expect(rate(e, 94).stand).toBeCloseTo(0, 4); });
+  it('mit Zins: Die letzten zwei Jahre kommen aus der Reserve, die Rate reicht genau bis 95', () => {
+    // Barwert von 26 Jahresraten zur Jahresmitte mit 5 %, dazu zwei Jahresraten ohne Zins
+    const e = p({}, { rendite: 5, einstand: 280000 }), bar = Array.from({ length: 26 }, (_, k) => 12 / 1.05 ** (k + 0.5)).reduce((a, b) => a + b, 0);
+    expect(rate(e, 70).brutto).toBeCloseTo(280000 / (24 + bar), 2); expect(e.entnahme!.leerAlter).toBeNull(); expect(rate(e, 94).stand).toBeLessThan(600);
+  });
+  it('im Crashjahr wird nichts verkauft, die Rate kommt aus der Reserve', () => {
+    const ohne = p({ barreserve: 0, boerse: 'crash', crash: 40, crashAlter: 70 }), mit = p({ boerse: 'crash', crash: 40, crashAlter: 70 }), davor = rate(mit, 69).stand;
+    // Vor dem Crash: 250.000 €, davon 20.000 € bar. Danach (230.000 × 0,6) + 10.000 €
+    expect(davor).toBeCloseTo(250000, 4); expect(rate(mit, 70).stand).toBeCloseTo(230000 * 0.6 + 10000, 4); expect(rate(mit, 70).brutto).toBeCloseTo(280000 / 336, 6); expect(rate(mit, 70).stand).toBeGreaterThan(rate(ohne, 70).stand);
+  });
+  it('Kapital erhalten: Der Rest behält auch mit Reserve seine Kaufkraft', () => { const e = p({ art: 'erhalten' }, { rendite: 5 }, { inflation: 2 }), s = (a: number) => (rate(e, a).stand - rate(e, 70).brutto / e.jahre.find(j => j.alter === 70)!.preisindex * 24 * e.jahre.find(j => j.alter === 67)!.preisindex) / e.jahre.find(j => j.alter === a)!.preisindex; expect(Math.abs(s(93) / s(68) - 1)).toBeLessThan(0.02); });
+});
+
+describe('Arbeitszeit und mehrere Depots', () => {
+  it('Teilzeit ab 50 halbiert die Punkte ab diesem Jahr', () => {
+    // Alter nach Kalenderjahr: ab 50 heißt ab 2041, bis zum Beginn 2059 sind es 18 Jahre
+    const e = r(planMit({ ich: ich({ ereignisse: [{ id: 'x', art: 'arbeitszeit', ab: 50, wert: 50, an: true }] }), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1700.8 })] })); expect(e.rente!.punkte).toBeCloseTo(40 - 18 * 25200 / 51944, 6);
+  });
+  it('eine Einmalentnahme wird auf die Depots nach Größe verteilt', () => {
+    const e = r(planMit({ ich: ich({ inflation: 0 }), vorsorgen: [30000, 10000].map((b, k) => neuesDepot({ id: `d${k}`, sparrate: 0, rendite: 0, kosten: 0, staende: stand(b), einstand: b })), entnahmen: [neueEntnahme(1, { art: 'fest', betrag: 100, einmal: 4000 })] })), j = e.jahre.find(x => x.posten[0]!.auszahlung > 0)!;
+    expect(j.posten.map(q => Math.round(q.auszahlung))).toEqual([3000 + 900, 1000 + 300]);
+  });
+});
+
+describe('Das Depot geht genau auf', () => {
+  it('die letzte Rate ist so hoch wie die erste, danach bleibt nichts übrig', () => {
+    const e = r(planMit({ ich: neuesIch({ geburtsdatum: '1960-01-01', arbeitBis: 66, inflation: 0 }), vorsorgen: [neuesDepot({ id: 'd', sparrate: 0, rendite: 5, kosten: 0, beginn: 67, staende: stand(280000), einstand: 280000 })] })), z = e.jahre.map(j => j.posten[0]!);
+    expect(z[27]!.brutto).toBeCloseTo(z[0]!.brutto, 6); expect(z[27]!.stand).toBeLessThan(1); expect(e.entnahme!.niedrigste).toBeGreaterThan(0);
+  });
+  it('ein Einmalbetrag, der im selben Jahr ins leere Depot fließt, wird nicht doppelt gezählt', () => {
+    const p = planMit({ ich: ich({ inflation: 0 }), vorsorgen: [neueBetriebliche({ id: 'b', eigen: 0, zuschuss: 0, auszahlung: 'kapital', fondsanteil: 0, renditeRest: 0, kosten: 0, staende: stand(100000) }), neuesDepot({ id: 'd', sparrate: 0, rendite: 0, kosten: 0, einstand: 0, staende: [] })] });
+    const e = r(p), ausgezahlt = e.jahre.reduce((s, j) => s + j.posten.find(q => q.id === 'd')!.auszahlung, 0); expect(ausgezahlt).toBeCloseTo(e.einmalig[0]!.netto, 2);
+    const j = e.jahre.find(x => x.posten[1]!.auszahlung > 0)!.posten[1]!; expect(j.stand).toBeCloseTo(e.einmalig[0]!.netto - j.auszahlung, 4);
+  });
+});
+
+describe('Szenario beginnt mit der Entnahme, nicht am 1. Januar', () => {
+  // Geboren am 15.9.1962, Entnahme ab Oktober 2029: 33 Monate mit 8 %, danach das Szenario
+  const p = (e: object) => r(planMit({ ich: neuesIch({ geburtsdatum: '1962-09-15', arbeitBis: 66, inflation: 0 }), vorsorgen: [neuesDepot({ id: 'd', sparrate: 0, rendite: 8, kosten: 0, beginn: 67, staende: stand(40000), einstand: 40000 })], entnahmen: [neueEntnahme(1, { art: 'fest', betrag: 0, ...e })] }));
+  const ende = (e: object, jahr = 2029) => p(e).jahre.find(j => j.jahr === jahr)!.posten[0]!.stand, start = 40000 * 1.08 ** 2.75;   // klein genug, dass keine Steuer anfällt
+  it('Rendite im Alter', () => { expect(p({ rendite: 2 }).entnahme!.kapital).toBeCloseTo(start, 4); expect(ende({ rendite: 2 })).toBeCloseTo(start * 1.02 ** 0.25, 4); expect(ende({ rendite: 2 }, 2030)).toBeCloseTo(start * 1.02 ** 1.25, 4); });
+  it('schwache Jahre', () => expect(ende({ boerse: 'schwach', schwachRendite: 0, schwachJahre: 2 }, 2031)).toBeCloseTo(start * 1.08, 4));
+  it('Crash im ersten Jahr: einmal der volle Verlust', () => { expect(ende({ boerse: 'crash', crash: 40, crashAlter: 67 })).toBeCloseTo(start * 0.6, 4); expect(ende({ boerse: 'crash', crash: 40, crashAlter: 67 }, 2030)).toBeCloseTo(start * 0.6 * 1.08, 4); });
 });

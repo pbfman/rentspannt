@@ -92,3 +92,4 @@ input[type=file]{display:none}
 .warn{border-left:4px solid var(--ab);padding:8px 12px;background:var(--abf);border-radius:8px}
 
 .alt{padding:48px 24px;opacity:0;animation:alt 0s 4s forwards}@keyframes alt{to{opacity:1}}
+@media(max-width:350px){.fe .nw{white-space:normal}#tabs button span{font-size:11px}}

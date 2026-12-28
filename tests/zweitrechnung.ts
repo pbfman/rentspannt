@@ -38,15 +38,19 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
   const rentenAb = grv ? ab(grv.beginn) : Infinity, arbeitEnde = ich.arbeitBis != null ? ab(ich.arbeitBis) : grv ? rentenAb : Math.min(...plan.vorsorgen.map(v => ab(v.beginn)));
   const regel = grv ? ab(67) : 0;                                                                          // nur Jahrgänge ab 1964
   const rentenwert = (j: number) => { let r = G('rentenwert'); for (let x = letzter('rentenwert').jahr + 1; x <= j; x++) r *= 1 + (ich.rentenPlus ?? (x <= 2040 ? 2.8 : 2.6)) / 100; return j <= letzter('rentenwert').jahr ? G('rentenwert', j) : r; };
-  const punkteMonat = (umgewandelt: number) => { const bbg = G('rv.beitragsgrenze', hj); return Math.min(bbg, Math.max(0, ich.brutto * ich.gehaelter - Math.min(umgewandelt * 12, bbg * G('bav.svfrei', hj)))) / G('entgelt.durchschnitt', hj) / 12; };
+  const punkteMonat = (umgewandelt: number, f = 1) => { const bbg = G('rv.beitragsgrenze', hj); return Math.min(bbg, Math.max(0, ich.brutto * f * ich.gehaelter - Math.min(umgewandelt * 12, bbg * G('bav.svfrei', hj)))) / G('entgelt.durchschnitt', hj) / 12; };
+  // Ereignisse gelten ab dem Kalenderjahr, in dem das Alter erreicht wird
+  const ev = ich.ereignisse.filter(e => e.an), alterIm = (j: number) => j - gj, letztes = (j: number, art: string, id?: string) => ev.filter(e => e.art === art && e.vorsorge === id && alterIm(j) >= e.ab).at(-1)?.wert;
+  const ruht = (j: number, id: string) => ev.some(e => e.art === 'ruhen' && e.vorsorge === id && alterIm(j) >= e.ab), einmalIn = (j: number, id: string) => ev.filter(e => e.art === 'einmalzahlung' && e.vorsorge === id && e.ab === alterIm(j)).reduce((s, e) => s + e.wert, 0);
+  const gehaltF = (j: number) => (letztes(j, 'arbeitszeit') ?? ich.arbeitszeit) / ich.arbeitszeit * ev.filter(e => e.art === 'gehalt' && alterIm(j) >= e.ab).reduce((s, e) => s * (1 + e.wert / 100), 1);
   const inPause = (v: { pause?: { ab: number; jahre: number } }, m: number) => !!v.pause && m >= ab(v.pause.ab) && m < ab(v.pause.ab + v.pause.jahre);
   let punkte = grv ? grv.rente / G('rentenwert', Math.min(grv.briefJahr, hj) - (grv.briefHalbjahr === 1 ? 1 : 0)) : 0;
   const alleEigen = bavs.reduce((s, b) => s + b.eigen, 0);
   if (grv) for (let m = start; m < Math.max(rentenAb, regel); m++) {
     if (m < regel) punkte -= punkteMonat(alleEigen);                                                        // so hat der Brief gerechnet
     if (m < Math.min(arbeitEnde, rentenAb)) {
-      const anteil = inPause(grv, m) ? grv.pauseAnteil / 100 : 1, eigen = bavs.reduce((s, b) => s + (m < ab(b.beginn) ? (inPause(b, m) ? (b.pause!.beitrag * b.eigen) / (b.eigen + b.zuschuss || 1) : b.eigen) : 0), 0);
-      punkte += punkteMonat(inPause(grv, m) ? alleEigen : eigen) * anteil;
+      const anteil = inPause(grv, m) ? grv.pauseAnteil / 100 : 1, jm = Math.floor(m / 12), eigen = bavs.reduce((s, b) => s + (m < ab(b.beginn) && !ruht(jm, b.id) ? ((inPause(b, m) ? b.pause!.beitrag : letztes(jm, 'sparrate', b.id) ?? b.eigen + b.zuschuss) * b.eigen) / (b.eigen + b.zuschuss || 1) : 0), 0);
+      punkte += (inPause(grv, m) ? punkteMonat(alleEigen) : punkteMonat(eigen, gehaltF(jm))) * anteil;
     }
   }
   const monate67 = rentenAb - regel, zugang = monate67 >= 0 ? 1 + monate67 * 0.005 : grv && grv.versicherungsjahre + (Math.min(arbeitEnde, rentenAb) - start) / 12 >= 45 && monate67 >= -24 ? 1 : 1 + monate67 * 0.003;
@@ -62,7 +66,7 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
   // Depot in Kaufschichten: Wert je Anteil 1 am Anfang, verkauft wird das Älteste zuerst
   interface Schicht { anteile: number; kauf: number; vorab: number; jahr: number }
   const d0 = depot?.staende.at(-1)?.betrag ?? 0, schichten: Schicht[] = d0 ? [{ anteile: d0, kauf: Math.min(1, depot!.einstand / d0), vorab: 0, jahr: hj }] : [];
-  let kurs = 1, rate = 0, vorabOffen = 0;
+  let kurs = 1, rate = 0, vorabOffen = 0, reserve = 0, quote0 = 0;
   const depotWert = () => schichten.reduce((s, x) => s + x.anteile, 0) * kurs;
   const verkaufe = (betrag: number) => { let rest = Math.min(betrag, depotWert()) / kurs, gewinn = 0; while (rest > 1e-9 && schichten.length) { const s = schichten[0]!, n = Math.min(rest, s.anteile); gewinn += n * (kurs - s.kauf - s.vorab); s.anteile -= n; rest -= n; if (s.anteile < 1e-9) schichten.shift(); } return gewinn; };
   const teilfrei = depot?.aktienfonds ? 1 - G('teilfreistellung.aktien') : 1;
@@ -79,7 +83,7 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     const gib = (id: string, betrag: number, stpfl: number) => { brutto[id] = (brutto[id] ?? 0) + betrag; pflichtig[id] = (pflichtig[id] ?? 0) + stpfl; laeuft[id] = (laeuft[id] ?? 0) + 1; };
 
     // Gehalt und seine Abzüge für die Steuer (ganzes Jahr)
-    const arbeitM = Array.from({ length: 12 }, (_, i) => j * 12 + i).filter(m => m < arbeitEnde).length, lohn = ich.brutto * ich.gehaelter / 12 * arbeitM * (1 + ich.gehaltPlus / 100) ** (j - hj);
+    const arbeitM = Array.from({ length: 12 }, (_, i) => j * 12 + i).filter(m => m < arbeitEnde).length, lohn = ich.brutto * ich.gehaelter / 12 * arbeitM * (1 + ich.gehaltPlus / 100) ** (j - hj) * gehaltF(j);
     const rvSatz = j <= 2027 ? 0.186 : j <= 2029 ? 0.198 : j >= 2040 ? 0.21 : 0.199 + (0.21 - 0.199) * (j - 2030) / 10;
     const kinderAbschlag = G('pv.abschlagKind') * Math.min(4, Math.max(0, ich.kinder - 1));
     const bKV = Math.min(lohn, bbgKV * arbeitM / 12), vorsorge = bKV * (kv / 2 * 0.96 + pvSatz / 2 + (ich.kinder ? -kinderAbschlag : G('pv.kinderlos'))) + Math.min(lohn, bbgRV * arbeitM / 12) * rvSatz / 2;
@@ -87,7 +91,7 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     let avdBeitrag = 0, zulage = 0, ohneFoerderung = 0;
     if (avd) {
       const sparM = monate.filter(m => m < Math.min(ab(avd.beginn), arbeitEnde) && !inPause(avd, m)).length, pauseM = monate.filter(m => m < Math.min(ab(avd.beginn), arbeitEnde) && inPause(avd, m)).length;
-      const gesamtA = Math.min(6840, avd.beitrag * (1 + avd.dynamik / 100) ** (j - hj) * sparM + (avd.pause?.beitrag ?? 0) * pauseM); avdBeitrag = Math.min(1800, gesamtA); ohneFoerderung = gesamtA - avdBeitrag;
+      const gesamtA = Math.min(6840, (ruht(j, avd.id) ? 0 : (letztes(j, 'sparrate', avd.id) ?? avd.beitrag * (1 + avd.dynamik / 100) ** (j - hj)) * sparM + (avd.pause?.beitrag ?? 0) * pauseM) + (sparM + pauseM ? einmalIn(j, avd.id) : 0)); avdBeitrag = Math.min(1800, gesamtA); ohneFoerderung = gesamtA - avdBeitrag;
       if (gesamtA) avdErster = Math.min(avdErster, monate[0]!);
       const kinder = avd.kinderzulage === 'ich' && ich.alterJuengstes + (j - hj) < 18 ? ich.kinder : 0;
       if (avdBeitrag >= 120) zulage = 0.5 * Math.min(360, avdBeitrag) + 0.25 * Math.max(0, avdBeitrag - 360) + kinder * Math.min(300, avdBeitrag);
@@ -97,13 +101,13 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
 
     // ── Monat für Monat ──
     const depotEntnahmen: { m: number }[] = [];
-    let depotVerkauft = 0, depotGewinn = 0;
+    let depotVerkauft = 0, depotGewinn = 0, depotSofort = 0, depotAusDepot = 0;
     const jahresanfang = kurs, schichtenAnfang = schichten.map(s => ({ s, anteile: s.anteile })), gekauft: Schicht[] = [];
     for (const m of monate) {
       if (grv && m >= rentenAb) { const x = Math.max(0, punkte) * zugang * (m % 12 < 6 ? rentenwert(j - 1) : rentenwert(j)); gib(grv.id, x, 0); }
       for (const s of topfB) {
         const b = s.b, r = b.fondsanteil / 100 * b.renditeFonds / 100 + (1 - b.fondsanteil / 100) * b.renditeRest / 100 - b.kosten / 100;
-        if (m < ab(b.beginn)) { const c = m < arbeitEnde ? (inPause(b, m) ? b.pause!.beitrag : (b.eigen + b.zuschuss) * (1 + b.dynamik / 100) ** (j - hj)) : 0; s.k = (s.k + c / 2) * hoch(r) + c / 2; s.gezahlt += c; }
+        if (m < ab(b.beginn)) { const vorher = monate.filter(x => x < ab(b.beginn)).length, c = (m < arbeitEnde && !ruht(j, b.id) ? (inPause(b, m) ? b.pause!.beitrag : letztes(j, 'sparrate', b.id) ?? (b.eigen + b.zuschuss) * (1 + b.dynamik / 100) ** (j - hj)) : 0) + einmalIn(j, b.id) / vorher; s.k = (s.k + c / 2) * hoch(r) + c / 2; s.gezahlt += c; }
         else { if (!s.rente) s.rente = Math.max(s.k, b.garantie / 100 * s.gezahlt) / 1e4 * b.rentenfaktor * (1 + 0.03 * (b.beginn - 67)); s.k = 0; gib(b.id, s.rente, s.rente); }
       }
       for (const s of topfR) {
@@ -132,17 +136,27 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
       }
       for (const e of einnahmen) if (m >= ab(e.beginn) && (e.bis == null || m < ab(e.bis))) { const x = e.betrag * (1 + e.waechst / 100) ** (j - hj); gib(e.id, x, e.steuerpflichtig ? x : 0); }
       if (depot) {
-        const r = hoch((depot.rendite - depot.kosten) / 100), dAb = Math.max(ab(depot.beginn), start), sparEnde = Math.min(depot.sparBis != null ? ab(depot.sparBis) : arbeitEnde, dAb);
+        const dAb = Math.max(ab(E.ab ?? depot.beginn), start), imAlter = m >= dAb, crash = E.boerse === 'crash' && imAlter && alterIm(j) === Math.max(E.crashAlter, alterIm(Math.floor(dAb / 12))), flau = E.boerse === 'schwach' && imAlter && j - Math.floor(dAb / 12) < E.schwachJahre;
+        const i = (imAlter && E.rendite != null ? E.rendite : depot.rendite) / 100 - depot.kosten / 100, r = crash ? (1 - E.crash / 100) ** (1 / monate.filter(x => x >= dAb).length) : hoch(flau ? (E.schwachRendite - depot.kosten) / 100 : i);
+        const sparEnde = Math.min(depot.sparBis != null ? ab(depot.sparBis) : arbeitEnde, dAb);
         kurs *= Math.sqrt(r);
-        if (m < sparEnde) { const c = inPause(depot, m) ? depot.pause!.beitrag : depot.sparrate * (1 + depot.dynamik / 100) ** (j - hj); if (c) { const s = { anteile: c / kurs, kauf: kurs, vorab: 0, jahr: j }; schichten.push(s); gekauft.push(s); } }
+        if (m < sparEnde) { const c = ruht(j, depot.id) ? 0 : inPause(depot, m) ? depot.pause!.beitrag : letztes(j, 'sparrate', depot.id) ?? depot.sparrate * (1 + depot.dynamik / 100) ** (j - hj); if (c) { const s = { anteile: c / kurs, kauf: kurs, vorab: 0, jahr: j }; schichten.push(s); gekauft.push(s); } }
+        const extra = einmalIn(j, depot.id); if (extra && m === monate[Math.floor(monate.length / 2)]) { const s = { anteile: extra / kurs, kauf: kurs, vorab: 0, jahr: j }; schichten.push(s); gekauft.push(s); }
         if (m >= dAb && (E.art !== 'aufbrauchen' || m < ab(E.bis))) {
-          if (m === dAb || (m % 12 === 0 && E.art === 'prozent')) {
-            const w = depotWert(), i = (depot.rendite - depot.kosten) / 100;
-            if (E.art === 'aufbrauchen') { let bar = 0; for (let x = m; x < ab(E.bis); x++) bar += preis(Math.floor(x / 12)) / (1 + i) ** ((x - m) / 12); rate = w / bar; /* w steht schon in der Monatsmitte, zum Zahltag */ }
-            else if (E.art === 'erhalten') rate = Math.max(0, w / p * (((1 + i) / (1 + inf)) ** (1 / 12) - 1));
-            else if (E.art === 'prozent') rate = w / p * E.prozent / 100 / 12; else rate = E.betrag;
+          if (m === dAb && E.einmal) { const x = Math.min(E.einmal * p, depotWert()); depotGewinn += verkaufe(x); depotSofort += x; }
+          if (m === dAb || (m % 12 === 0 && (E.art === 'prozent' || E.art === 'leitplanken'))) {
+            const w = depotWert() * (crash ? Math.sqrt(hoch(i) / r) : 1), N = 12 * E.barreserve;   // die Rate wird ohne Wissen um den Crash festgelegt
+            if (E.art === 'aufbrauchen') { let bar = 0, rest = N * p; for (let x = ab(E.bis) - 1; x >= m; x--) { const b = preis(Math.floor(x / 12)), g = Math.min(b, rest); rest -= g; bar += (b - g) / (1 + i) ** ((x - m) / 12); } rate = w / (bar + N * p - rest); /* w steht schon in der Monatsmitte, zum Zahltag */ }
+            else if (E.art === 'erhalten') { const z = Math.max(0, ((1 + i) / (1 + inf)) ** (1 / 12) - 1); rate = w / p * z / (1 + N * z); }
+            else if (E.art === 'prozent') rate = w / p * E.prozent / 100 / 12;
+            else if (E.art === 'leitplanken') {
+              // Quote über 120 % des Startwerts: 10 % weniger, unter 80 %: 10 % mehr, dazu Unter- und Obergrenze
+              if (m === dAb) { rate = E.betrag; quote0 = rate / (w / p); } else { const q = rate / (w / p); if (q > quote0 * 1.2) rate *= 0.9; else if (q < quote0 * 0.8) rate *= 1.1; }
+              rate = Math.min(E.obergrenze, Math.max(E.untergrenze, rate));
+            } else rate = E.betrag;
+            if (m === dAb && N) { reserve = Math.min(w, rate * p * N); depotGewinn += verkaufe(reserve); depotSofort += reserve; }
           }
-          const x = Math.min(rate * p, depotWert()); depotGewinn += verkaufe(x); depotVerkauft += x; depotEntnahmen.push({ m });
+          const soll = rate * p, bar = Math.min(reserve, crash || (flau && E.schwachRendite < 0) ? soll : Math.max(0, soll - depotWert())), x = Math.min(soll - bar, depotWert()); reserve -= bar; depotGewinn += verkaufe(x); depotVerkauft += x + bar; depotAusDepot += x; depotEntnahmen.push({ m });
         }
         kurs *= Math.sqrt(r);
       }
@@ -171,12 +185,12 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
       const basis = G('basiszins') * 0.7 * monate.length / 12, zuwachs = kurs - jahresanfang;
       for (const { s } of schichtenAnfang) if (s.anteile > 0) { const v = Math.max(0, Math.min(jahresanfang * basis, zuwachs)); s.vorab += v; vorabOffen += v * s.anteile * teilfrei; }
       for (const s of gekauft) { const m = gekauft.indexOf(s), rest = (gekauft.length - m) / gekauft.length, v = Math.max(0, Math.min(s.kauf * basis * rest, kurs - s.kauf)); s.vorab += v; vorabOffen += v * s.anteile * teilfrei; }
-      if (depotEntnahmen.length) { brutto[depot.id] = depotVerkauft; laeuft[depot.id] = depotEntnahmen.length; eigeneSteuer[depot.id] = Math.min(st, depotVerkauft); } else if (st > 0) verkaufe(st);
+      if (depotEntnahmen.length) { brutto[depot.id] = depotVerkauft; laeuft[depot.id] = depotEntnahmen.length; const teil = depotAusDepot + depotSofort ? Math.min(1, depotVerkauft / (depotAusDepot + depotSofort)) : 0, daraus = Math.min(st * teil, depotVerkauft); eigeneSteuer[depot.id] = daraus; if (st - daraus > 0) verkaufe(st - daraus); } else if (st > 0) verkaufe(st);
     }
 
     const netto: Record<string, number> = {}, bruttoM: Record<string, number> = {};
     for (const id of Object.keys(laeuft)) { bruttoM[id] = brutto[id]! / laeuft[id]!; netto[id] = (brutto[id]! - (kasse[id] ?? 0) - (eigeneSteuer[id] ?? 0)) / laeuft[id]!; }
-    const stand: Record<string, number> = Object.fromEntries([...topfB.map(s => [s.b.id, s.k]), ...topfR.map(s => [s.b.id, s.k]), ...(avd ? [[avd.id, topfA.k + topfU.k]] : []), ...(depot ? [[depot.id, depotWert()]] : [])]);
+    const stand: Record<string, number> = Object.fromEntries([...topfB.map(s => [s.b.id, s.k]), ...topfR.map(s => [s.b.id, s.k]), ...(avd ? [[avd.id, topfA.k + topfU.k]] : []), ...(depot ? [[depot.id, depotWert() + reserve]] : [])]);
     jahre.push({ jahr: j, netto, brutto: bruttoM, stand, steuer: gesamt, preis: p });
   }
   return { jahre, punkte };
