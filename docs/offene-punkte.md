@@ -21,4 +21,4 @@ Stand 27. Dezember 2026.
   - Variablen `WEB_ZIEL_APP`, `WEBSITE_URL`
 - [ ] Für die Wertesuche mit KI-Gegenprobe: Geheimnis `ANTHROPIC_API_KEY`
 - [ ] Für signierte Werte: `node tools/signieren.mjs schluessel` ausführen, Geheimnis `WERTE_SIGNIER_SCHLUESSEL` und Variablen `WERTE_SCHLUESSEL`, `WERTE_URL` setzen. Die Wertedatei samt `.sig` lädt noch niemand automatisch hoch.
-- [ ] Android: Gerätetest, Entwicklerkonto, Plus-Produkt, Icon, Signierschlüssel ([android.md](android.md))
+- [ ] Android: Gerätetest, Entwicklerkonto, Plus-Produkt, Signierschlüssel ([android.md](android.md))

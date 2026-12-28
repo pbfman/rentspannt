@@ -10,11 +10,11 @@ Der Bauplan verlangt vorher einen Entwurf zur Freigabe, weil diese Teile im Prot
 | Weitere Einnahmen | „+ Vorsorge hinzufügen“ → Weitere Einnahme: Betrag, ab, bis, Steigerung, steuerpflichtig | zählt zum Netto und zum sicheren Teil, ohne Kassenbeitrag |
 | Leitplanken | fünfte Entnahmeart mit Startbetrag, Unter- und Obergrenze | Quote über 120 % des Starts: Rate −10 %; unter 80 %: +10 % |
 | Barreserve | je Szenario 0 bis 5 Jahresraten | Bargeld ohne Zins, in Verlustjahren zuerst verbraucht |
-| Ereignisse | unter „Wunsch und Annahmen“: Arbeitszeit, Gehaltssprung, Sparrate, Einmalzahlung, Vertrag ruhen lassen; jedes abschaltbar | gilt ab dem gewählten Alter; Simulationen erben sie |
+| Ereignisse | unter „Wunsch und Annahmen“: Arbeitszeit, Gehaltssprung, Sparrate, Einmalzahlung, Vertrag ruhen lassen; jedes abschaltbar | gilt ab dem gewählten Alter; Simulationen erben sie und können sie abschalten |
 
 ## Offen zur Prüfung
 
 1. **Riester-Zulagen** für weiter bezahlte Verträge trägst du selbst ein. Die App rechnet sie nicht nach den alten §§ 84 und 85 aus.
 2. **Wechselkosten** beim Übertrag sind mit 0 € vorbelegt. Trage ein, was die Anbieter nennen.
 3. **Zeitachse:** Ereignisse stehen als Liste da, nicht als grafische Zeitachse.
-4. **Ereignisse in Simulationen** lassen sich noch nicht je Simulation abschalten.
+4. **Ereignisse in Simulationen** lassen sich unter „Arbeit und Annahmen“ je Simulation ein- und ausschalten.

@@ -19,6 +19,6 @@ cd android && ./gradlew assembleDebug     # braucht Java 21 und das Android-SDK
 - [ ] **Test auf einem echten Gerät.** Speicher, Sperre, Bildschirmschutz und Teilen sind nur übersetzt, nicht ausprobiert.
 - [ ] **Kauf von Plus.** Es gibt noch keine Play-Abrechnung; die App zeigt das an. Dafür braucht es das Entwicklerkonto und ein Produkt im Play Store.
 - [ ] Paketname `dev.broesamle.rentspannt` bestätigen. Nach der Veröffentlichung lässt er sich nicht mehr ändern.
-- [ ] Eigenes Icon und Startbild (noch die von Capacitor).
+- [ ] Icon und Startbild (aus `public/icon.svg`) auf dem Gerät ansehen.
 - [ ] Signierschlüssel und Release-Build.
 - [ ] Die Play-Store-Seite braucht die Datenschutzerklärung unter einer erreichbaren Adresse.
