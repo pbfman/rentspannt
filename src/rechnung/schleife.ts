@@ -17,13 +17,21 @@ export const LETZTES_JAHR = 2140;
 // Kern mit den gültigen Gesetzeswerten und den Annahmen einer Person
 export function weltAufbauen(ich: Ich, wahl: Wahl, originalRenten = false): Welt0 {
   const werte = gueltigeWerte(wahl), K = uebertrage(neuerKern(), werte);
-  const A = { ...K.ASSUME, useDraft: false, inflation: P(ich.inflation), wageGrowth: P(ich.lohnPlus), indexTariff: ich.steuergrenzenWachsen, zusatz: ich.zusatzbeitrag != null ? P(ich.zusatzbeitrag) : wertFuer(werte, 'kv.zusatz', 9999) };
+  const A = { ...K.ASSUME, useDraft: false, inflation: P(ich.inflation), wageGrowth: P(ich.lohnPlus), indexTariff: ich.steuergrenzenWachsen, zusatzEigen: ich.zusatzbeitrag != null, zusatz: ich.zusatzbeitrag != null ? P(ich.zusatzbeitrag) : wertFuer(werte, 'kv.zusatz', 9999) };
   if (!originalRenten) {
     const letztes = Math.max(...Object.keys(K.SV.rw).map(Number));
     for (let j = letztes + 1; j <= LETZTES_JAHR; j++) K.SV.rw[j] = K.SV.rw[j - 1] * (1 + P(ich.rentenPlus ?? (j <= 2040 ? 2.8 : 2.6)));
   }
+  A.basiszins = wertFuer(werte, 'basiszins', 9999);
   // Was wirklich galt, auch wenn jemand einen Wert abgelehnt hat: Mit diesem Rentenwert ist der Rentenbrief geschrieben
   return { K, A, werte, amtlich: wahl.abgelehnt.length ? gueltigeWerte({ ...wahl, abgelehnt: [] }) : werte };
+}
+
+// Gesetzeswerte eines Jahres. Beschlossene Beitragssätze gelten genau; erst danach steigen Zusatzbeitrag und Pflege
+// jedes Jahr ein wenig, mit den Annahmen von Vorsorgeplan (0,03 und 0,02 Punkte).
+export function jahreswerte({ K, A, werte }: Pick<Welt0, 'K' | 'A' | 'werte'>, jahr: number): Tarifjahr {
+  const L = K.lawYear(jahr, A), seit = (id: string) => { let l = 0; for (const w of werte.values()) if (w.id === id && w.jahr > l) l = w.jahr; return Math.max(0, jahr - l); };
+  return { ...L, zus: (A.zusatzEigen ? A.zusatz as number : wertFuer(werte, 'kv.zusatz', jahr)) + (A.zusatzDrift as number) * seit('kv.zusatz'), pv: wertFuer(werte, 'pv.beitragssatz', jahr) + (A.pvDrift as number) * seit('pv.beitragssatz') };
 }
 
 // Altersgrenzen nach geltendem Recht oder, wenn zugeschaltet, nach dem Entwurf der Rentenreform
@@ -189,8 +197,42 @@ export function laufe(a: Auftrag): Lauf {
   const vollAb = Math.max(Number.isFinite(letzterBeginn) ? letzterBeginn : arbeitEnde, Math.min(arbeitEnde, ab(75)), start);
   const vollJahr = vollAb % 12 === 0 ? vollAb / 12 : Math.floor(vollAb / 12) + 1;
 
+  // ── Ereignisse und Gehalt je Jahr ──
+  const ereignis = <T,>(alter: number, vorsorge: string | undefined, art: string, sonst: T) => { let w: number | T = sonst; for (const e of ereignisse) if (e.art === art && e.vorsorge === vorsorge && alter >= e.ab) w = e.wert; return w; };
+  const ruhtMit = (alter: number, id: string) => ereignisse.some(e => e.art === 'ruhen' && e.vorsorge === id && alter >= e.ab);
+  const gehaltFaktor = (j: number) => {
+    let f = Math.pow(1 + P(ich.gehaltPlus), j - basisJahr) * ((ereignis(j - geb.jahr, undefined, 'arbeitszeit', ich.arbeitszeit) as number) / (ich.arbeitszeit || 100));
+    for (const e of ereignisse) if (e.art === 'gehalt' && j - geb.jahr >= e.ab) f *= 1 + P(e.wert);
+    return f;
+  };
+
+  // ── Rentenpunkte gegenüber dem Rentenbrief ──
+  // Sie stehen beim Beginn der Rente fest. Wer vor der Regelaltersgrenze geht, dem fehlen die restlichen Jahre von Anfang an.
+  if (grv && !laeuftSchon) for (let j = startJahr; j <= Math.floor(Math.max(grvAb, regelAbs) / 12); j++) {
+    const alter = j - geb.jahr;
+    const bis = Math.min(arbeitEnde, grvAb), pauseM = pauseMonate(grv, j, 0, bis), arbeitsM = Math.max(0, M(j, 0, bis) - pauseMonate(grv, j, 0, bis));
+    // Entwicklung des eigenen Gehalts verschiebt die Punkte nicht, nur Änderungen (Ereignisse, Simulation) tun es.
+    const faktor = gehaltFaktor(j) / Math.pow(1 + P(ich.gehaltPlus), j - basisJahr);
+    // Nur was in diesem Jahr wirklich umgewandelt wird, kostet Punkte: nicht in Pausen, ruhend oder nach dem Beginn
+    const arbeitsMonate = M(j, 0, bis);
+    const eigenIst = arbeitsMonate ? bavs.reduce((s, p) => {
+      if (ruhtMit(alter, p.id)) return s;
+      const m = M(j, 0, Math.min(beginnVon(p), bis)), pm = Math.min(m, pauseMonate(p, j, 0, Math.min(beginnVon(p), bis)));
+      const gesamt = p.eigen + p.zuschuss, anteil = gesamt ? p.eigen / gesamt : 0;
+      return s + (ereignis(alter, p.id, 'sparrate', gesamt) as number) * anteil * (m - pm) + (p.pause?.beitrag ?? 0) * anteil * pm;
+    }, 0) / arbeitsMonate : 0;
+    const ist = ich.status === 'selbst' ? 0 : punkteJeMonat(ich.brutto * faktor, ich.gehaelter, eigenIst);
+    const normal = ich.status === 'selbst' ? 0 : punkteJeMonat(ich.brutto, ich.gehaelter, eigenSumme);
+    // Kindererziehungszeit bis zum dritten Geburtstag des jüngsten Kindes, zusammen höchstens bis zur Beitragsgrenze
+    if (grv.erziehungszeiten === 'ich' && ich.kinder > 0) {
+      const m = M(j, 0, Math.min(grvAb, start + Math.max(0, 3 - ich.alterJuengstes) * 12)), hoechstens = wertFuer(werte, 'rv.beitragsgrenze', basisJahr) / wertFuer(werte, 'entgelt.durchschnitt', basisJahr) / 12;
+      punkteDelta += m * Math.max(0, Math.min(wertFuer(werte, 'rente.kindererziehung', 9999), hoechstens - (arbeitsM ? ist : 0)));
+    }
+    punkteDelta += ist * arbeitsM + normal * P(grv.pauseAnteil) * pauseM - refPunkte * M(j, 0, regelAbs);
+  }
+
   for (let j = startJahr; j <= Math.max(endJahr, vollJahr); j++) {
-    const alter = j - geb.jahr, preis = preisVon(j), L: Tarifjahr = K.lawYear(j, A), n = j - basisJahr;
+    const alter = j - geb.jahr, preis = preisVon(j), L = jahreswerte(a.welt, j), n = j - basisJahr;
     const z = a.zufall ? a.zufall[Math.min(n, a.zufall.length - 1)]! : null;
     // Im ersten Jahr zählen nur die restlichen Monate: Rendite und Basiszins gelten anteilig
     const restMonate = M(j, 0, Infinity), teilJahr = restMonate / 12;
@@ -199,39 +241,14 @@ export function laufe(a: Auftrag): Lauf {
     const zeile = new Map<string, PostenJahr>(vorsorgen.map(v => [v.id, leereZeile(v.id)]));
     if (avdPosten && !zeile.has(avdPosten.id)) zeile.set(avdPosten.id, leereZeile(avdPosten.id));
     const monate = new Map<string, number>();
-    const ev = <T,>(vorsorge: string | undefined, art: string, sonst: T) => { let w: number | T = sonst; for (const e of ereignisse) if (e.art === art && e.vorsorge === vorsorge && alter >= e.ab) w = e.wert; return w; };
-    const ruht = (id: string) => ereignisse.some(e => e.art === 'ruhen' && e.vorsorge === id && alter >= e.ab);
+    const ev = <T,>(vorsorge: string | undefined, art: string, sonst: T) => ereignis(alter, vorsorge, art, sonst), ruht = (id: string) => ruhtMit(alter, id);
     const einmalDazu = (id: string) => ereignisse.reduce((s, e) => s + (e.art === 'einmalzahlung' && e.vorsorge === id && e.ab === alter ? e.wert : 0), 0);
 
     // ── Arbeit ──
     const arbeitM = K.monthsIn(j, 0, arbeitEnde);   // ganzes Jahr, auch vor heute: die Steuer gilt für das Jahr
-    let gehaltF = Math.pow(1 + P(ich.gehaltPlus), n) * ((ev(undefined, 'arbeitszeit', ich.arbeitszeit) as number) / (ich.arbeitszeit || 100));
-    for (const e of ereignisse) if (e.art === 'gehalt' && alter >= e.ab) gehaltF *= 1 + P(e.wert);
+    const gehaltF = gehaltFaktor(j);
     const bruttoMonat = ich.status === 'ohne' ? 0 : ich.brutto * gehaltF;
     const lohn = ich.status === 'alg' || ich.status === 'ohne' ? (grv?.pause && pauseMonate(grv, j, 0, arbeitEnde) >= arbeitM ? 0 : ich.brutto * gehaltF * ich.gehaelter * arbeitM / 12) : bruttoMonat * ich.gehaelter * arbeitM / 12;
-
-    // ── Rentenpunkte gegenüber dem Rentenbrief ──
-    if (grv && !laeuftSchon) {
-      const bis = Math.min(arbeitEnde, grvAb), pauseM = pauseMonate(grv, j, 0, bis), arbeitsM = Math.max(0, M(j, 0, bis) - pauseMonate(grv, j, 0, bis));
-      // Entwicklung des eigenen Gehalts verschiebt die Punkte nicht, nur Änderungen (Ereignisse, Simulation) tun es.
-      const faktor = gehaltF / Math.pow(1 + P(ich.gehaltPlus), n);
-      // Nur was in diesem Jahr wirklich umgewandelt wird, kostet Punkte: nicht in Pausen, ruhend oder nach dem Beginn
-      const arbeitsMonate = M(j, 0, bis);
-      const eigenIst = arbeitsMonate ? bavs.reduce((s, p) => {
-        if (ruht(p.id)) return s;
-        const m = M(j, 0, Math.min(beginnVon(p), bis)), pm = Math.min(m, pauseMonate(p, j, 0, Math.min(beginnVon(p), bis)));
-        const gesamt = p.eigen + p.zuschuss, anteil = gesamt ? p.eigen / gesamt : 0;
-        return s + (ev(p.id, 'sparrate', gesamt) as number) * anteil * (m - pm) + (p.pause?.beitrag ?? 0) * anteil * pm;
-      }, 0) / arbeitsMonate : 0;
-      const ist = ich.status === 'selbst' ? 0 : punkteJeMonat(ich.brutto * faktor, ich.gehaelter, eigenIst);
-      const normal = ich.status === 'selbst' ? 0 : punkteJeMonat(ich.brutto, ich.gehaelter, eigenSumme);
-      // Kindererziehungszeit bis zum dritten Geburtstag des jüngsten Kindes, zusammen höchstens bis zur Beitragsgrenze
-      if (grv.erziehungszeiten === 'ich' && ich.kinder > 0) {
-        const m = M(j, 0, Math.min(grvAb, start + Math.max(0, 3 - ich.alterJuengstes) * 12)), hoechstens = wertFuer(werte, 'rv.beitragsgrenze', basisJahr) / wertFuer(werte, 'entgelt.durchschnitt', basisJahr) / 12;
-        punkteDelta += m * Math.max(0, Math.min(wertFuer(werte, 'rente.kindererziehung', 9999), hoechstens - (arbeitsM ? ist : 0)));
-      }
-      punkteDelta += ist * arbeitsM + normal * P(grv.pauseAnteil) * pauseM - refPunkte * M(j, 0, Math.min(regelAbs, Infinity));
-    }
 
     // ── Gesetzliche Rente ──
     let grvBrutto = 0;
@@ -288,6 +305,8 @@ export function laufe(a: Auftrag): Lauf {
     let avdBrutto = 0, avdSteuerpflichtig = 0, avdLump = 0, avdLumpSt = 0, avdFoerderbar = 0, avdZulage = 0;
     if (avd && avdPosten) {
       const p = avdPosten, id = p.id, Z = zeile.get(id)!, kosten = P(p.kosten), r = imRest(boerse(P(p.rendite), 0.16), kosten);
+      // Beginnt die Auszahlung mitten im Jahr, wächst das Guthaben bis dahin und der Rest danach, jeder Teil für seine Monate
+      const anfang = Math.max(start, j * 12), sparTeil = Math.min(1, Math.max(0, avdAb - anfang) / restMonate), teil = (anteil: number) => (anteil === 1 ? r : Math.pow(Math.max(0.01, 1 + r - kosten), anteil) - 1 + kosten);
       const bis = Math.min(avdAb, arbeitEnde), von = 2027 * 12, m0 = Math.max(0, M(j, von, bis)), pm = Math.min(m0, pauseMonate(p, j, von, bis));
       const rate = ruht(id) ? 0 : (ev(id, 'sparrate', p.beitrag * Math.pow(1 + P(p.dynamik), n)) as number);
       const c = Math.min(K.AVD.einMax, rate * (m0 - pm) + (p.pause && !ruht(id) ? p.pause.beitrag : 0) * pm + einmalDazu(id));
@@ -297,31 +316,33 @@ export function laufe(a: Auftrag): Lauf {
         const foerderung = ich.avdFoerderungBis == null || j <= ich.avdFoerderungBis;
         const zulage = foerderung ? K.zulageGrund(gefoerdert, K.AVD) + (gefoerdert >= K.AVD.minEigen ? kinder * Math.min(gefoerdert, K.AVD.kindMax) : 0) : 0;
         avd.startAbs ??= Math.max(j * 12, start);
-        K.avdSaveYear(avd, r, kosten, gefoerdert, c - gefoerdert, zulage, M(j, von, bis) / (2 * restMonate));
+        K.avdSaveYear(avd, teil(sparTeil), kosten, gefoerdert, c - gefoerdert, zulage, M(j, von, bis) / (2 * sparTeil * restMonate));
         avdGezahlt += c + zulage; Z.einzahlung = c; Z.zulage = zulage; D(id).einzahlungen += c; D(id).zulagen += zulage;
         if (foerderung) { avdFoerderbar = gefoerdert; avdZulage = zulage; }
-      }
+      } else if (sparTeil > 0) K.avdGrowPaid(avd, teil(sparTeil), kosten, 0, 0);
       const ende = ab(p.planBis), mA = p.auszahlung === 'plan' ? M(j, avdAb, ende) : M(j, avdAb, Infinity);
       let gezahlt = 0;
+      // Beiträge ohne Förderung: vom Gewinn ist nach zwölf Jahren und ab 62 nur die Hälfte steuerpflichtig (§ 22 Nr. 5 Satz 2 c EStG)
+      const zahlAb = Math.max(avdAb, j * 12, start), halb = avd.startAbs != null && zahlAb - avd.startAbs >= wertFuer(werte, 'avd.haelfteNachJahren', 9999) * 12 && zahlAb >= ab(wertFuer(werte, 'avd.haelfteAbAlter', 9999));
       if (M(j, avdAb, Infinity) && !avdBegonnen) {
         avdBegonnen = true;
         const wert = K.avdValue(avd), boden = P(p.garantie) * avdGezahlt;
         if (boden > wert) avd.fv += boden - wert;
         D(id).kapitalBeginn = K.avdValue(avd); D(id).beginnPreis = preis; D(id).garantiertKapital = boden;
-        const t = K.avdWithdraw(avd, K.avdValue(avd) * Math.min(P(p.teil), K.AVD.teilMax));
+        const t = K.avdWithdraw(avd, K.avdValue(avd) * Math.min(P(p.teil), K.AVD.teilMax), halb);
         avdLump = t.gross; avdLumpSt = t.taxable; Z.auszahlung += t.gross;
         if (p.auszahlung === 'rente') {
           const rest = K.avdValue(avd);
-          avdRenteAnteil = rest ? (avd.fv + Math.max(0, avd.uv - avd.uCost)) / rest : 1;
+          avdRenteAnteil = rest ? (avd.fv + avd.uv * ertragsanteil(werte, avdAlter(p.beginn))) / rest : 1;   // Rente aus Beiträgen ohne Förderung: nur der Ertragsanteil
           avdRente = rest / 1e4 * p.rentenfaktor * (1 + 0.03 * (avdAlter(p.beginn) - 67));
           D(id).rentenfaktor = p.rentenfaktor; Z.auszahlung += rest; avd.fv = 0; avd.uv = 0; avd.uCost = 0;
         }
       }
       if (p.auszahlung === 'plan' && mA) {
-        const rest = ende - Math.max(avdAb, j * 12, start), w = K.avdWithdraw(avd, rest <= mA ? K.avdValue(avd) : K.avdValue(avd) * mA / rest);
+        const rest = ende - Math.max(avdAb, j * 12, start), w = K.avdWithdraw(avd, rest <= mA ? K.avdValue(avd) : K.avdValue(avd) * mA / rest, halb);
         gezahlt = w.gross; Z.auszahlung += w.gross; avdBrutto = w.gross; avdSteuerpflichtig = w.taxable;
       } else if (p.auszahlung === 'rente' && mA) { avdBrutto = avdRente * mA; avdSteuerpflichtig = avdBrutto * avdRenteAnteil; }
-      if (!c) K.avdGrowPaid(avd, r, kosten, gezahlt, 0.5);
+      if (sparTeil < 1) K.avdGrowPaid(avd, teil(1 - sparTeil), kosten, gezahlt, 0.5);
       if (mA && avdBrutto) { Z.brutto = avdBrutto; monate.set(id, mA); }
       Z.stand = K.avdValue(avd);
     }
@@ -422,23 +443,25 @@ export function laufe(a: Auftrag): Lauf {
       const mE = E.art === 'aufbrauchen' ? M(j, s.ab, endeAbs) : M(j, s.ab, Infinity);
       q.mE = mE;
       if (!mE || a.ziel != null) return;
-      let wert = K.depotValue(s.d) + q.extra;
+      const rw = E.rendite != null ? P(E.rendite) : P(s.p.rendite), g = rw - P(s.p.kosten), real = (1 + g) / (1 + inf) - 1;
+      // Beginnt die Entnahme mitten im Jahr, zählt das Guthaben an diesem Tag: mit den Sparraten und dem Wachstum bis dahin
+      const bisBeginn = s.gestartet ? 0 : Math.max(0, s.ab - Math.max(start, j * 12)) / 12, wuchs = Math.pow(1 + g, bisBeginn);
+      let wert = (K.depotValue(s.d) + q.extra) * wuchs + q.sparen * Math.pow(1 + g, bisBeginn / 2);
       const anteil = summe ? anteile[i]! / summe : 1 / plaene.length;
-      const rw = E.rendite != null ? P(E.rendite) : P(s.p.rendite), real = (1 + rw - P(s.p.kosten)) / (1 + inf) - 1;
       let einmal = 0;
       if (!s.gestartet) {
         s.gestartet = true; s.neuRechnen = true;
         entKapital += wert; entPreis = preis; entAbAlter = Math.max(E.ab ?? s.p.beginn, alterHeute);
         D(s.p.id).kapitalBeginn = wert; D(s.p.id).beginnPreis = preis;
         // Alles auf einmal: Verkauf des ganzen Depots im ersten Jahr der Entnahme
-        const ganz = K.depotValue(s.d), auf = K.depotSell(s.d, ganz, 'newestFirst', true).taxable;
+        const ganz = K.depotValue(s.d), auf = K.depotSell(s.d, ganz, 'newestFirst', true).taxable + (ganz * (wuchs - 1)) * (1 - s.d.funds[0]!.tf);
         einmalBrutto += wert; einmalSteuer += K.kapTax(auf, 0, L, zvE, tp, A, pauschbetrag, stAlles, kapSatz).tax;
         einmal = Math.min(wert, E.einmal * preis * anteil); wert -= einmal; q.einmal = einmal;
         if (E.art === 'fest' || E.art === 'leitplanken') s.rate = E.betrag * anteil;
         s.start = wert;
       }
       const wertReal = wert / preis;
-      if (s.neuRechnen && E.art === 'aufbrauchen') s.rate = rateBisEnde(wert + q.sparen / Math.pow(1 + rw - P(s.p.kosten), q.mS / 24), rw - P(s.p.kosten), j, s.ab, endeAbs) / preis;
+      if (s.neuRechnen && E.art === 'aufbrauchen') s.rate = rateBisEnde(wert / wuchs, g, j, s.ab, endeAbs) / preis;
       if (E.art === 'erhalten' && s.neuRechnen) s.rate = rateErhalten(wertReal, real);
       if (E.art === 'prozent') s.rate = wertReal * P(E.prozent) / 12;
       if (E.art === 'leitplanken') {
@@ -567,6 +590,12 @@ export function laufe(a: Auftrag): Lauf {
     arbeitBis: ich.arbeitBis ?? (rente ? rente.ab : Math.floor((arbeitEnde - monatVon(ich.geburtsdatum)) / 12)),
     entnahme: dep.length ? { aufEinmal: { brutto: einmalBrutto, steuer: einmalSteuer, netto: einmalBrutto - einmalSteuer }, ab: entAbAlter, kapital: entKapital, preisindex: entPreis, leerAlter: entLeer, bis: E.bis, verlauf } : null,
   };
+}
+
+// Steuerpflichtiger Teil einer lebenslangen Rente aus Beiträgen ohne Förderung, nach dem Alter beim Beginn (§ 22 Nr. 1 Satz 3 a bb EStG)
+function ertragsanteil(werte: Map<string, Wert>, alter: number): number {
+  const t = [...werte.values()].filter(w => w.id === 'rente.ertragsanteil').at(-1)!.wert as Record<string, number>, da = Object.keys(t).map(Number).sort((a, b) => a - b);
+  return t[da.filter(a => a <= alter + 1e-9).at(-1) ?? da[0]!]!;
 }
 
 // Verkauft wird in der Mitte der Monate, in denen im Jahr ausgezahlt wird

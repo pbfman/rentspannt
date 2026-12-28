@@ -1,7 +1,10 @@
 // Regeln aus Konzept und Bauplan, die bisher fehlten.
 import { describe, expect, it } from 'vitest';
-import { leereSimulation, neueBetriebliche, neueEntnahme, neueGesetzliche, neuesAvd, neuesDepot, neuesIch, type Plan } from '../src/daten/modell';
+import { leereSimulation, neueBetriebliche, neueEntnahme, neueGesetzliche, neuesAvd, neuesDepot, neuerPlan, neuesIch, type Plan } from '../src/daten/modell';
 import { auszahlwege, grenzen, grenzenVon, lohntSich, rechne, spanne, vorschlaege, wirkungBav } from '../src/rechnung';
+import { auftrag } from '../src/rechnung/auftrag';
+import { jahreswerte, laufe, weltAufbauen } from '../src/rechnung/schleife';
+import { lage } from '../src/daten/welt';
 import { HEUTE, planMit, stand } from './hilfen';
 
 const r = (p: Plan, e = 1) => rechne(p, 'aktuell', e, HEUTE);
@@ -57,6 +60,50 @@ describe('Jahr für Jahr', () => {
   it('Rendite passt zum Satz und Kosten zum Stand', () => {
     const e = r(plan(6, 1)), a = e.jahre[9]!, b = e.jahre[10]!;
     for (const id of ['a', 'b', 'd']) { const x = a.posten.find(q => q.id === id)!, y = b.posten.find(q => q.id === id)!, m = (x.stand + y.stand) / 2; expect(y.rendite / m).toBeGreaterThan(0.055); expect(y.rendite / m).toBeLessThan(0.065); expect(y.kosten / m).toBeCloseTo(0.01, 6); }
+  });
+});
+
+describe('AVD über 1.800 € im Jahr: ungeförderter Teil', () => {
+  // Ohne Rendite gibt es dort keinen Gewinn. Gefördert sind 1.800 € + 540 € Zulage von 3.600 € + 540 € im Jahr.
+  const plan = (t: object, geb = '1991-12-15') => planMit({ ich: neuesIch({ geburtsdatum: geb, brutto: 4200 }), vorsorgen: [neuesAvd({ id: 'a', beitrag: 300, kosten: 0, erstattung: 'ausgeben', ...t })] });
+  const pflicht = (p: Plan) => { const e = laufe(auftrag(p, lage(p, 'aktuell'), p.entnahmen[0]!, HEUTE)), d = e.detail.get('a')!; return d.steuerpflichtig / d.vollBrutto; };
+  it('Auszahlplan: eigene Beiträge ohne Förderung sind steuerfrei', () => expect(pflicht(plan({ rendite: 0 }))).toBeCloseTo(2340 / 4140, 6));
+  it('Auszahlplan nach zwölf Jahren ab 62: nur der halbe Gewinn (§ 22 Nr. 5 Satz 2 c, § 20 Abs. 1 Nr. 6 Satz 2 EStG)', () => {
+    // Fast gleichmäßige Beiträge: Anteil gefördert f wie oben, ungeförderter Teil u = 1 − f mit Gewinnanteil g
+    const p = plan({ rendite: 5 }), e = laufe(auftrag(p, lage(p, 'aktuell'), p.entnahmen[0]!, HEUTE)), d = e.detail.get('a')!, f = 2340 / 4140, beitraege = d.einzahlungen / 2;
+    const g = 1 - beitraege / (d.kapitalBeginn * (1 - f)); expect(g).toBeGreaterThan(0.4); expect(Math.abs(pflicht(p) - (f + (1 - f) * g / 2))).toBeLessThan(0.01);   // ganzer Gewinn wären 0,83
+  });
+  it('kürzer als zwölf Jahre: der ganze Gewinn', () => { const alt = pflicht(plan({ rendite: 5 }, '1964-12-15')), lang = 2340 / 4140; expect(alt).toBeGreaterThan(lang + (1 - lang) * 0.06); });
+  it('lebenslange Rente: nur der Ertragsanteil, mit 67 sind es 17 %', () => expect(pflicht(plan({ rendite: 0, auszahlung: 'rente' }))).toBeCloseTo((2340 + 1800 * 0.17) / 4140, 6));
+});
+
+describe('Entnahme beginnt mitten im Jahr', () => {
+  // Geboren am 14.7., Entnahme ab August: sieben Monate Sparraten und Wachstum zählen noch mit
+  const p = (e: object) => planMit({ ich: neuesIch({ geburtsdatum: '1968-07-14' }), vorsorgen: [neuesDepot({ id: 'd', sparrate: 700, dynamik: 0, kosten: 0, beginn: 61, staende: stand(20000), einstand: 20000 })], entnahmen: [neueEntnahme(1, e)] });
+  it('das Guthaben zum Beginn stimmt mit der Zinsformel', () => {
+    const m = 31, i = 1.06 ** (1 / 12), von_hand = 20000 * i ** m + 700 * i ** 0.5 * (i ** m - 1) / (i - 1);   // Januar 2027 bis Juli 2029
+    expect(Math.abs(r(p({})).entnahme!.kapital / von_hand - 1)).toBeLessThan(0.003);                      // Rest: Vorabpauschale
+  });
+  it('Kapital erhalten: Die Kaufkraft bleibt gleich', () => {
+    const e = r(p({ art: 'erhalten' })), s = e.jahre.filter(j => j.alter >= 62 && j.alter < 95).map(j => j.posten[0]!.stand / j.preisindex);
+    expect(Math.max(...s) / Math.min(...s)).toBeLessThan(1.02); expect(Math.abs(s[0]! / (e.entnahme!.kapital / e.entnahme!.preisindex) - 1)).toBeLessThan(0.02);
+  });
+});
+
+describe('Rente vor 67', () => {
+  // Der Brief unterstellt Beiträge bis 67. Wer mit 63 geht, dem fehlen von Anfang an vier Jahre: 4 × 50.400 ÷ 51.944 Punkte
+  const p = planMit({ ich: neuesIch({ geburtsdatum: '1992-03-14', brutto: 4200 }), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1700.8, beginn: 63, versicherungsjahre: 14 })] });
+  const e = r(p), punkte = 40 - 4 * 50400 / 51944, wert = (j: number) => { let w = 42.52; for (let x = 2027; x <= j; x++) w *= x <= 2040 ? 1.028 : 1.026; return w; };
+  it('die Punkte stehen beim Beginn fest', () => expect(e.rente!.punkte).toBeCloseTo(punkte, 6));
+  it('schon im ersten Jahr fehlen alle vier Beitragsjahre, dazu 14,4 % Abschlag', () => {
+    for (const j of e.jahre.filter(x => x.alter >= 64 && x.alter <= 75)) expect(j.posten[0]!.brutto).toBeCloseTo(punkte * 0.856 * (wert(j.jahr - 1) + wert(j.jahr)) / 2, 4);
+  });
+});
+
+describe('Beitragssätze', () => {
+  it('beschlossene Jahre gelten genau, danach steigen sie langsam', () => {
+    const w = weltAufbauen(ich(), neuerPlan().gesetz); expect(jahreswerte(w, 2026).zus).toBeCloseTo(0.029, 9); expect(jahreswerte(w, 2027).zus).toBeCloseTo(0.029, 9); expect(jahreswerte(w, 2027).pv).toBeCloseTo(0.036, 9);
+    expect(jahreswerte(w, 2037).zus).toBeCloseTo(0.032, 9); expect(jahreswerte(w, 2037).pv).toBeCloseTo(0.038, 9); expect(jahreswerte(weltAufbauen(ich({ zusatzbeitrag: 1.5 }), neuerPlan().gesetz), 2027).zus).toBeCloseTo(0.015, 9);
   });
 });
 

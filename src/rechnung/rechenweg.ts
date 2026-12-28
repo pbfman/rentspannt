@@ -2,7 +2,7 @@
 import type { Plan } from '../daten/modell';
 import { wertFuer, type Wert } from '../gesetz';
 import type { Ergebnis, Herkunft, Schritt } from './ergebnis';
-import { altersText, type Auftrag, type Lauf } from './schleife';
+import { altersText, jahreswerte, type Auftrag, type Lauf } from './schleife';
 
 const de = (x: number, d = 0) => (Math.abs(x) < 1e-9 ? 0 : x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
 
@@ -70,7 +70,7 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
     if (p.krankenkasse > 0.005) {
       if (a.ich.kvAlter === 'privat') plus('Private Krankenkasse', g(-p.krankenkasse), `${roh(a.ich.pkvBeitrag, 0)} heute, abzüglich Zuschuss der Rentenversicherung`, v.geschaetzt.includes('pkvBeitrag') ? 'geschaetzt' : 'eingabe');
       else {
-        const L = a.welt.K.lawYear(jahr, a.welt.A), kv = a.welt.K.SV.kvGen + L.zus, pv = L.pv + (a.ich.kinder ? 0 : a.welt.K.SV.pvKinderlos), kinderlos = a.ich.kinder ? '' : ', mit Zuschlag für Kinderlose';
+        const L = jahreswerte(a.welt, jahr), kv = a.welt.K.SV.kvGen + L.zus, pv = L.pv + (a.ich.kinder ? 0 : a.welt.K.SV.pvKinderlos), kinderlos = a.ich.kinder ? '' : ', mit Zuschlag für Kinderlose';
         if (v.art === 'gesetzlich') plus('Krankenkasse', g(p.pflege - p.krankenkasse), `${g(p.brutto)} × ${prozent(kv / 2, 2)}, der halbe Beitrag`, 'gesetz', G('kv.allgemein'));
         else plus('Krankenkasse', g(p.pflege - p.krankenkasse), `${e.posten.filter(x => x.art === 'betrieblich' && x.brutto > 0).length > 1 ? 'anteilig: ' : ''}Teil über ${g(L.bez / 240)} Freibetrag × ${prozent(kv, 2)}`, 'gesetz', G('bav.freibetrag'));
         plus('Pflegeversicherung', g(-p.pflege), `${g(p.brutto)} × ${prozent(pv, 2)}${kinderlos}`, 'gesetz', G('pv.beitragssatz'));
