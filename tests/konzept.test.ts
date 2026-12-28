@@ -109,6 +109,15 @@ describe('Älterer Stand', () => {
   });
 });
 
+describe('Datum des Rentenbriefs', () => {
+  const punkte = (briefJahr: number, briefHalbjahr: 1 | 2) => r(planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1700.8, briefJahr, briefHalbjahr })] })).rente!.punkte;
+  it('Rentenwert vom 1. Juli bis 30. Juni', () => { expect(punkte(2026, 2)).toBeCloseTo(1700.8 / 42.52, 9); expect(punkte(2026, 1)).toBeCloseTo(1700.8 / 40.79, 9); expect(punkte(2025, 1)).toBeCloseTo(1700.8 / 39.32, 9); expect(punkte(2024, 1)).toBeCloseTo(1700.8 / 37.6, 9); });
+  it('laufende Rente im Frühjahr: noch der Rentenwert vom letzten Juli', () => {
+    const p = planMit({ ich: neuesIch({ geburtsdatum: '1955-03-14' }), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1500, beginn: 66 })] }), w = rechne(p, 'aktuell', 1, '2026-03-10').rechenweg.g!;
+    expect(w.find(z => z.label.startsWith('Rentenpunkte'))!.formel).toContain('40,79'); expect(rechne(p, 'aktuell', 1, '2026-08-10').rechenweg.g!.find(z => z.label.startsWith('Rentenpunkte'))!.formel).toContain('42,52');
+  });
+});
+
 describe('Beitragssätze', () => {
   it('beschlossene Jahre gelten genau, danach steigen sie langsam', () => {
     const w = weltAufbauen(ich(), neuerPlan().gesetz); expect(jahreswerte(w, 2026).zus).toBeCloseTo(0.029, 9); expect(jahreswerte(w, 2027).zus).toBeCloseTo(0.029, 9); expect(jahreswerte(w, 2027).pv).toBeCloseTo(0.036, 9);

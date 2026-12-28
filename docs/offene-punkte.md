@@ -1,24 +1,27 @@
 # Offene Punkte
 
-Stand 27. Dezember 2026.
+Stand 28. Dezember 2026. Alles, was ohne Zugänge, Freigaben oder ein echtes Handy ging, ist erledigt.
 
-## Bitte entscheiden oder prüfen
+## Was nur du tun kannst
 
-1. **Rentenreform-Entwurf fehlt.** Der Bauplan sieht ihn als zuschaltbar vor. Für die Zahlen des Referentenentwurfs vom November 2026 habe ich keine amtliche Fundstelle gefunden, deshalb sind sie nicht eingebaut. Sobald der Entwurf amtlich vorliegt (Kabinettsfassung als Bundestagsdrucksache), lässt er sich ergänzen.
-2. **SV-Rechengrößen 2027:** Sie stehen mit der Bundesratsdrucksache 576/26 als „beschlossen“ drin. Die Verkündung im Bundesgesetzblatt habe ich nicht gefunden.
-3. **Arbeitslosenversicherung, Kirchensteuersatz, Pauschbeträge:** Der Beitragssatz steht mit Quelle in der Wertedatei. Kirchensteuer (8 oder 9 %) folgt `docs/eingaben.md`; Werbungskosten- und Sonderausgaben-Pauschbeträge kommen aus dem Original.
-4. **Paket 12** ist gebaut, ohne dass du den Entwurf vorher gesehen hast: siehe [paket-12.md](paket-12.md).
-5. **Nicht vom Bauplan abgedeckt oder vereinfacht:** die beiden Punkte in [entscheidungen.md](entscheidungen.md) unter „Vereinfachungen“.
+1. **Rechtstexte lesen und freigeben.** Repo `rentspannt-website`: `httpdocs/impressum/`, `httpdocs/datenschutz-web/`, `httpdocs/datenschutz-app/`. Sie lehnen sich an CouponTresor an und sind nicht anwaltlich geprüft.
+2. **Namen prüfen, Domain registrieren.** „Rentspannt“ im [Play Store](https://play.google.com/store/search?q=Rentspannt&c=apps) und beim [DPMA](https://register.dpma.de/DPMAregister/marke/basis) suchen, dann rentspannt.de registrieren. Bei einer anderen Domain `web.json` anpassen.
+3. **Signierschlüssel hinterlegen.** Er liegt fertig in `~/workspace/rentspannt-zugang/WERTE_SIGNIER_SCHLUESSEL.txt` (nicht im Repo). Inhalt als [neues Geheimnis](https://github.com/pbfman/rentspannt/settings/secrets/actions/new) `WERTE_SIGNIER_SCHLUESSEL` einfügen. Danach die Datei sicher aufbewahren.
+4. **Webseite anschalten.**
+   - Auf GitHub die Aktion [Veröffentlichen](https://github.com/pbfman/rentspannt/actions/workflows/veroeffentlichen.yml) einmal starten. Sie legt die fertige App in den Zweig `webversion`.
+   - Im Webhosting die Subdomain app.rentspannt.de anlegen und über Git mit `pbfman/rentspannt`, Zweig `webversion`, verbinden.
+   - rentspannt.de genauso mit `pbfman/rentspannt-website` verbinden, Dokumentenstamm `httpdocs`.
+5. **Wertesuche auf dem elitedesk einrichten** (GitHub erreicht gesetze-im-internet.de nicht zuverlässig). Ein Befehl:
+   ```bash
+   (crontab -l 2>/dev/null; echo "23 6 * * 1 $HOME/workspace/rentspannt/tools/wertesuche-cron.sh") | crontab -
+   ```
+6. **App auf dem Handy ansehen.** Die APK liegt beim neuesten [Testlauf auf main](https://github.com/pbfman/rentspannt/actions/workflows/tests.yml?query=branch%3Amain) unter „Artifacts“, `rentspannt-debug-apk`.
+7. **Play Store:** Entwicklerkonto anlegen und das Produkt „Plus“ für 6,99 €. Danach lässt sich der Kauf einbauen.
 
-6. **Wertesuche erreicht die Quelle nicht zuverlässig.** Am 27.12.2026 kam von vier Läufen bei GitHub nur der erste an gesetze-im-internet.de heran („fetch failed“, Ursache unbekannt). Vom elitedesk aus klappte der Probelauf. Die Suche meldet das als Issue und übernimmt nichts Falsches. Bleibt es so, wäre ein wöchentlicher Cronjob auf dem elitedesk (`node tools/wertesuche.mjs`) der nächste Schritt.
+Freiwillig: das Geheimnis `ANTHROPIC_API_KEY` für die KI-Gegenprobe. Ohne sie meldet die Wertesuche Funde nur als Issue, mit ihr trägt sie bestätigte Werte selbst ein.
 
-## Was nur du machen kannst
+## Wissenswert
 
-- [ ] „Rentspannt“ im Play Store und beim DPMA prüfen, rentspannt.de registrieren
-- [ ] Impressum und Datenschutzerklärungen im Repo `rentspannt-website` freigeben
-- [ ] Bei netcup Subdomains einrichten. Für die Veröffentlichung (Aktion „Veröffentlichen“, nur von Hand) in GitHub hinterlegen:
-  - Geheimnisse `WEB_HOST`, `WEB_BENUTZER`, `WEB_SSH_SCHLUESSEL`, `WEB_KNOWN_HOSTS`
-  - Variablen `WEB_ZIEL_APP`, `WEBSITE_URL`
-- [ ] Für die Wertesuche mit KI-Gegenprobe: Geheimnis `ANTHROPIC_API_KEY`
-- [ ] Für signierte Werte: `node tools/signieren.mjs schluessel` ausführen, Geheimnis `WERTE_SIGNIER_SCHLUESSEL` und Variablen `WERTE_SCHLUESSEL`, `WERTE_URL` setzen. Die Wertedatei samt `.sig` lädt noch niemand automatisch hoch.
-- [ ] Android: Gerätetest, Entwicklerkonto, Plus-Produkt, Signierschlüssel ([android.md](android.md))
+- **Rentenreform:** Der Entwurf stammt aus einer Kopie auf portal-sozialpolitik.de, das Ministerium hat ihn nicht dauerhaft veröffentlicht. Das spätere Rentenalter („etwa sechs Monate alle zehn Jahre“) stammt aus dem Bericht der Rentenkommission. Beides ist aus, bis man es zuschaltet.
+- **SV-Rechengrößen 2027** stehen mit der Bundesratsdrucksache 576/26 als „beschlossen“ drin. Die Verkündung im Bundesgesetzblatt habe ich nicht gefunden.
+- **Paket 12** ist gebaut, ohne dass du den Entwurf vorher gesehen hast: [paket-12.md](paket-12.md).

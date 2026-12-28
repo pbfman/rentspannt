@@ -31,7 +31,8 @@ export function neuerungen(wahl: Wahl): Neuerung[] {
   return [...letzte.values()].flatMap(({ w, k, vorher }) => {
     const an = !wahl.abgelehnt.includes(k) && !wahl.abgelehnt.includes(schluessel(w)), gleichesJahr = vorher && vorher.status !== 'entwurf' && JSON.stringify(vorher.wert) !== JSON.stringify(w.wert) ? vorher : undefined;
     const vor = gleichesJahr ?? [...letzte.values()].filter(x => x.w.id === w.id && (an ? x.w.jahr === w.jahr - 1 : x.w.jahr < w.jahr) && x.w.status !== 'entwurf').sort((a, b) => b.w.jahr - a.w.jahr)[0]?.w ?? (an ? undefined : gilt.get(schluessel(w)));
-    if (!vor || w.status === 'entwurf' || JSON.stringify(vor.wert) === JSON.stringify(w.wert)) return [];
+    // Frühere Jahre dienen nur dem Umrechnen alter Rentenbriefe, neu ist daran nichts
+    if (!vor || (an && w.jahr < Number(MITGELIEFERT.stand.slice(0, 4))) || w.status === 'entwurf' || JSON.stringify(vor.wert) === JSON.stringify(w.wert)) return [];
     return an && (w.status === 'annahme' || typeof w.wert !== 'number') ? [] : [{ w, k: wahl.abgelehnt.includes(schluessel(w)) ? schluessel(w) : k, an, vor }];
   });
 }

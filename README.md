@@ -8,6 +8,8 @@ Rentspannt rechnet gesetzliche Rente, betriebliche Altersvorsorge, Altersvorsorg
 
 - Netto im Alter in heutiger Kaufkraft, nach Steuern und Krankenkasse, mit Lücke zum Wunschbetrag
 - Jeder Betrag mit Formel und Herkunft, Gesetzeswerte mit amtlicher Quelle
+- Übernimmt die CSV-Datei der Digitalen Rentenübersicht
+- Zeigt, ob sich ein Beitrag im Vertrag oder im Depot mehr lohnt, und rechnet geplante Reformen auf Wunsch mit
 - Simulationen neben den echten Daten, Entnahmearten, Crash und schwache Jahre, 500 Börsenverläufe
 - Läuft ohne Internet, hell und dunkel, am Handy und am Desktop
 
@@ -32,7 +34,7 @@ npx playwright install chromium   # einmalig
 npm run test:alle
 ```
 
-Die Rechnung wird gegen das Original von Vorsorgeplan und gegen Rechner von Finanzfluss geprüft, siehe [docs/vergleich.md](docs/vergleich.md).
+Die Rechnung wird gegen eine zweite, unabhängig geschriebene Rechnung geprüft, dazu gegen Vorsorgeplan, die Lohnsteuer des Finanzministeriums und Rechner von Finanzfluss, siehe [docs/vergleich.md](docs/vergleich.md).
 
 ## Inhalt
 

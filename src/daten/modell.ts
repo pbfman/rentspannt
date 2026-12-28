@@ -31,7 +31,7 @@ interface Basis {
   id: string; name: string; beginn: number; pause?: Pause;
   staende: Stand[]; geschaetzt: string[]; aus?: boolean;
 }
-export interface Gesetzlich extends Basis { art: 'gesetzlich'; rente: number; versicherungsjahre: number; rentenPlus: number | null; schwerbehindert: boolean; pauseAnteil: number; briefJahr: number; erziehungszeiten: 'ich' | 'anderer' }
+export interface Gesetzlich extends Basis { art: 'gesetzlich'; rente: number; versicherungsjahre: number; rentenPlus: number | null; schwerbehindert: boolean; pauseAnteil: number; briefJahr: number; briefHalbjahr: 1 | 2; erziehungszeiten: 'ich' | 'anderer' }
 export interface Betrieblich extends Basis {
   art: 'betrieblich'; eigen: number; zuschuss: number; rentenfaktor: number; rentenfaktorGarantiert: number; garantie: number; fondsanteil: number;
   renditeFonds: number; renditeRest: number; kosten: number; dynamik: number; auszahlung: 'rente' | 'kapital'; seit: string | null;
@@ -106,7 +106,7 @@ const basis = (art: Art, name: string) => ({ id: neueId(art), name, beginn: 67, 
 
 export const neueGesetzliche = (t: Partial<Gesetzlich> = {}): Gesetzlich => ({
   ...basis('gesetzlich', 'Gesetzliche Rente'), art: 'gesetzlich', rente: 1500, versicherungsjahre: 15, rentenPlus: null, schwerbehindert: false,
-  pauseAnteil: 0, briefJahr: 2026, erziehungszeiten: 'anderer', ...t,
+  pauseAnteil: 0, briefJahr: 2026, briefHalbjahr: 2, erziehungszeiten: 'anderer', ...t,
 });
 export const neueBetriebliche = (t: Partial<Betrieblich> = {}): Betrieblich => ({
   ...basis('betrieblich', 'Betriebliche Altersvorsorge'), art: 'betrieblich', eigen: 100, zuschuss: 15, rentenfaktor: 27, rentenfaktorGarantiert: 24, garantie: 100,

@@ -13,7 +13,7 @@ const mit = (aenderung: Record<string, string>, zeile = 1) => { const z = zeilen
 describe('Digitale Rentenübersicht, Aufbau der amtlichen Musterdatei, Namen erfunden', () => {
   const f = lies(), [kasse, zusage, gesetzlich] = f.posten;
   it('findet alle drei Ansprüche', () => expect(f.posten.map(p => p.art)).toEqual(['betrieblich', 'betrieblich', 'gesetzlich']));
-  it('gesetzliche Rente: der Betrag bei gleichen Beiträgen bis zur Rente, nicht die Hochrechnung', () => expect(gesetzlich).toMatchObject({ rente: 2882, beginn: 67, briefJahr: 2025, geschaetzt: ['versicherungsjahre'] }));
+  it('gesetzliche Rente: der Betrag bei gleichen Beiträgen bis zur Rente, nicht die Hochrechnung', () => expect(gesetzlich).toMatchObject({ rente: 2882, beginn: 67, briefJahr: 2023, briefHalbjahr: 2, geschaetzt: ['versicherungsjahre'] }));
   it('Direktzusage ohne Beiträge: Kapitalwert mit Stichtag', () => expect(zusage).toMatchObject({ name: 'Beitragsorientierte Beispielzusage', eigen: 0, zuschuss: 0, beginn: 65, staende: [{ betrag: 2837.73, am: '2023-01-01' }] }));
   it('Pensionskasse nur mit Rente: Guthaben geschätzt und so gekennzeichnet', () => { expect(kasse!.staende[0]!.betrag).toBeCloseTo(20.91 / 27 * 1e4, 1); expect(kasse!.geschaetzt).toContain('stand'); });
   it('weist auf alte Angaben hin', () => expect(f.hinweise.join()).toContain('von 2022'));

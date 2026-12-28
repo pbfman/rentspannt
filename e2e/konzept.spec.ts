@@ -111,3 +111,15 @@ test('Beste Aufteilung nennt nie weniger als die jetzige', async ({ page }) => {
   const w = async (n: string) => Number((await page.locator('tr', { hasText: n }).locator('td').last().textContent())!.replace(/\D/g, ''));
   expect(await w('Beste')).toBeGreaterThanOrEqual(await w('Aktuell')); expect(await w('Beste')).toBeGreaterThanOrEqual(await w('Nur Depot'));
 });
+
+test('Einnahme befristen und wieder auf lebenslang stellen', async ({ page }) => {
+  await beispiel(page); await reiter(page, 'Aktuell'); await page.getByRole('button', { name: '+ Vorsorge hinzufügen' }).click(); await page.getByRole('button', { name: 'Weitere Einnahme' }).click();
+  await page.getByRole('button', { name: /^Weitere Angaben/ }).click(); await page.getByRole('textbox', { name: 'Bis Alter' }).fill('70'); await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'wieder automatisch' }).click(); await expect(page.getByText('lebenslang', { exact: true })).toBeVisible();
+});
+
+test('Rentenbrief aus dem ersten Halbjahr zählt mehr Punkte', async ({ page }) => {
+  await beispiel(page); await detail(page, 'Gesetzliche Rente'); const vorher = await zahl(page);
+  await page.getByRole('button', { name: /^Weitere Angaben/ }).click(); await page.getByLabel('Rentenbrief aus').selectOption('1');
+  await expect.poll(() => zahl(page)).toBeGreaterThan(vorher);
+});

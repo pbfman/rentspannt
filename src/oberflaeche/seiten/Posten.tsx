@@ -81,7 +81,7 @@ export function Felder({ z, v }: { z: string; v: Vorsorge }) {
   let oben: React.ReactNode, unten: React.ReactNode = null, n = 0;
   if (v.art === 'gesetzlich') {
     oben = <>{F('rente')}<Rentenbeginn z={z} v={v} /></>;
-    unten = <>{F('versicherungsjahre', 'rentenPlus')}<Pause pre={pre} v={v} /><Schalter pfad={`${pre}.schwerbehindert`} label="Schwerbehinderung (Grad 50 oder mehr)" />{H && F('briefJahr')}{kind && <Wahl pfad={`${pre}.erziehungszeiten`} label="Kindererziehungszeiten" info="kez" liste={[['anderer', 'beim anderen Elternteil'], ['ich', 'bei mir']]} />}</>; n = (H ? 5 : 4) + (kind ? 1 : 0);
+    unten = <>{F('versicherungsjahre', 'rentenPlus')}<Pause pre={pre} v={v} /><Schalter pfad={`${pre}.schwerbehindert`} label="Schwerbehinderung (Grad 50 oder mehr)" />{H && F('briefJahr')}{H && <Wahl pfad={`${pre}.briefHalbjahr`} label="Rentenbrief aus" info="briefdatum" liste={[['1', 'Januar bis Juni'], ['2', 'Juli bis Dezember']]} />}{kind && <Wahl pfad={`${pre}.erziehungszeiten`} label="Kindererziehungszeiten" info="kez" liste={[['anderer', 'beim anderen Elternteil'], ['ich', 'bei mir']]} />}</>; n = (H ? 6 : 4) + (kind ? 1 : 0);
   } else if (v.art === 'betrieblich') {
     oben = <><StandZeile z={z} v={v} />{F('eigen', 'zuschuss')}<p className="kl">Zusammen fließen <b>{eur(v.eigen + v.zuschuss)}</b> im Monat in den Vertrag.</p>{F('beginn')}</>;
     unten = <><Wahl pfad={`${pre}.auszahlung`} label="Auszahlung als" liste={[['rente', 'Rente'], ['kapital', 'Einmalbetrag']]} />{F('rentenfaktor', 'rentenfaktorGarantiert', 'garantie', 'fondsanteil', 'renditeFonds', 'renditeRest', 'kosten')}{H && <Bisher v={v} />}{F('dynamik')}<Pause pre={pre} v={v} />{H && <Datum pfad={`${pre}.seit`} label="Vertrag läuft seit" />}</>; n = H ? 11 : 10;

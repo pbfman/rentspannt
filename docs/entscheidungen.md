@@ -13,19 +13,33 @@ Was Bauplan und Konzept nicht regeln, ist hier festgehalten.
 - **Ausschüttende Fonds:** angenommene Ausschüttung 2 % im Jahr.
 - **Barreserve:** Bargeld ohne Zins, wird in Jahren mit Verlust zuerst verbraucht.
 - **Riester:** Steht kein AVD daneben, legt der Übertrag eines mit Startwerten an. Wechselkosten und Zulage trägt der Nutzer ein.
+- **Entnahme und Auszahlplan mitten im Jahr:** Es zählt das Guthaben am Tag des Beginns, mit Beiträgen und Wachstum bis dahin.
+- **AVD über 1.800 € im Jahr:** Für Beiträge ohne Förderung ist beim Auszahlplan nach zwölf Jahren und ab 62 nur der halbe Gewinn steuerpflichtig, bei lebenslanger Rente nur der Ertragsanteil (§ 22 Nr. 5 Satz 2 EStG).
+- **AVD vor 65:** nur zusammen mit einer früher beginnenden gesetzlichen Rente. Sonst rechnet die App ab 65 und sagt das.
+- **Vertrag oder Depot, Beste Aufteilung:** Verglichen wird der gleich bleibende Monatsbetrag mit demselben Barwert bis 95, abgezinst mit der Rendite des Depots. Nur das erste Rentenjahr zu vergleichen, benachteiligt das AVD, weil sein Plan niedrig beginnt und steigt. Alle Beiträge steigen im Vergleich gleich schnell, die Börse läuft ohne Crash.
+- **Rentenbrief:** Der Rentenwert gilt von Juli bis Juni. Deshalb fragt die App neben dem Jahr auch nach dem Halbjahr.
+- **Kindererziehungszeiten:** nur für das jüngste Kind und ab heute, höchstens bis zur Beitragsgrenze. Frühere Zeiten stecken im Rentenbrief.
+- **Beitragssätze:** Beschlossene Jahre gelten genau. Danach steigt der Zusatzbeitrag um 0,03 und die Pflege um 0,02 Punkte im Jahr. Den zweiten Wert nennt der Bauplan nicht, er stammt wie der erste aus Vorsorgeplan.
+- **Heutiges Netto:** Lohnsteuer nach § 39b EStG für alle sechs Klassen.
 - **Verheiratet:** Steuer im Alter wie alleinstehend (eher vorsichtig). Die Steuerklasse wirkt nur auf das heutige Netto.
 
 ## Gesetzeswerte
 
 - **Quellen:** nur amtliche Seiten. Die SV-Rechengrößen 2027 stehen mit dem Zitat aus der Bundesratsdrucksache 576/26 als „beschlossen“ drin.
 - **Rentenwert ab 2027:** noch offen, deshalb Annahme (2,8 % bis 2040, danach 2,6 %).
-- **Rentenreform-Entwurf:** **nicht** eingebaut. Für die Zahlen des Referentenentwurfs (etwa der höhere Abschlag) gab es keine amtliche Fundstelle. Siehe `offene-punkte.md`.
+- **Rentenreform-Entwurf:** zuschaltbar. Der Abschlag stammt aus dem Referentenentwurf vom 27.11.2026, das Rentenalter aus dem Bericht der Rentenkommission. Für Entwürfe ist auch portal-sozialpolitik.de als Quelle erlaubt, für geltendes Recht nie.
+- **Geladene Werte** gelten erst nach dem Haken, auch wenn sie einen bekannten Wert nur ändern. Ein abgelehnter Rentenwert ändert nichts am Rentenbrief, denn der ist mit dem echten geschrieben.
+- **Automatik:** Bestätigt die KI-Gegenprobe einen Wert und bestehen alle Tests, trägt die Aktion ihn ein und baut die Webversion neu. Alles andere wird als Issue gemeldet.
 - **Steuerentwurf 2027:** zuschaltbar (BT-Drs. 21/8235).
 
 ## Oberfläche und Technik
 
 - **Ein Pull Request für die Pakete 6 bis 10**, mit je einem Commit: Die Seiten hängen voneinander ab.
 - **Vorschläge und Beste Aufteilung** rechnen im Web Worker.
+- **Digitale Rentenübersicht:** gelesen wird die amtliche CSV-Datei. Fehlt bei einem betrieblichen Vertrag das Guthaben, wird es aus der erreichten Rente geschätzt und so gekennzeichnet. Unbekannte Arten landen als weitere Einnahme mit Hinweis.
+- **Börse je Szenario:** normal, Crash oder schwache Jahre, wie im Bauplan. Die weiteren fertigen Verläufe aus dem Konzept (guter Start, hohe Inflation, selbst gebaut) sind nicht dabei.
+- **Plus legt keine Beispielsimulationen an.** Im Prototyp gab es sie nur zum Ausprobieren.
+- **Alte Android-WebView (vor Version 111):** statt einer leeren Seite erscheint die Bitte um ein Update.
 - **Plus** ist in Web und Docker frei zuschaltbar. Auf Android bleibt es aus, bis es eine Play-Abrechnung gibt.
 - **Impressum-Links** zeigt die App erst, wenn beim Bauen `VITE_WEBSITE` gesetzt ist. Die Anschrift steht nicht im öffentlichen Repo.
 - **Website-Repo** ist privat, bis die Texte freigegeben sind.

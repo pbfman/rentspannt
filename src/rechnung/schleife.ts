@@ -175,7 +175,9 @@ export function laufe(a: Auftrag): Lauf {
   const eigenSumme = bavs.reduce((s, p) => s + p.eigen, 0);
   const refPunkte = punkteJeMonat(a.referenz.brutto, a.referenz.gehaelter, a.referenz.eigen);
   // Der Brief nennt Beträge mit dem Rentenwert seiner Zeit. Angenommene künftige Rentenwerte zählen hier nie.
-  const punkteBrief = grv ? grv.rente / wertFuer(amtlich, 'rentenwert', laeuftSchon ? basisJahr : Math.min(grv.briefJahr, basisJahr)) : 0;
+  // Er gilt immer ab Juli: Ein Brief (oder eine laufende Rente) aus dem ersten Halbjahr rechnet noch mit dem des Vorjahrs.
+  const vorJuli = laeuftSchon ? h.monat < 7 : grv?.briefHalbjahr === 1, briefWert = wertFuer(amtlich, 'rentenwert', (laeuftSchon ? basisJahr : Math.min(grv?.briefJahr ?? basisJahr, basisJahr)) - (vorJuli ? 1 : 0));
+  const punkteBrief = grv ? grv.rente / briefWert : 0;
   let punkteDelta = 0;
   const zfRente = rente ? 1 + rente.prozent / 100 : 1;
   // Der Rentenfreibetrag steht seit dem Jahr nach dem Beginn fest. Bei laufender Rente kennen wir nur den heutigen Betrag.
