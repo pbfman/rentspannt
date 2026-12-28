@@ -271,3 +271,25 @@ describe('Szenario beginnt mit der Entnahme, nicht am 1. Januar', () => {
   it('schwache Jahre', () => expect(ende({ boerse: 'schwach', schwachRendite: 0, schwachJahre: 2 }, 2031)).toBeCloseTo(start * 1.08, 4));
   it('Crash im ersten Jahr: einmal der volle Verlust', () => { expect(ende({ boerse: 'crash', crash: 40, crashAlter: 67 })).toBeCloseTo(start * 0.6, 4); expect(ende({ boerse: 'crash', crash: 40, crashAlter: 67 }, 2030)).toBeCloseTo(start * 0.6 * 1.08, 4); });
 });
+
+describe('Leitplanken Jahr für Jahr', () => {
+  it('dieselben Raten wie von Hand', () => {
+    const e = r(planMit({ ich: neuesIch({ geburtsdatum: '1960-01-01', arbeitBis: 66, inflation: 2 }), vorsorgen: [neuesDepot({ id: 'd', sparrate: 0, rendite: 9, kosten: 0, beginn: 67, staende: stand(400000), einstand: 400000 })], entnahmen: [neueEntnahme(1, { art: 'leitplanken', betrag: 1500, untergrenze: 500, obergrenze: 9000 })] }));
+    let wert = 400000, rate = 1500, start = 0;
+    e.jahre.filter(j => j.alter < 95).forEach((j, k) => {
+      const preis = 1.02 ** (k + 1), quote = rate * 12 / (wert / preis);
+      if (k === 0) start = quote; else if (quote > start * 1.2) rate *= 0.9; else if (quote < start * 0.8) rate *= 1.1;
+      expect(j.posten[0]!.brutto / preis).toBeCloseTo(rate, 6); wert = wert * 1.09 - rate * preis * 12 * 1.09 ** 0.5;
+      expect(Math.abs(j.posten[0]!.stand / wert - 1)).toBeLessThan(1e-9);
+    });
+    expect(rate).toBeGreaterThan(1500 * 1.1 ** 5);
+  });
+});
+
+describe('Steuer bei privater Krankenkasse', () => {
+  it('der eigene Beitrag mindert das zu versteuernde Einkommen', () => {
+    const e = r(planMit({ ich: neuesIch({ geburtsdatum: '1955-03-14', kinder: 1, kvAlter: 'privat', pkvBeitrag: 500, inflation: 0 }), vorsorgen: [neueGesetzliche({ id: 'g', rente: 3500, beginn: 66, rentenPlus: null })] })), q = e.jahre[0]!.posten[0]!;
+    const zvE = q.brutto * 12 - 3500 * 12 * 0.19 - 102 - 36 - q.krankenkasse * 12;      // Beginn 2021: 19 % Freibetrag, fest aus der heutigen Rente
+    expect(Math.abs(q.steuer * 12 - est(zvE))).toBeLessThan(1); expect(q.krankenkasse).toBeGreaterThan(100);
+  });
+});
