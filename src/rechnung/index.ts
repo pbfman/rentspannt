@@ -21,7 +21,9 @@ export const heuteIso = () => isoDatum(new Date());
 
 function ergebnis(plan: Plan, a: Auftrag, r: Lauf, mitRechenweg: boolean): Ergebnis {
   const voll = r.jahre[r.vollIndex]!, preis = voll.preisindex;
-  const posten: Posten[] = a.vorsorgen.filter(v => !(v.art === 'riester' && v.verwendung === 'uebertragen')).map(v => {
+  // Ein übertragener Riester-Vertrag geht im AVD auf. Gibt es keines, steht er selbst für das neue.
+  const ohneAvd = !a.vorsorgen.some(v => v.art === 'avd'), erster = a.vorsorgen.find(v => v.art === 'riester' && v.verwendung === 'uebertragen')?.id;
+  const posten: Posten[] = a.vorsorgen.filter(v => !(v.art === 'riester' && v.verwendung === 'uebertragen') || (ohneAvd && v.id === erster)).map(v => {
     const z = voll.posten.find(p => p.id === v.id)!, d = r.detail.get(v.id)!;
     let sicher = 0;
     if (v.art === 'gesetzlich') sicher = z.netto;

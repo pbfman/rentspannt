@@ -49,7 +49,7 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
     } else if (v.art === 'riester') {
       eingabe('Riester-Guthaben', roh(v.staende.at(-1)?.betrag ?? 0, 0), 'stand');
       plus('Guthaben zum Beginn', g(d.kapitalBeginn, 0), `${g(d.stand0, 0)} Stand + Beiträge + Rendite`);
-      plus('Rente brutto', g(p.brutto), `${g(d.kapitalBeginn, 0)} ÷ 10.000 × ${de(d.rentenfaktor, 2)}`);
+      plus('Rente brutto', g(p.brutto), v.verwendung === 'uebertragen' ? 'Ins Altersvorsorgedepot übertragen: Auszahlplan bis 95, Guthaben geteilt durch die restlichen Monate' : `${g(d.kapitalBeginn, 0)} ÷ 10.000 × ${de(d.rentenfaktor, 2)}`);
     } else if (v.art === 'einnahme') {
       eingabe('Betrag heute', roh(v.betrag, 0), 'betrag');
       plus('Einnahme brutto', g(p.brutto), `steigt um ${de(v.waechst, 1)} % im Jahr`, 'annahme');

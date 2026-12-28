@@ -104,7 +104,7 @@ export function laufe(a: Auftrag): Lauf {
   let avdPosten: AvdPosten | null = avdP ?? null;
   const uebertrag = riester.filter(r => r.verwendung === 'uebertragen');
   const riesterStand = (p: Riester) => hochgerechnet(standVon(p), p.beitrag + p.zulageImJahr / 12, P(p.rendite) - P(p.kosten), monateSeit(p));
-  if (!avdPosten && uebertrag.length) avdPosten = { ...(uebertrag[0] as unknown as AvdPosten), art: 'avd', beitrag: 0, auszahlung: 'plan', planBis: 95, teil: 0, rendite: 6, kosten: 0.5, garantie: 0, dynamik: 0, erstattung: 'depot', kinderzulage: 'ich', rentenfaktor: 27 };
+  if (!avdPosten && uebertrag.length) avdPosten = { ...(uebertrag[0] as unknown as AvdPosten), art: 'avd', beginn: Math.min(70, Math.max(65, uebertrag[0]!.beginn)), beitrag: 0, auszahlung: 'plan', planBis: 95, teil: 0, rendite: 6, kosten: 0.5, garantie: 0, dynamik: 0, erstattung: 'depot', kinderzulage: 'ich', rentenfaktor: 27 };
   const avd: Avd | null = avdPosten ? K.makeAVD() : null;
   let avdGezahlt = 0, avdRente = 0, avdRenteAnteil = 1, avdBegonnen = false;
   if (avd && avdPosten) {
@@ -187,10 +187,18 @@ export function laufe(a: Auftrag): Lauf {
 
     // ── Rentenpunkte gegenüber dem Rentenbrief ──
     if (grv) {
-      const bis = Math.min(arbeitEnde, grvAb), pauseM = pauseMonate(grv, j, 0, grvAb), arbeitsM = Math.max(0, M(j, 0, bis) - pauseMonate(grv, j, 0, bis));
+      const bis = Math.min(arbeitEnde, grvAb), pauseM = pauseMonate(grv, j, 0, bis), arbeitsM = Math.max(0, M(j, 0, bis) - pauseMonate(grv, j, 0, bis));
       // Entwicklung des eigenen Gehalts verschiebt die Punkte nicht, nur Änderungen (Ereignisse, Simulation) tun es.
       const faktor = gehaltF / Math.pow(1 + P(ich.gehaltPlus), n);
-      const ist = ich.status === 'selbst' ? 0 : punkteJeMonat(ich.brutto * faktor, ich.gehaelter, eigenSumme);
+      // Nur was in diesem Jahr wirklich umgewandelt wird, kostet Punkte: nicht in Pausen, ruhend oder nach dem Beginn
+      const arbeitsMonate = M(j, 0, bis);
+      const eigenIst = arbeitsMonate ? bavs.reduce((s, p) => {
+        if (ruht(p.id)) return s;
+        const m = M(j, 0, Math.min(beginnVon(p), bis)), pm = Math.min(m, pauseMonate(p, j, 0, Math.min(beginnVon(p), bis)));
+        const gesamt = p.eigen + p.zuschuss, anteil = gesamt ? p.eigen / gesamt : 0;
+        return s + (ev(p.id, 'sparrate', gesamt) as number) * anteil * (m - pm) + (p.pause?.beitrag ?? 0) * anteil * pm;
+      }, 0) / arbeitsMonate : 0;
+      const ist = ich.status === 'selbst' ? 0 : punkteJeMonat(ich.brutto * faktor, ich.gehaelter, eigenIst);
       const normal = ich.status === 'selbst' ? 0 : punkteJeMonat(ich.brutto, ich.gehaelter, eigenSumme);
       punkteDelta += ist * arbeitsM + normal * P(grv.pauseAnteil) * pauseM - refPunkte * M(j, 0, Math.min(regelAbs, Infinity));
     }
@@ -298,10 +306,11 @@ export function laufe(a: Auftrag): Lauf {
     // ── Kranken- und Pflegeversicherung ──
     const mR = grv ? M(j, grvAb, Infinity) : 0;
     const pvRente = L.pv + (kinderlos ? K.SV.pvKinderlos : 0), kvVoll = K.SV.kvGen + L.zus;
-    const rentenMonate = Math.max(mR, ...bav.map(s => (s.rente ? M(j, s.abm, Infinity) : 0)), 0);
-    let kvGrv = 0, kvBav = 0, kvLump = 0;
+    // Privat Versicherte zahlen ihren Beitrag, sobald sie nicht mehr arbeiten, gleich woher das Einkommen kommt
+    const ruhestandM = M(j, Math.min(arbeitEnde, grvAb), Infinity);
+    let kvGrv = 0, kvBav = 0, kvLump = 0, kvPrivat = 0;
     if (ich.kvAlter === 'privat') {
-      if (rentenMonate) kvGrv = Math.max(0, ich.pkvBeitrag * preis * rentenMonate - grvBrutto * kvVoll / 2);
+      kvPrivat = Math.max(0, ich.pkvBeitrag * preis * ruhestandM - grvBrutto * kvVoll / 2);
     } else {
       kvGrv = Math.min(grvBrutto, L.bbgKV) * (kvVoll / 2 + pvRente);
       const mB = Math.max(0, ...bav.map(s => (s.rente ? M(j, s.abm, Infinity) : 0)));
@@ -321,7 +330,7 @@ export function laufe(a: Auftrag): Lauf {
     const versorgung = grvBrutto || bavBrutto || avdBrutto || riesterBrutto;
     const sonder = K.LAW.pausch.sonderausg / 2, lohnZvE = Math.max(0, lohn - (lohn ? L.anPausch : 0)) - sozial;
     const renteSt = grvSt + bavBrutto + avdSteuerpflichtig + riesterBrutto + einSt;
-    const zvE = Math.max(0, lohnZvE + renteSt - (versorgung ? K.LAW.pausch.rentnerWK : 0) - sonder - kvGrv - kvBav);
+    const zvE = Math.max(0, lohnZvE + renteSt - (versorgung ? K.LAW.pausch.rentnerWK : 0) - sonder - kvGrv - kvBav - (renteSt ? kvPrivat : 0));
     const zvELohn = Math.max(0, lohnZvE - sonder);
     const stAlles = K.incomeTax(zvE, L, tp).total;
     const stRente = renteSt > 0 ? Math.max(0, stAlles - K.incomeTax(zvELohn, L, tp).total) : 0;
@@ -442,12 +451,14 @@ export function laufe(a: Auftrag): Lauf {
     }
 
     const steuerKap = plaene.length ? kap(plaene.map(q => q.verkauf)) : { tax: 0, newLoss: 0 };
-    const verkaufSumme = plaene.reduce((s, q) => s + q.verkauf, 0);
+    // Jedes Depot trägt die Steuer nach seinem eigenen steuerpflichtigen Betrag (Ausschüttung, Vorabpauschale, Verkaufsgewinn)
+    const pflichtigJe = plaene.map(q => Math.max(0, q.s.vormerk + (q.verkauf > 0 ? K.depotSell(q.s.d, q.verkauf, 'newestFirst', true).taxable : 0)));
+    const pflichtigSumme = pflichtigJe.reduce((s, x) => s + x, 0);
     plaene.forEach((q, i) => {
       const s = q.s, id = s.p.id, Z = zeile.get(id)!;
       s.d.lossCarry = i === 0 ? steuerKap.newLoss : 0;
-      const steuerAnteil = verkaufSumme ? q.verkauf / verkaufSumme : 0;
-      const steuerImSparen = q.mE ? 0 : steuerKap.tax * (i === 0 ? 1 : 0);
+      const tragen = pflichtigSumme ? steuerKap.tax * pflichtigJe[i]! / pflichtigSumme : 0;
+      const steuerImSparen = q.mE ? 0 : tragen;
       const einzahlung = Math.max(0, q.sparen + q.extra - steuerImSparen);
       // Deckt weder die Sparrate noch die Auszahlung die Steuer (Ausschüttungen, Vorabpauschale), zahlt das Depot den Rest
       let ausDepotBezahlt = Math.max(0, steuerImSparen - q.sparen - q.extra);
@@ -457,16 +468,24 @@ export function laufe(a: Auftrag): Lauf {
       });
       if (dy.reinvestGross > 0) K.depotBuy(s.d, dy.activeIdx, dy.reinvestGross, j);
       s.vormerk = dy.vpTaxable + dy.distTaxable;
-      const anteilig = q.mE ? steuerKap.tax * steuerAnteil * (q.verkauf ? Math.min(1, q.gezahlt / q.verkauf) : 0) : 0;
-      if (a.ziel == null && anteilig > q.gezahlt) ausDepotBezahlt += anteilig - q.gezahlt;
+      // Auf die Auszahlung entfällt ihr Anteil. Den Rest (Einmalentnahme, Barreserve, Ausschüttungen) zahlt das Depot.
+      const aufAuszahlung = q.mE && q.verkauf ? tragen * Math.min(1, q.gezahlt / q.verkauf) : 0;
+      const anteilig = a.ziel == null ? Math.min(aufAuszahlung, q.gezahlt) : aufAuszahlung;
+      if (a.ziel == null && q.mE) ausDepotBezahlt += tragen - anteilig;
       if (ausDepotBezahlt > 0) K.depotSell(s.d, ausDepotBezahlt, 'newestFirst', false);
       Z.einzahlung = q.sparen; D(id).einzahlungen += q.sparen;
       Z.stand = K.depotValue(s.d) + s.reserve;
       if (q.mE && (q.verkauf || q.wunsch)) {
-        Z.brutto = q.gezahlt; Z.steuer = a.ziel == null ? Math.min(anteilig, q.gezahlt) : anteilig; monate.set(id, q.mE);
+        Z.brutto = q.gezahlt; Z.steuer = anteilig; monate.set(id, q.mE);
       }
     });
     if (plaene.some(q => q.mE)) verlauf.push({ alter, stand: plaene.reduce((s, q) => s + zeile.get(q.s.p.id)!.stand, 0), preisindex: preis });
+
+    // ── Private Krankenkasse je Monat nach Einkommen auf alle zahlenden Posten verteilen ──
+    if (kvPrivat) {
+      const zahlend = [...zeile.values()].filter(Z => Z.brutto > 0 && monate.get(Z.id)), summeMonat = zahlend.reduce((s, Z) => s + Z.brutto / monate.get(Z.id)!, 0);
+      for (const Z of zahlend) Z.krankenkasse += kvPrivat / ruhestandM * (Z.brutto / monate.get(Z.id)!) / summeMonat * monate.get(Z.id)!;
+    }
 
     // ── Zeile in Monatsbeträgen ──
     const posten = [...zeile.values()].map(Z => {
@@ -478,7 +497,7 @@ export function laufe(a: Auftrag): Lauf {
     jahre.push({ jahr: j, alter, preisindex: preis, posten, netto: posten.reduce((s, x) => s + x.netto, 0), brutto: posten.reduce((s, x) => s + x.brutto, 0) });
 
     if (j === vollJahr) {
-      steuerVoll = { zvE, steuer: stAlles, kassenbeitragRente: kvGrv };
+      steuerVoll = { zvE, steuer: stAlles, kassenbeitragRente: kvGrv + kvPrivat };
       for (const v of vorsorgen) {
         const d = D(v.id), Z = zeile.get(v.id)!;
         d.vollBrutto = Z.brutto; d.vollMonate = monate.get(v.id) ?? 0;
