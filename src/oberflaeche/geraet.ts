@@ -5,10 +5,13 @@ import { App } from '@capacitor/app';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
+// Die Datei bleibt liegen, bis die Ziel-App sie sicher gelesen hat; aufgeräumt wird beim nächsten Start.
+const ORDNER = 'teilen';
 export async function teile(name: string, inhalt: string) {
-  const { uri } = await Filesystem.writeFile({ path: name, data: inhalt, directory: Directory.Cache, encoding: Encoding.UTF8 });
-  try { await Share.share({ title: name, files: [uri] }); } finally { await Filesystem.deleteFile({ path: name, directory: Directory.Cache }).catch(() => undefined); }
+  const { uri } = await Filesystem.writeFile({ path: `${ORDNER}/${name}`, data: inhalt, directory: Directory.Cache, encoding: Encoding.UTF8, recursive: true });
+  await Share.share({ title: name, files: [uri] });
 }
+export const raeumeAuf = () => Filesystem.rmdir({ path: ORDNER, directory: Directory.Cache, recursive: true }).catch(() => undefined);
 
 export const sichtschutz = (an: boolean) => (an ? PrivacyScreen.enable() : PrivacyScreen.disable());
 

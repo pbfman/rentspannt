@@ -1,14 +1,14 @@
 import { istLeer, MAX_PLAENE, MAX_ZEIGEN, type Vorsorge } from '../../daten/modell';
-import { Abschnitt, Icon, Klappe, Muster, PlusMarke } from '../bausteine/Basis';
+import { Abschnitt, Icon, InfoKnopf, Klappe, Muster, PlusMarke } from '../bausteine/Basis';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { Feld } from '../bausteine/Feld';
 import { FARBE, LANG } from '../felder';
-import { eur, nf, r10 } from '../format';
+import { eur, jm, nf, r10 } from '../format';
 import { beitragVon, entnahmeName, simName, stilS } from '../namen';
 import { alleVon, setze } from '../pfade';
 import { useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
 import { Balken } from './Balken';
-import { Vorschlaege } from './gemeinsam';
+import { SzenarioWahl, Vorschlaege } from './gemeinsam';
 import { Leer } from './Leer';
 import { Felder } from './Posten';
 import { Waehler } from './Waehler';
@@ -17,7 +17,7 @@ function Karte({ z, v }: { z: string; v: Vorsorge }) {
   const { plan, ui, zeige, aendere, melde } = useApp();
   const s = plan.simulationen.find(x => x.id === z)!, offen = !!ui.offen[`p${v.id}`], nurSim = s.dazu.some(x => x.id === v.id), an = !v.aus;
   const neu = nurSim || !!s.vorsorgen[v.id];
-  const kurz = v.art === 'gesetzlich' ? `${eur(v.rente)} laut Rentenbrief, ab ${v.beginn}` : `${eur(beitragVon(v))} im Monat, ab ${v.beginn}`;
+  const kurz = v.art === 'gesetzlich' ? `${eur(v.rente)} laut Rentenbrief, ab ${jm(v.beginn)}` : `${eur(beitragVon(v))} im Monat, ab ${jm(v.beginn)}`;
   const auf = () => zeige(u => ({ offen: { ...u.offen, [`p${v.id}`]: !offen } }));
   return <div className={`ka${neu ? ' neu' : ''}`}>
     <div className="kh">
@@ -51,7 +51,7 @@ export function SimEinstellen({ breit }: { breit: boolean }) {
     <Waehler k="S" stil={stilS(z)} titel={`Simulation ${z}`} name={simName(plan, s)} />
     {istLeer(s) && !breit && <Abschnitt titel="Womit möchtest du anfangen?"><Vorschlaege /></Abschnitt>}
     <Klappe k="sp" titel="Deine Vorsorge">
-      <p className="s">Aufklappen und ändern. Gestrichelt heißt: anders als aktuell.</p>
+      <p className="s">Aufklappen und ändern. Gestrichelt heißt: anders als aktuell. <InfoKnopf k="sim" /></p>
       {alleVon(plan, z).map(v => <Karte key={v.id} z={z} v={v} />)}
       <button type="button" className="bt v d" onClick={() => setBlatt({ t: 'posten', k: z })}>+ Vorsorge dazustellen</button>
     </Klappe>
@@ -92,6 +92,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
         <button type="button" role="checkbox" aria-checked="true" disabled><Muster s={stilS('H')} /><span>Aktuell</span><b>{z('H', H.nettoImMonat)} €</b></button>
         {belegt.map(s => <button type="button" role="checkbox" key={s.id} aria-checked={zs.includes(s.id)} onClick={() => umschalten(s.id)}><Muster s={stilS(s.id)} /><span>{s.id}: {simName(plan, s)}</span><b>{nf(r10(kk(ergebnis(s.id).nettoImMonat, ergebnis(s.id).preisindex)))} €</b></button>)}
       </div>
+      <SzenarioWahl id="szsim" />
       {plan.einstellungen.plus ? <p className="s">{plan.simulationen.length} von {MAX_PLAENE} Simulationen angelegt, bis zu {MAX_ZEIGEN} zeigen wir nebeneinander.</p>
         : <button type="button" className="lk" onClick={() => setBlatt({ t: 'plus', text: `Kostenlos gibt es eine Simulation, die du mit „Aktuell“ vergleichst. Mit Plus legst du bis zu ${MAX_PLAENE} an und siehst bis zu ${MAX_ZEIGEN} nebeneinander.` })}><span>Weitere Simulationen daneben legen <PlusMarke /></span></button>}
     </section>

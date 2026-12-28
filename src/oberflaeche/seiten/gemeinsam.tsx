@@ -4,10 +4,18 @@ import type { Ergebnis, Spanne } from '../../rechnung';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { FARBE, KURZ, LANG } from '../felder';
 import { e10 } from '../format';
-import { stilP } from '../namen';
+import { entnahmeName, stilP } from '../namen';
 import { useApp, useKk, useVorschlaege } from '../zustand';
 import { legeSimAn, platzFuerSim, merkeZeig } from '../aktionen';
 import type { Aenderung } from '../../rechnung';
+
+// Mit mehreren Szenarien muss klar sein, welches gerade gerechnet wird
+export function SzenarioWahl({ id }: { id: string }) {
+  const { plan, ui, zeige } = useApp();
+  if (plan.entnahmen.length < 2) return null;
+  return <div className="sp"><label className="s" htmlFor={id}>Depot nach Entnahme-Szenario</label>
+    <select id={id} value={ui.entnahme} onChange={e => zeige({ entnahme: +e.target.value })}>{plan.entnahmen.map(e => <option key={e.id} value={e.id}>{e.id}: {entnahmeName(e)}</option>)}</select></div>;
+}
 
 export function EinkommenDiagramm({ e, v }: { e: Ergebnis; v: Spanne | undefined }) {
   const { plan } = useApp(), kk = useKk();

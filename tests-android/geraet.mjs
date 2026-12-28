@@ -1,0 +1,100 @@
+// Bedient die echte App in einem Android-Emulator (oder am angeschlossenen Handy mit USB-Debugging):
+//   node tests-android/geraet.mjs pfad/zur/app-debug.apk
+// Prüft Start, verschlüsselten Speicher, Neustart, Zurück-Taste und App-Sperre mit PIN.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { _android } from 'playwright-core';
+
+const APK = process.argv[2], PAKET = 'dev.broesamle.rentspannt', PIN = '1234', bilder = 'test-results/android';
+mkdirSync(bilder, { recursive: true });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7 });
+const warte = ms => new Promise(ok => setTimeout(ok, ms));
+const foto = n => writeFileSync(`${bilder}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 5e7 }));
+const oberflaeche = () => { try { adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml'); return adb('shell', 'cat', '/sdcard/ui.xml'); } catch { return ''; } };
+let nr = 0;
+const ok = (was, bedingung, mehr = '') => { console.log(`${bedingung ? '✓' : '✗'} ${was}${mehr ? ` (${mehr})` : ''}`); if (!bedingung) { foto(`fehler-${++nr}`); process.exitCode = 1; } };
+const starte = () => adb('shell', 'am', 'start', '-W', '-n', `${PAKET}/.MainActivity`);
+const stoppe = () => adb('shell', 'am', 'force-stop', PAKET);
+
+const [geraet] = await _android.devices();
+if (!geraet) throw new Error('Kein Android-Gerät gefunden (adb devices).');
+geraet.setDefaultTimeout(60_000);
+const seite = async () => { const w = await geraet.webView({ pkg: PAKET }); return w.page(); };
+
+try { adb('uninstall', PAKET); } catch { /* war nicht installiert */ }
+adb('install', '-r', APK);
+adb('logcat', '-c');
+
+// 1 Erster Start
+starte();
+const web = Number(/Current WebView package.*?, (\d+)\./.exec(adb('shell', 'dumpsys', 'webviewupdate'))?.[1] ?? 0);
+console.log(`WebView ${web}`);
+if (web && web < 111) {
+  // Zu alt für die App: Statt einer leeren Seite erscheint die Bitte um ein Update
+  const alt = await seite(); await warte(3000);
+  ok('alte WebView: Hinweis statt leerer Seite', (await alt.locator('body').textContent()).includes('Bitte aktualisiere dein Gerät'));
+  foto('alte-webview'); await geraet.close(); process.exit();
+}
+let p = await seite();
+const fehler = []; const horche = q => q.on('pageerror', e => fehler.push(e.message));
+horche(p);
+await p.getByRole('button', { name: 'Mit Beispieldaten ansehen' }).click();
+await p.getByText('Woher das Geld kommt').waitFor();
+const betrag = async q => (await q.locator('.big').first().textContent()).replace(/\D/g, '');
+const vorher = await betrag(p);
+ok('App startet und rechnet', Number(vorher) > 1000, `${vorher} €`);
+const t = Date.now(); await p.getByText(/von 100 Verläufen/).first().waitFor(); ok('500 Verläufe rechnen im Hintergrund', true, `${Date.now() - t} ms`);
+
+// 2 Ändern, beenden, neu starten
+await p.locator('#tabs').getByRole('button', { name: 'Aktuell' }).click();
+await p.locator('.po').filter({ hasText: 'Depot' }).first().click();
+const feld = p.getByLabel('Sparrate im Monat', { exact: true }); await feld.fill('777'); await feld.press('Enter');
+await warte(1500);
+adb('shell', 'input', 'keyevent', 'BACK'); await warte(800);
+ok('Zurück-Taste schließt die Unterseite', (await p.locator('#kopf h1').textContent()) === 'Aktuell');
+stoppe(); await warte(1000); starte();
+p = await seite(); horche(p);
+await p.getByText('Woher das Geld kommt').waitFor();
+await p.locator('#tabs').getByRole('button', { name: 'Aktuell' }).click();
+ok('Eingaben überstehen den Neustart', (await p.locator('.po').filter({ hasText: 'Depot' }).first().textContent()).includes('777 €'));
+
+// 3 Datenbank ist wirklich verschlüsselt
+const liste = adb('shell', 'run-as', PAKET, 'ls', 'databases').split(/\s+/).filter(f => f.endsWith('.db'));
+const db = liste.length ? execFileSync('adb', ['exec-out', 'run-as', PAKET, 'cat', `databases/${liste[0]}`], { maxBuffer: 5e7 }) : Buffer.alloc(0);
+ok('Datenbank vorhanden', db.length > 0, liste.join());
+ok('Datenbank ist verschlüsselt', db.length > 0 && !db.subarray(0, 16).toString('latin1').startsWith('SQLite format 3') && !db.includes('sparrate') && !db.includes('geburtsdatum'));
+
+// 4 Ausgeblendet in Bildschirmfotos
+const bild = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 5e7 }); writeFileSync(`${bilder}/geschuetzt.png`, bild);
+ok('Fenster ist gegen Bildschirmfotos geschützt', /FLAG_SECURE|SECURE/.test(adb('shell', 'dumpsys', 'window', 'windows').split(PAKET).slice(1).join(PAKET).slice(0, 6000)));
+
+// 5 App-Sperre mit Geräte-PIN
+adb('shell', 'locksettings', 'set-pin', PIN);
+try {
+  stoppe(); await warte(1000); starte(); await warte(5000);
+  p = await seite(); horche(p);
+  ok('mit Geräte-PIN startet die App gesperrt', await p.getByRole('heading', { name: 'Gesperrt' }).isVisible() && !(await p.getByText('Woher das Geld kommt').isVisible()));
+  writeFileSync(`${bilder}/pin-abfrage.xml`, oberflaeche());
+  adb('shell', 'input', 'text', PIN); adb('shell', 'input', 'keyevent', 'ENTER'); await warte(4000);
+  ok('richtige PIN entsperrt', await p.getByText('Woher das Geld kommt').isVisible());
+  await warte(2000);
+  ok('bleibt danach offen', !(await p.getByRole('heading', { name: 'Gesperrt' }).isVisible()));
+  adb('shell', 'input', 'keyevent', 'HOME'); await warte(2500); starte(); await warte(4000);
+  ok('sperrt nach dem Wechsel in den Hintergrund', await p.getByRole('heading', { name: 'Gesperrt' }).isVisible());
+  adb('shell', 'input', 'keyevent', 'BACK'); await warte(2500);
+  ok('abgebrochene PIN lässt die App gesperrt', await p.getByRole('heading', { name: 'Gesperrt' }).isVisible());
+  await p.getByRole('button', { name: 'Entsperren' }).click(); await warte(3500);
+  adb('shell', 'input', 'text', PIN); adb('shell', 'input', 'keyevent', 'ENTER'); await warte(4000);
+  ok('Knopf „Entsperren“ fragt erneut', !(await p.getByRole('heading', { name: 'Gesperrt' }).isVisible()));
+
+  // 6 Sicherung teilen
+  await p.locator('#tabs').getByRole('button', { name: 'Mehr' }).click();
+  await p.getByRole('button', { name: 'Als Datei sichern' }).click(); await warte(5000);
+  const datei = adb('shell', 'run-as', PAKET, 'sh', '-c', "'cat cache/teilen/*.json'");
+  ok('Sicherung liegt vollständig zum Teilen bereit', datei.includes('"app": "rentspannt"') && datei.includes('777'));
+  ok('Android bietet das Teilen an', /chooser|resolver|ChooserActivity/i.test(adb('shell', 'dumpsys', 'activity', 'activities')));
+} finally { adb('shell', 'locksettings', 'clear', '--old', PIN); }
+
+ok('keine Fehler in der Seite', fehler.length === 0, fehler.join('; '));
+const absturz = adb('logcat', '-d', '-b', 'crash'); ok('kein Absturz', !absturz.includes(PAKET), absturz.slice(0, 300));
+await geraet.close();

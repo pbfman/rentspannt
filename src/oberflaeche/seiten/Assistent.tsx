@@ -1,11 +1,13 @@
 // Jede Vorsorge beginnt mit „Nein“. Jedes Feld darf leer bleiben, dann schätzt die App.
 import { useMemo, useState } from 'react';
 import { leereSimulation, neueBetriebliche, neueGesetzliche, neuesAvd, neuesDepot, neuesIch, type Plan, type Status, type Vorsorge } from '../../daten/modell';
-import { alterAm, beginnMonat, grenzen, nettoHeute, schaetzeRente } from '../../rechnung';
+import { alterAm, beginnMonat, grenzenVon, nettoHeute, schaetzeRente } from '../../rechnung';
 import { InfoKnopf, Segment } from '../bausteine/Basis';
 import { STATUS } from '../felder';
 import { eur, jm, monatName, nf, zahl } from '../format';
 import { useApp } from '../zustand';
+import type { Fund } from '../../daten/rentenuebersicht';
+import { CsvImport, fundText } from './CsvImport';
 
 type Werte = Record<string, string | number | undefined>;
 const FELD: Record<string, [frage: string, einheit: string, hilfe?: string, info?: string]> = {
@@ -47,6 +49,24 @@ export function Assistent() {
   const [roh, setRoh] = useState<Record<string, string | undefined>>({});
   const setze = (k: string, v: string | number | undefined) => setW(x => ({ ...x, [k]: v }));
 
+  // Aus der Digitalen Rentenübersicht: Der erste betriebliche Vertrag füllt die Felder, alles Weitere kommt am Ende dazu
+  const [fund, setFund] = useState<Vorsorge[]>([]);
+  const ausFund = <A extends Vorsorge['art']>(a: A) => fund.find(x => x.art === a) as Extract<Vorsorge, { art: A }> | undefined;
+  const uebernimm = (f: Fund) => {
+    setFund(f.posten);
+    setW(x => {
+      const n: Werte = { ...x };
+      for (const p of [...f.posten].reverse()) {
+        const s = p.staende[0], echt = s && !p.geschaetzt.includes('stand') ? { betrag: s.betrag, am: s.am } : null;
+        if (p.art === 'gesetzlich') Object.assign(n, { g: 1, rente: p.rente });
+        if (p.art === 'betrieblich') Object.assign(n, { b: 1, bStand: echt?.betrag, bStandD: echt?.am, ...(p.geschaetzt.includes('eigen') ? {} : { bEigen: 0, bAg: 0 }) });
+        if (p.art === 'avd') Object.assign(n, { a: 1, aStand: echt?.betrag, aStandD: echt?.am });
+      }
+      return n;
+    });
+    melde(fundText(f));
+  };
+
   const vorhanden = useMemo(() => (ui.wizVoll ? anfang(plan, true) : {}), []);   // eslint-disable-line react-hooks/exhaustive-deps
   const schaetz = (k: string): number | string => {
     // Beim Wiederholen gilt die bisherige Schätzung weiter; die Rente folgt aber einem geänderten Gehalt
@@ -59,8 +79,8 @@ export function Assistent() {
       case 'vj': return Math.max(0, alterAm(wert('geb') as string, heute) - 21);
       case 'bStand': return 5000; case 'bEigen': return 100; case 'bAg': return Math.round((wert('bEigen') as number) * 0.15); case 'bFaktor': return 27; case 'bFonds': return 50;
       case 'dStand': return 5000; case 'dBeitrag': return 100; case 'dTer': return 0.2; case 'dDyn': return 0; case 'aStand': return 0; case 'aBeitrag': return 150;
-      case 'wunsch': return Math.round(nettoHeute(neuesIch({ ...plan.ich, brutto: brutto(), kinder: wert('kinder') as number }), plan) * 0.85 / 50) * 50;
-      case 'ret': return Math.ceil(grenzen(+(wert('geb') as string).slice(0, 4)).regel);
+      case 'wunsch': return Math.round(nettoHeute(neuesIch({ ...plan.ich, brutto: brutto(), kinder: wert('kinder') as number, status: (w.status as Status) === 'selbst' ? 'selbst' : 'angestellt' }), plan, w.b ? (wert('bEigen') as number) : 0, +heute.slice(0, 4)) * 0.85 / 50) * 50;
+      case 'ret': return Math.ceil(grenzenVon(wert('geb') as string, plan).regel);
       default: return 0;
     }
   };
@@ -81,8 +101,9 @@ export function Assistent() {
       return letzter.betrag === neu.betrag ? x.staende : [...x.staende.filter(q => q.am < neu.am), neu];
     };
     const posten: Vorsorge[] = [], G0 = alt('gesetzlich'), B0 = alt('betrieblich'), D0 = alt('depot'), A0 = alt('avd');
-    if (w.g) posten.push(neueGesetzliche({ briefJahr: +heute.slice(0, 4), ...G0, rente: v('rente'), versicherungsjahre: v('vj'), beginn: beginn(G0, Math.max(60, ret)), geschaetzt: marken(G0, [], { rente: 'rente', versicherungsjahre: 'vj' }) }));
-    if (w.b) posten.push(neueBetriebliche({ ...B0, eigen: v('bEigen'), zuschuss: v('bAg'), rentenfaktor: v('bFaktor'), fondsanteil: v('bFonds'), beginn: beginn(B0, Math.min(75, Math.max(62, ret))), staende: staende(B0, 'bStand'), geschaetzt: marken(B0, ['kosten'], { stand: 'bStand', eigen: 'bEigen', zuschuss: 'bAg', rentenfaktor: 'bFaktor', fondsanteil: 'bFonds' }) }));
+    const gF = ausFund('gesetzlich'), bF = ausFund('betrieblich');
+    if (w.g) posten.push(neueGesetzliche({ briefJahr: +heute.slice(0, 4), ...G0, ...(gF && gF.rente === v('rente') ? { briefJahr: gF.briefJahr } : {}), rente: v('rente'), versicherungsjahre: v('vj'), beginn: beginn(G0, Math.max(60, ret)), geschaetzt: marken(G0, [], { rente: 'rente', versicherungsjahre: 'vj' }) }));
+    if (w.b) posten.push(neueBetriebliche({ ...B0, ...(bF && !B0 ? { name: bF.name } : {}), eigen: v('bEigen'), zuschuss: v('bAg'), rentenfaktor: v('bFaktor'), fondsanteil: v('bFonds'), beginn: beginn(B0, Math.min(75, Math.max(62, ret))), staende: staende(B0, 'bStand'), geschaetzt: marken(B0, ['kosten'], { stand: 'bStand', eigen: 'bEigen', zuschuss: 'bAg', rentenfaktor: 'bFaktor', fondsanteil: 'bFonds' }) }));
     if (w.d) posten.push(neuesDepot({ ...D0, sparrate: v('dBeitrag'), einstand: D0?.einstand ?? Math.round(v('dStand') * 0.75), dynamik: v('dDyn'), kosten: v('dTer'), beginn: beginn(D0, ret), staende: staende(D0, 'dStand'), geschaetzt: marken(D0, ['einstand'], { stand: 'dStand', sparrate: 'dBeitrag', kosten: 'dTer' }) }));
     if (w.a) posten.push(neuesAvd({ ...A0, beitrag: v('aBeitrag'), beginn: beginn(A0, Math.min(70, Math.max(65, ret))), staende: staende(A0, 'aStand'), geschaetzt: marken(A0, [], { beitrag: 'aBeitrag' }) }));
     const status = (w.status as Status) ?? 'angestellt', g = posten.find(p => p.art === 'gesetzlich');
@@ -91,12 +112,13 @@ export function Assistent() {
     const uebrig = ui.wizVoll ? plan.vorsorgen.filter(x => x.art === 'riester' || x.art === 'einnahme' || plan.vorsorgen.find(y => y.art === x.art)!.id !== x.id) : [];
     const neu: Plan = structuredClone(plan);
     neu.ich = { ...(ui.wizVoll ? plan.ich : neuesIch()), geburtsdatum: geb, status, kinder: v('kinder'), alterJuengstes: Math.min(17, v('kidAge')), brutto: v('brutto'), wunsch: v('wunsch'), wunschAlter: ret };
-    neu.vorsorgen = [...posten, ...uebrig];
+    const weitere = fund.filter(x => (x !== bF && x.art === 'betrieblich') || x.art === 'riester' || x.art === 'einnahme').filter(x => !uebrig.some(y => y.name === x.name && y.art === x.art));
+    neu.vorsorgen = [...posten, ...uebrig, ...weitere];
     if (!ui.wizVoll) { neu.simulationen = [leereSimulation('A')]; neu.entnahmen = [neu.entnahmen[0]!]; neu.entnahmen[0]!.ab = null; }
     else neu.simulationen = neu.simulationen.map(s => ({ ...s, vorsorgen: Object.fromEntries(Object.entries(s.vorsorgen).filter(([id]) => neu.vorsorgen.some(p => p.id === id))) }));
     ersetze(neu);
     zeige({ start: null, tab: 'ov', stack: [], sim: neu.simulationen[0]!.id, basis: 'H', zeigS: [], simT: 'e', entT: 'e' });
-    const n = posten.reduce((s, p) => s + p.geschaetzt.length, 0);
+    const n = neu.vorsorgen.reduce((s, p) => s + p.geschaetzt.length, 0);
     melde(n ? `Fertig. ${n} Werte sind noch geschätzt.` : 'Fertig.', n ? 'Ansehen' : undefined, n ? () => zeige(u => ({ stack: [...u.stack, { p: 'est' }] })) : undefined);
   }
 
@@ -106,7 +128,7 @@ export function Assistent() {
     const frage = k === 'brutto' && w.status !== 'angestellt' ? (pause ? 'Dein letztes oder nächstes Bruttogehalt im Monat' : 'Dein Gewinn im Monat, vor Steuern') : frage0;
     const hilfe = k === 'brutto' && w.status !== 'angestellt' ? (pause ? 'Damit rechnen wir danach weiter.' : 'Ungefähr reicht.') : hilfe0;
     if (k === 'geb') {
-      const x = w.geb as string | undefined, G = x ? grenzen(+x.slice(0, 4)) : null;
+      const x = w.geb as string | undefined, G = x ? grenzenVon(x, plan) : null;
       return <div className="sp" key={k}><label htmlFor="w-geb"><b>{frage}</b></label><div className="gr"><input type="date" id="w-geb" max={heute} value={x ?? ''} onChange={e => { const v = e.target.value; setze('geb', v && v <= heute && v > '1930' ? v : undefined); }} /></div>
         <p className="s">{x && G ? `${alterAm(x, heute)} Jahre alt. Reguläre Rente mit ${jm(G.regel)}, ab ${monatName(beginnMonat(x, G.regel))}.` : 'Davon hängt ab, wann du in Rente gehen kannst.'}</p></div>;
     }
@@ -130,6 +152,7 @@ export function Assistent() {
       {pause && <>{feld('pauseJ')}<p className="s">{w.status === 'alg' ? 'Mit Arbeitslosengeld laufen 80 % deiner Rentenbeiträge weiter.' : 'In dieser Zeit fließen keine Rentenbeiträge. Zum Beispiel Elternzeit, Studium, Pflege oder Grundsicherung.'}</p></>}
     </>}
     {s.tor && <div className="sp"><p><b>{s.frage}</b></p>{s.hilfe && <p className="s">{s.hilfe}</p>}<Segment label={s.frage} liste={[['1', 'Ja'], ['0', 'Nein']] as const} wert={w[s.tor] ? '1' : '0'} wahl={k => setze(s.tor!, +k)} /></div>}
+    {s.tor === 'g' && <CsvImport geburtsdatum={(w.geb as string | undefined) ?? null} fertig={uebernimm} />}
     {an && s.felder.filter(k => k !== 'kidAge' || (wert('kinder') as number) > 0).map(feld)}
     {s.tor === 'b' && an && <p className="kl">Zusammen fließen <b>{eur((wert('bEigen') as number) + (wert('bAg') as number))}</b> im Monat in den Vertrag.</p>}
     {s.weitere && an && <><button type="button" className="kt z" aria-expanded={offen} onClick={() => setOffen(!offen)}><b>Weitere Angaben</b></button>{offen && s.weitere.map(feld)}</>}

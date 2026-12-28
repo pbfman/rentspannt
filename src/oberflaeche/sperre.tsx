@@ -1,5 +1,6 @@
 // App-Sperre für Android: beim Öffnen und nach der eingestellten Zeit im Hintergrund.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Sperrlogik } from './sperrlogik';
 import { ANDROID } from './umgebung';
 
 export const lies = (k: string, sonst: string) => { try { return localStorage.getItem(k) ?? sonst; } catch { return sonst; } };
@@ -9,28 +10,19 @@ export const SPERRE = 'rentspannt-sperre', SCHUTZ = 'rentspannt-sichtschutz';   
 
 export function Sperre({ children }: { children: ReactNode }) {
   const [zu, setZu] = useState(ANDROID && lies(SPERRE, '0') !== 'aus');
-  const weg = useRef(0), laeuft = useRef(false);
-  const oeffnen = async () => {
-    if (laeuft.current) return;
-    laeuft.current = true;
-    const g = await import('./geraet');
-    if (await g.entsperre()) setZu(false);
-    laeuft.current = false;
-  };
+  const logik = useRef<Sperrlogik | null>(null);
+  if (ANDROID) logik.current ??= new Sperrlogik(() => lies(SPERRE, '0'), setZu);
+  const oeffnen = () => logik.current?.oeffne(async () => (await import('./geraet')).entsperre());
   useEffect(() => {
     if (!ANDROID) return;
     void import('./geraet').then(async g => {
+      void g.raeumeAuf();
       await g.sichtschutz(lies(SCHUTZ, 'an') === 'an').catch(() => undefined);
-      await g.beiWechsel(aktiv => {
-        const minuten = lies(SPERRE, '0');
-        if (!aktiv) { weg.current = Date.now(); return; }
-        if (minuten !== 'aus' && weg.current && !laeuft.current && Date.now() - weg.current >= Number(minuten) * 60_000) setZu(true);
-        weg.current = 0;
-      });
+      await g.beiWechsel(aktiv => logik.current?.wechsel(aktiv));
       await g.beiZurueck(() => etwasOffen.jetzt);
     });
   }, []);
-  useEffect(() => { if (zu) void oeffnen(); }, [zu]);
+  useEffect(() => { if (zu) void oeffnen(); }, [zu]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Der Inhalt bleibt geladen, ist aber nicht zu sehen und nicht erreichbar
   return <>
     <div style={{ display: zu ? 'none' : 'contents' }}>{children}</div>

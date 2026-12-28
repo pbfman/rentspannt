@@ -12,8 +12,8 @@ test('Neue Werte: Wirkung sehen, ablehnen und zurücknehmen', async ({ page }) =
   await expect(haken).toBeChecked();
   await page.getByRole('switch', { name: 'Steuerreform 2027 mitrechnen' }).click();
   await expect(page.getByRole('switch', { name: 'Steuerreform 2027 mitrechnen' })).toBeChecked();
-  await page.getByRole('button', { name: 'Nach neuen Werten suchen' }).click();
-  await expect(page.getByText(/noch nicht eingerichtet/)).toBeVisible();
+  // Ohne eingerichtete Adresse gibt es keinen Knopf, der nichts tut
+  await expect(page.getByText('Neue Werte kommen zurzeit mit einem App-Update.')).toBeVisible();
 });
 
 test('Sicherung: speichern, alles löschen, mit Passwort wieder laden', async ({ page }) => {

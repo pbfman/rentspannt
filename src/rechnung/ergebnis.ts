@@ -3,14 +3,17 @@ import type { Grenzen, Rentenbeginn } from './rente';
 
 export interface PostenJahr {
   id: string; einzahlung: number; zulage: number; stand: number;          // je Jahr bzw. Stand am Jahresende
+  zufluss: number; rendite: number; kosten: number; auszahlung: number; steuerJahr: number;   // je Jahr: Einmalbeträge und Erstattung, Wachstum vor Kosten, Kosten, Entnommenes, Steuern
+  pflege: number;                                                         // Anteil der Pflege an krankenkasse, im Monat
   brutto: number; krankenkasse: number; steuer: number; netto: number;    // im Monat
 }
 export interface Jahr { jahr: number; alter: number; preisindex: number; posten: PostenJahr[]; netto: number; brutto: number }
 
 export interface Posten {
   id: string; art: Art; name: string; beginn: number;
-  brutto: number; krankenkasse: number; steuer: number; netto: number; sicher: number;   // im Monat, im Jahr „alles läuft“
-  kapital: number;                                                                      // angespart zum Beginn
+  brutto: number; krankenkasse: number; pflege: number; steuer: number; netto: number; sicher: number;   // im Monat, im Jahr „alles läuft“
+  kapital: number; kapitalIndex: number;                                                // angespart zum Beginn, mit dem Preisniveau dieses Jahres
+  kapitalGarantiert: number; garantiert: number;                                        // zugesagtes Guthaben und zugesagte Monatsrente vor Abzügen
 }
 export interface Einmalig { id: string; name: string; alter: number; preisindex: number; brutto: number; steuer: number; krankenkasse: number; netto: number; insDepot: boolean }
 
@@ -20,6 +23,8 @@ export interface Schritt { label: string; wert: string; formel: string; herkunft
 export interface Rente extends Rentenbeginn { ab: number; wunsch: number; versicherungsjahre: number; punkte: number; grenzen: Grenzen }
 export interface EntnahmeErgebnis {
   ab: number; kapital: number; preisindex: number; monatBrutto: number; monatNetto: number;
+  niedrigste: number; hoechste: number;                     // Netto im Monat in heutiger Kaufkraft, bis zum gewählten Alter
+  aufEinmal: { brutto: number; steuer: number; netto: number };
   leerAlter: number | null; bis: number; verlauf: { alter: number; stand: number; preisindex: number }[];
 }
 
@@ -51,6 +56,6 @@ export interface Spanne {
   depot: { alter: number; unten: number; oben: number }[];
   postenSchlecht: { id: string; netto: number }[];
   postenGut: { id: string; netto: number }[];
-  bruttoSchlecht: Record<string, number>;
+  bruttoSchlecht: Record<string, number>; kapitalSchlecht: Record<string, number>;
   tragbar: number;                              // höchste feste Monatsrate, die bei gleichmäßiger Rendite reicht
 }

@@ -1,3 +1,5 @@
+import { neueBetriebliche, neueEinnahme, neueEntnahme, neuesAvd, neuesDepot, neuesIch, neuesRiester } from '../daten/modell';
+
 // Felder: Text, Einheit, Schritt, kleinster und größter Wert, Erklärung. Grenzen aus docs/eingaben.md.
 export type Meta = [label: string, einheit: string, schritt: number, min: number, max: number, info?: string];
 
@@ -30,12 +32,24 @@ export const FELDER: Record<string, Meta> = {
   'ich.arbeitBis': ['Ich arbeite bis', 'J.', 1, 17, 75, 'ende'], 'ich.steuerklasse': ['Steuerklasse', '', 1, 1, 6, 'steuerklasse'],
   'ich.inflation': ['Inflation im Jahr', '%', 0.5, 0, 8, 'inf'], 'ich.gehaltPlus': ['Dein Gehalt steigt im Jahr um', '%', 0.5, 0, 8], 'ich.lohnPlus': ['Löhne steigen im Jahr um', '%', 0.5, 0, 8, 'lohnPlus'],
   'ich.rentenPlus': ['Renten steigen im Jahr um', '%', 0.1, 0, 6, 'anp'], 'ich.wunsch': ['Wunsch netto im Monat', '€', 50, 0, 20000, 'wunsch'], 'ich.wunschAlter': ['Ab welchem Alter', 'J.', 1, 60, 75],
-  'ich.kapSteuerSatz': ['Steuer auf Depotgewinne', '%', 1, 0, 60], 'ich.kapSteuerAb': ['Gilt ab Jahr', '', 1, 2027, 2100],
+  'ich.zusatzbeitrag': ['Zusatzbeitrag deiner Krankenkasse', '%', 0.1, 0, 6, 'zusatz'], 'ich.avdFoerderungBis': ['Förderung im AVD bis Jahr', '', 1, 2027, 2100, 'foerderBis'],
+  'ich.kapSteuerSatz': ['Steuer auf Depotgewinne', '%', 1, 0, 60], 'ich.kapSteuerAb': ['Andere Steuer auf Depotgewinne ab', '', 1, 2027, 2100],
   'P.ab': ['Entnahme ab', 'J.', 1, 17, 90, 'abDep'], 'P.bis': ['Soll reichen bis Alter', 'J.', 1, 76, 105], 'P.einmal': ['Zu Beginn auf einmal', '€', 5000, 0, 5e6, 'einmal'],
   'P.betrag': ['Betrag im Monat', '€', 50, 0, 50000], 'P.prozent': ['Anteil pro Jahr', '%', 0.5, 0.5, 15, 'prozent'], 'P.rendite': ['Rendite im Alter', '%', 0.5, 0, 12, 'rendite'],
   'P.crash': ['Kurse fallen um', '%', 5, 5, 80, 'crash'], 'P.crashAlter': ['Im Alter von', 'J.', 1, 50, 104], 'P.schwachJahre': ['Wie lange?', 'J.', 1, 1, 30], 'P.schwachRendite': ['Rendite in dieser Zeit', '%', 0.5, -5, 6],
   'P.untergrenze': ['Nie weniger als', '€', 50, 0, 50000, 'leitplanken'], 'P.obergrenze': ['Nie mehr als', '€', 50, 0, 50000, 'leitplanken'], 'P.barreserve': ['Barreserve', 'J.', 1, 0, 5, 'barreserve'],
 };
+
+// Startwerte, auf die sich ein Feld einzeln zurücksetzen lässt (Annahmen, keine persönlichen Angaben)
+const START: Record<string, [object, string[]]> = {
+  betrieblich: [neueBetriebliche(), ['rentenfaktor', 'rentenfaktorGarantiert', 'garantie', 'fondsanteil', 'renditeFonds', 'renditeRest', 'kosten', 'dynamik']],
+  avd: [neuesAvd(), ['planBis', 'rentenfaktor', 'teil', 'rendite', 'kosten', 'dynamik']], depot: [neuesDepot(), ['dynamik', 'rendite', 'schwankung', 'kosten', 'freistellung']],
+  riester: [neuesRiester(), ['rendite', 'kosten', 'rentenfaktor']], einnahme: [neueEinnahme(), ['waechst']],
+  ich: [neuesIch(), ['gehaelter', 'arbeitszeit', 'pkvBeitrag', 'inflation', 'gehaltPlus', 'lohnPlus', 'kapSteuerSatz']], P: [neueEntnahme(1), ['bis', 'prozent', 'crash', 'schwachJahre', 'schwachRendite', 'einmal', 'barreserve']],
+};
+export const startwert = (art: string, feld: string): number | undefined => (START[art]?.[1].includes(feld) ? (START[art]![0] as Record<string, number>)[feld] : undefined);
+export const NULLBAR = ['arbeitBis', 'sparBis', 'rentenPlus', 'kapSteuerAb', 'zusatzbeitrag', 'avdFoerderungBis'];
+export const JAHRESZAHL = ['briefJahr', 'kapSteuerAb', 'avdFoerderungBis'];
 
 export const FARBE: Record<string, string> = { gesetzlich: '--c1', betrieblich: '--c2', avd: '--c3', depot: '--c4', riester: '--s4', einnahme: '--s5' };
 export const KURZ: Record<string, string> = { gesetzlich: 'Gesetzlich', betrieblich: 'bAV', avd: 'AVD', depot: 'Depot', riester: 'Riester', einnahme: 'Einnahme' };

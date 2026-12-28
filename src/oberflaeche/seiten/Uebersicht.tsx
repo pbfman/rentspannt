@@ -4,12 +4,13 @@ import type { Ergebnis } from '../../rechnung';
 import { Abschnitt, InfoKnopf, Mehr } from '../bausteine/Basis';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { FARBE, KURZ, LANG } from '../felder';
-import { e10, e1k, eur, nf, r10 } from '../format';
+import { e10, e1k, eur, jm, nf, r10 } from '../format';
 import { entnahmeName } from '../namen';
 import { useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
 import { useGeschaetzt } from './Aktuell';
 import { Balken, Saeulen } from './Balken';
-import { DepotDiagramm, EinkommenDiagramm, Vorschlaege } from './gemeinsam';
+import { neuerungen } from '../../gesetz';
+import { DepotDiagramm, EinkommenDiagramm, SzenarioWahl, Vorschlaege } from './gemeinsam';
 import { reichtText } from './Entnahme';
 import { Leer } from './Leer';
 
@@ -26,18 +27,19 @@ function phasen(e: Ergebnis) {
 }
 
 export function useUebersicht() {
-  const { plan, zeige } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), e = ergebnis('H');
-  const v = useSpannen(plan.vorsorgen.length ? ['H'] : [], plan.entnahmen.find(x => x.id === 1)?.id ?? plan.entnahmen[0]!.id).H;
-  const E = plan.entnahmen[0]!, schaetz = useGeschaetzt();
+  const { plan, ui, zeige } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), e = ergebnis('H');
+  const v = useSpannen(plan.vorsorgen.length ? ['H'] : [], ui.entnahme).H;
+  const E = plan.entnahmen.find(x => x.id === ui.entnahme)!, schaetz = useGeschaetzt(), alt = neuerungen(plan.gesetz).filter(x => !x.an).length;
   const [alleJahre, setAlle] = useState(false);
   if (!e.posten.length) return null;
+  const bisVon = (id: string) => { const v = plan.vorsorgen.find(x => x.id === id); return v?.art === 'einnahme' && v.bis != null ? `bis ${v.bis}` : 'lebenslang'; };
   const N = (x: number) => e10(kk(x, e.preisindex)), wu = e.wunsch, fehlt = r10(kk(wu, e.preisindex)) - r10(kk(e.nettoImMonat, e.preisindex)), mx = Math.max(e.nettoImMonat, wu, 1) * 1.04;
   const ph = phasen(e), boerse = e.posten.some(p => p.art !== 'gesetzlich' && p.art !== 'einnahme'), kap = e.posten.filter(p => ['betrieblich', 'avd', 'depot', 'riester'].includes(p.art));
   const gehe = (p: string, x?: string) => zeige(u => ({ tab: 'vor', stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p, x }] }));
   // Stand am Jahresende; die letzte Zeile ist das Guthaben beim Beginn der Auszahlungen
   const bisEnde = e.jahre.filter(j => j.alter <= e.vollAlter), waechst = bisEnde.length > 1;
   const stuetzen = [...new Set([e.alterHeute, ...[40, 50, 60].filter(a => a > e.alterHeute + 2 && a < e.vollAlter - 2), e.vollAlter])];
-  const standBei = (id: string, a: number) => { if (a >= e.vollAlter) { const p = e.posten.find(x => x.id === id)!; return kk(p.kapital, e.preisindex); } const j = e.jahre.find(x => x.alter === a) ?? e.jahre[0]!; return kk(j.posten.find(p => p.id === id)?.stand ?? 0, j.preisindex); };
+  const standBei = (id: string, a: number) => { if (a >= e.vollAlter) { const p = e.posten.find(x => x.id === id)!; return kk(p.kapital, p.kapitalIndex); } const j = e.jahre.find(x => x.alter === a) ?? e.jahre[0]!; return kk(j.posten.find(p => p.id === id)?.stand ?? 0, j.preisindex); };
   const summeBei = (a: number) => kap.reduce((s, p) => s + standBei(p.id, a), 0);
 
   return {
@@ -50,12 +52,14 @@ export function useUebersicht() {
         <Balken posten={e.posten} mx={mx} wunsch={wu} />
         <p className="s">Der orange Strich ist dein Wunsch. {plan.einstellungen.kaufkraft ? 'In heutiger Kaufkraft.' : 'Wie später auf dem Konto.'}</p>
         {ph.length > 1 && <div className="kl">{ph.map((q, i) => <div className="row" key={q.von}><span>{i === ph.length - 1 ? `Ab ${q.von}` : q.von === q.bis ? `Mit ${q.von}` : `Von ${q.von} bis ${q.bis}`}</span><b>{e10(kk(q.netto, q.preis))}</b></div>)}</div>}
+        {alt > 0 && <button type="button" className="lk" onClick={() => gehe('neu')}><span>Rechnet mit altem Recht<br /><span className="s">{alt === 1 ? 'Ein neuer Wert wartet' : `${alt} neue Werte warten`} auf deinen Haken.</span></span></button>}
+        {e.entnahme && <SzenarioWahl id="szov" />}
         {e.hinweise.map(h => <p className="s" key={h}><b className="or">{h}</b></p>)}
         {e.einmalig.filter(l => !l.insDepot).map(l => <p className="s" key={l.id}>Dazu einmalig {e1k(kk(l.netto, l.preisindex))} mit {l.alter} aus: {l.name}.</p>)}
       </div>
     </>,
     herkunft: <Abschnitt titel="Woher das Geld kommt" info="herkunft">
-      <div>{e.posten.map(p => <button type="button" className="po" key={p.id} onClick={() => gehe('detail', p.id)}><i style={{ background: `var(${FARBE[p.art]})` }} /><span>{p.name}<span className="s">{p.art === 'gesetzlich' || p.art === 'einnahme' ? `ab ${nf(p.beginn, 1)}, lebenslang` : `ab ${nf(p.beginn, 1)}, angespart ${e1k(kk(p.kapital, e.preisindex))}`}</span></span><b>{N(p.netto)}</b></button>)}</div>
+      <div>{e.posten.map(p => <button type="button" className="po" key={p.id} onClick={() => gehe('detail', p.id)}><i style={{ background: `var(${FARBE[p.art]})` }} /><span>{p.name}<span className="s">{p.art === 'gesetzlich' ? `ab ${jm(p.beginn)}, lebenslang` : p.art === 'einnahme' ? `ab ${jm(p.beginn)}, ${bisVon(p.id)}` : `ab ${jm(p.beginn)}${p.kapital > 0 ? `, angespart ${e1k(kk(p.kapital, p.kapitalIndex))}` : ''}`}</span></span><b>{N(p.netto)}</b></button>)}</div>
       <div className="kl"><div className="row"><span>Vor Abzügen</span><b>{N(e.bruttoImMonat)}</b></div><div className="row"><span>Steuern</span><b>−{N(e.steuer)}</b></div><div className="row"><span>Kranken- und Pflegekasse</span><b>−{N(e.krankenkasse)}</b></div></div>
       <Mehr k="abz" titel="Abzüge je Vorsorge">{() => <div className="sc"><table><thead><tr><th>€ im Monat</th><th>Brutto</th><th>Kasse</th><th>Steuer</th><th>Netto</th></tr></thead><tbody>
         {e.posten.map(p => <tr key={p.id}><td>{KURZ[p.art]}</td>{([p.brutto, -p.krankenkasse, -p.steuer, p.netto]).map((x, i) => <td key={i}>{nf(Math.round(kk(x, e.preisindex)))}</td>)}</tr>)}
@@ -83,7 +87,7 @@ export function useUebersicht() {
       <button type="button" className="kt z" aria-expanded={alleJahre} onClick={() => setAlle(!alleJahre)}><b>{alleJahre ? 'Weniger Jahre zeigen' : 'Alle Jahre zeigen'}</b></button>
     </Abschnitt> : null,
     entnahme: e.entnahme ? <Abschnitt titel="Entnahme aus dem Depot" info="entnahme">
-      <p><b>{entnahmeName(E)}</b><br />{e10(kk(e.entnahme.monatNetto, e.entnahme.preisindex))} netto im Monat ab {nf(e.entnahme.ab, 1)}. {reichtText(E, e, v)}</p>
+      <p><b>{entnahmeName(E)}</b><br />{e10(kk(e.entnahme.monatNetto, e.entnahme.preisindex))} netto im Monat ab {jm(e.entnahme.ab)}. {reichtText(E, e, v)}<br /><span className="s">Alles auf einmal wären {e1k(kk(e.entnahme.aufEinmal.netto, e.entnahme.preisindex))} nach Steuern.</span></p>
       <DepotDiagramm e={e} v={v} E={E} id="ent" />
       <button type="button" className="lk" onClick={() => zeige({ tab: 'ent', stack: [] })}>Entnahme einstellen</button>
     </Abschnitt> : null,

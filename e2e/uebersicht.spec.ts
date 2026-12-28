@@ -15,8 +15,10 @@ test('Jeder Betrag lässt sich bis zu seiner Formel zurückverfolgen', async ({ 
     expect(Math.abs(zahl(await netto.locator('td').nth(1).textContent() as string) - gezeigt)).toBeLessThanOrEqual(5);
     for (const zelle of await page.locator('table.rw tbody td:nth-child(3)').allTextContents()) expect(zelle.trim().length).toBeGreaterThan(3);
     await page.getByRole('button', { name: 'Jahr für Jahr' }).click();
-    const [datei] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als CSV speichern' }).click()]);
-    expect(datei.suggestedFilename()).toMatch(/\.csv$/);
+    const [datei] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Jahre als CSV speichern' }).click()]);
+    expect(datei.suggestedFilename()).toMatch(/jahre\.csv$/);
+    const [weg] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Rechenweg als CSV speichern' }).click()]);
+    expect(weg.suggestedFilename()).toMatch(/rechenweg\.csv$/);
   }
 });
 

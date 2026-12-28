@@ -4,7 +4,7 @@ import { neuerPosten } from '../aktionen';
 import { Abschnitt, InfoKnopf, Klappe, Muster, PlusMarke, Segment } from '../bausteine/Basis';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { Feld } from '../bausteine/Feld';
-import { e10, e1k, eur, nf, r10 } from '../format';
+import { e10, e1k, eur, jm, nf, r10 } from '../format';
 import { entnahmeName, simName, stilP } from '../namen';
 import { useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
 import { DepotDiagramm } from './gemeinsam';
@@ -49,7 +49,7 @@ export function EntEinstellen({ teil }: { teil?: 'l' | 'r' }) {
   const preisBei = (a: number) => e.jahre.find(j => j.alter === a)?.preisindex ?? ent.preisindex;
   const standBei = (a: number) => (a <= Math.floor(ent.ab) ? kk(ent.kapital, ent.preisindex) : kk(ent.verlauf.find(q => q.alter === a - 1)?.stand ?? 0, preisBei(a - 1)));
   const einstellungen = <Klappe k="es" titel="Einstellungen">
-    <p>{e1k(kk(ent.kapital, ent.preisindex))} liegen mit {nf(ent.ab, 1)} im Depot. Wie möchtest du sie nutzen?</p>
+    <p>{e1k(kk(ent.kapital, ent.preisindex))} liegen mit {jm(ent.ab)} im Depot. Wie möchtest du sie nutzen?</p>
     <div className="g2">{([['aufbrauchen', 'Aufbrauchen'], ['erhalten', 'Kapital erhalten'], ['fest', 'Fester Betrag'], ['prozent', 'Fester Prozentsatz'], ['leitplanken', 'Leitplanken']] as const).map(([k, t]) => <button type="button" className="bt" key={k} aria-pressed={E.art === k} onClick={() => setzeE(s => { s.art = k; })}>{t}</button>)}</div>
     {E.art === 'leitplanken' && <p className="s">In schlechten Jahren etwas weniger, in guten etwas mehr. <InfoKnopf k="leitplanken" /></p>}
     <div>
@@ -70,6 +70,8 @@ export function EntEinstellen({ teil }: { teil?: 'l' | 'r' }) {
       <div><span className="s">Davon netto</span><b>{e10(kk(ent.monatNetto, ent.preisindex))}</b></div>
       <div><span className="s">{E.art === 'prozent' ? `Rest mit ${ende}` : 'Reicht bis'}</span><b>{E.art === 'prozent' ? `${nf(standBei(ende) / 1000)} T€` : ent.leerAlter ?? ende}</b></div>
     </div>
+    {e10(ent.niedrigste) !== e10(ent.hoechste) && <p>Netto im Monat zwischen <b>{e10(ent.niedrigste)}</b> und <b>{e10(ent.hoechste)}</b>{plan.einstellungen.kaufkraft ? '' : ' in heutiger Kaufkraft'}, je nach Jahr.</p>}
+    <p className="s">Alles auf einmal wären {e1k(kk(ent.aufEinmal.netto, ent.preisindex))} nach Steuern.</p>
     <DepotDiagramm e={e} v={v} E={E} id="ep" />
     <p className="s">{E.art === 'prozent' ? 'Die Rate schwankt, dafür wird das Depot nie leer.' : v ? `Volle Rate bis ${ende} in ${v.reicht} von 100 Verläufen.` : 'Börsenverläufe werden gerechnet …'}</p>
     <div className="sc"><table><thead><tr><th>Noch da mit</th><th>Schlecht</th><th>Erwartet</th><th>Gut</th></tr></thead><tbody>
@@ -109,7 +111,7 @@ export function EntVergleich({ breit }: { breit: boolean }) {
       <Abschnitt titel="Zahlen nebeneinander"><div className="sc"><table><thead><tr><th />{L.map(s => <th key={s.id}><Muster s={stilP(s.id)} />{s.id}</th>)}</tr></thead><tbody>
         {zeile('Netto aus dem Depot, €', (_, e) => (e.entnahme ? nf(r10(kk(e.entnahme.monatNetto, e.entnahme.preisindex))) : '–'))}
         {zeile('Alles zusammen, €', (_, e) => nf(r10(kk(e.nettoImMonat, e.preisindex))))}
-        {zeile('Beginnt mit', (_, e) => (e.entnahme ? nf(e.entnahme.ab, 1) : '–'))}
+        {zeile('Beginnt mit', (_, e) => (e.entnahme ? nf(Math.floor(e.entnahme.ab)) : '–'))}
         {zeile('Reicht bis', (s, e) => (s.art === 'prozent' ? 'immer' : e.entnahme?.leerAlter ?? s.bis))}
         {zeile('Übrig am Ende, T€', (s, e) => { const q = e.entnahme?.verlauf.find(x => x.alter === s.bis - 1); return q ? nf(kk(q.stand, q.preisindex) / 1000) : '–'; })}
         {zeile('Volle Rate', s => (s.art === 'prozent' ? 'schwankt' : spannen[s.id] ? `${spannen[s.id]!.reicht} %` : '…'))}
