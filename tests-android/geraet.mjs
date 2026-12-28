@@ -58,6 +58,16 @@ await warte(500);
 const kopf = () => p.locator('#kopf h1').textContent(), davor = await kopf(), t0 = Date.now();
 adb('shell', 'input', 'keyevent', 'BACK');
 ok('Zurück-Taste schließt die Unterseite', await bis(async () => (await kopf()) === 'Aktuell', 8000), `${davor} → ${await kopf()}, ${Date.now() - t0} ms`);
+// Unter Last: 25-mal öffnen, Wert ändern und fast sofort „Zurück“, während die App noch rechnet
+const dauer = []; let haengt = 0;
+for (let i = 0; i < 25; i++) {
+  await p.locator('.po').filter({ hasText: 'Depot' }).first().click();
+  await p.getByRole('button', { name: 'Sparrate im Monat mehr' }).click(); await warte((i * 37) % 300);
+  const t1 = Date.now(); adb('shell', 'input', 'keyevent', 'BACK');
+  if (await bis(async () => (await kopf()) === 'Aktuell', 10_000)) dauer.push(Date.now() - t1); else { haengt++; await p.evaluate(() => document.querySelector('.bk')?.click()); await warte(500); }
+}
+ok('Zurück-Taste unter Last, 25-mal', haengt === 0, `${haengt} hängen, längste Dauer ${Math.max(...dauer)} ms`);
+await p.locator('.po').filter({ hasText: 'Depot' }).first().click(); { const f = p.getByLabel('Sparrate im Monat', { exact: true }); await f.fill('777'); await f.press('Enter'); } await warte(1500);
 stoppe(); await warte(1000); starte();
 p = await seite(); horche(p);
 await p.getByText('Woher das Geld kommt').waitFor();
