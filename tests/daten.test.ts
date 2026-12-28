@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exportiere, brauchtPasswort, importiere } from '../src/daten/austausch';
+import { fingerabdruck } from '../src/daten/fingerabdruck';
 import { migriere } from '../src/daten/migration';
 import { leereSimulation, neueBetriebliche, neuerPlan, neuesDepot, neueEntnahme, type Plan } from '../src/daten/modell';
 import { fluechtigeAblage, ladePlan } from '../src/daten/speicher';
@@ -48,4 +49,13 @@ describe('Ältere Version', () => {
 
 describe('Speicher', () => {
   it('liest, was geschrieben wurde', async () => { const a = fluechtigeAblage(), p = voll(); expect(await ladePlan(a)).toBeNull(); await a.schreib(p); expect(await ladePlan(a)).toEqual(p); });
+});
+
+describe('Fingerabdruck der Sicherung', () => {
+  it('übersteht Sichern und Laden, reagiert auf Zahlen und nicht auf die Darstellung', async () => {
+    const p = voll(), a = fingerabdruck(p);
+    expect(fingerabdruck(await importiere(await exportiere(p)))).toBe(a); expect(fingerabdruck(await importiere(await exportiere(p, 'x'), 'x'))).toBe(a);
+    expect(fingerabdruck({ ...p, einstellungen: { ...p.einstellungen, experte: true } })).toBe(a);
+    expect(fingerabdruck({ ...p, ich: { ...p.ich, brutto: p.ich.brutto + 1 } })).not.toBe(a);
+  });
 });

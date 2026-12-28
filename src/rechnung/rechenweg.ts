@@ -29,7 +29,7 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
     if (v.art === 'gesetzlich' && r.rente) {
       const R = r.rente;
       eingabe(R.art === 'laeuft' ? 'Heutige Bruttorente' : 'Rente laut Rentenbrief', roh(v.rente), 'rente');
-      plus('Rentenpunkte laut Brief', de(d.punkteBrief, 2), `${roh(v.rente)} ÷ ${roh(v.rente / d.punkteBrief)} ${R.art === 'laeuft' ? 'heutiger Rentenwert' : 'Rentenwert des Briefs'}`, 'gerechnet', { quelle: gesetz('rentenwert').quelle });
+      plus('Rentenpunkte laut Brief', de(d.punkteBrief, 2), `${roh(v.rente)} ÷ ${roh(d.briefWert)} ${R.art === 'laeuft' ? 'heutiger Rentenwert' : 'Rentenwert des Briefs'}`, 'gerechnet', { quelle: gesetz('rentenwert').quelle });
       if (Math.abs(d.punkteDelta) > 0.005) plus('Änderung der Punkte', de(d.punkteDelta, 2), 'Pausen, Arbeitsende, Gehaltsänderungen und Entgeltumwandlung');
       if (R.prozent) plus(R.prozent < 0 ? 'Abschlag' : 'Zuschlag', `${de(R.prozent, 1)} %`, `${Math.round(Math.abs(R.ab - R.grenzen.regel) * 12)} Monate ${R.prozent < 0 ? 'früher' : 'später'} als mit ${altersText(R.grenzen.regel)}`, 'gesetz', G(R.prozent > 0 ? 'rente.zuschlagMonat' : R.art === 'lang35' && R.grenzen.abschlagLang35 !== R.grenzen.abschlag ? 'reform.abschlagLang35' : 'rente.abschlagMonat'));
       plus(`Rentenwert ${jahr}`, g(d.rentenwert), `${roh(wertFuer(a.welt.werte, 'rentenwert', 2026))} heute, danach mit angenommener Rentenanpassung`, 'annahme', { quelle: gesetz('rentenwert').quelle });

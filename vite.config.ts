@@ -7,7 +7,8 @@ export default defineConfig({
   base: './',
   plugins: [react(), kernPlugin(), webPlugin()],
   // Schriften nie als data:-URL einbetten, die Sicherheitsregel erlaubt nur eigene Dateien
-  build: { assetsInlineLimit: 0 },
+  // Die Hilfe für alte Browser würde Dateien im Hintergrund nachladen, das sperrt die Sicherheitsregel
+  build: { assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   worker: { format: 'es', plugins: () => [kernPlugin()] },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 30000 },
 });

@@ -30,7 +30,7 @@ function Pause({ pre, v }: { pre: string; v: Vorsorge }) {
     <Feld pfad={`${pre}.pause.jahre`} hinweis={v.pause?.jahre ? undefined : 'keine'} />
     {!!v.pause?.jahre && <>
       <Feld pfad={`${pre}.pause.ab`} />
-      {v.art === 'gesetzlich' ? <Feld pfad={`${pre}.pauseAnteil`} /> : <Feld pfad={`${pre}.pause.beitrag`} />}
+      {v.art === 'gesetzlich' ? <Feld pfad={`${pre}.pauseAnteil`} /> : v.art !== 'riester' && <Feld pfad={`${pre}.pause.beitrag`} />}
     </>}
   </>;
 }
@@ -96,7 +96,7 @@ export function Felder({ z, v }: { z: string; v: Vorsorge }) {
     const r = v as Riester;
     oben = <><StandZeile z={z} v={v} /><Wahl pfad={`${pre}.verwendung`} label="Was damit passieren soll" liste={[['behalten', 'weiter einzahlen'], ['ruhen', 'ruhen lassen'], ['uebertragen', 'ins AVD übertragen']]} />
       {r.verwendung === 'behalten' && F('beitrag', 'zulageImJahr')}{r.verwendung === 'uebertragen' && F('wechselkosten')}{(r.verwendung !== 'uebertragen' || !plan.vorsorgen.some(x => x.art === 'avd')) && F('beginn')}</>;
-    unten = <>{F('eingezahlt', 'rendite', 'kosten', 'rentenfaktor')}<Pause pre={pre} v={v} />{H && <Datum pfad={`${pre}.vertragsbeginn`} label="Vertragsbeginn" />}</>; n = H ? 6 : 5;
+    unten = <>{F('eingezahlt', 'rendite', 'kosten', 'rentenfaktor')}{r.verwendung === 'behalten' && <Pause pre={pre} v={v} />}{H && <Datum pfad={`${pre}.vertragsbeginn`} label="Vertragsbeginn" />}</>; n = 4 + (H ? 1 : 0) + (r.verwendung === 'behalten' ? 1 : 0);
   } else {
     oben = <>{F('betrag', 'beginn')}<Schalter pfad={`${pre}.steuerpflichtig`} label="Muss versteuert werden" /></>;
     unten = F('bis', 'waechst'); n = 2;

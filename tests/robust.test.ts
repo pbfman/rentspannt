@@ -48,3 +48,14 @@ describe('Robustheit', () => {
     }
   });
 });
+
+describe('Rechenweg ohne Unsinn', () => {
+  it('auch wenn überall 0 eingetragen ist', () => {
+    const null0 = <T extends object>(v: T): T => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'number' && !['beginn', 'planBis', 'briefJahr', 'briefHalbjahr'].includes(k) ? 0 : x])) as T;
+    for (const kaufkraft of [true, false]) for (const auszahlung of ['rente', 'plan'] as const) {
+      const p = neuerPlan({ vorsorgen: [neueGesetzliche({ id: 'g' }), neueBetriebliche({ id: 'b' }), neuesAvd({ id: 'a', auszahlung }), neuesDepot({ id: 'd' }), neuesRiester({ id: 'r' }), neueEinnahme({ id: 'e' })].map(null0) });
+      p.ich.brutto = 0; p.ich.wunsch = 0; p.einstellungen.kaufkraft = kaufkraft;
+      expect(JSON.stringify(rechne(p, 'aktuell', 1, '2026-12-28').rechenweg)).not.toMatch(/NaN|Infinity|undefined|null|∞/);
+    }
+  });
+});

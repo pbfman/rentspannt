@@ -4,6 +4,8 @@ Dein Rentenplaner: Was habe ich im Alter netto im Monat, und wie schließe ich d
 
 Rentspannt rechnet gesetzliche Rente, betriebliche Altersvorsorge, Altersvorsorgedepot und eigenes Depot zusammen, dazu Riester und weitere Einnahmen. Die App ist Open Source, braucht kein Konto und speichert alle Zahlen nur auf dem Gerät.
 
+**[App öffnen](https://app.rentspannt.pbfman.de)** · [Website](https://rentspannt.pbfman.de)
+
 ## Was sie kann
 
 - Netto im Alter in heutiger Kaufkraft, nach Steuern und Krankenkasse, mit Lücke zum Wunschbetrag
@@ -11,6 +13,7 @@ Rentspannt rechnet gesetzliche Rente, betriebliche Altersvorsorge, Altersvorsorg
 - Übernimmt die CSV-Datei der Digitalen Rentenübersicht
 - Zeigt, ob sich ein Beitrag im Vertrag oder im Depot mehr lohnt, und rechnet geplante Reformen auf Wunsch mit
 - Simulationen neben den echten Daten, Entnahmearten, Crash und schwache Jahre, 500 Börsenverläufe
+- Sichern und laden als Datei, auf Wunsch mit Passwort
 - Läuft ohne Internet, hell und dunkel, am Handy und am Desktop
 
 ## Selbst betreiben

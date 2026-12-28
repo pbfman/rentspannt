@@ -26,6 +26,7 @@ export const FELDER: Record<string, Meta> = {
   'riester.beginn': ['Auszahlung ab', 'J.', 1, 60, 75, 'ab'], 'riester.beitrag': ['Eigener Beitrag im Monat', '€', 10, 0, 1000], 'riester.zulageImJahr': ['Zulagen im Jahr', '€', 25, 0, 3000, 'riesterZulage'],
   'riester.eingezahlt': ['Beiträge und Zulagen bisher', '€', 500, 0, 1e6, 'riesterGarantie'], 'riester.rendite': ['Rendite im Jahr', '%', 0.1, 0, 12, 'rendite'], 'riester.kosten': ['Kosten im Jahr', '%', 0.05, 0, 4, 'kosten'],
   'riester.rentenfaktor': ['Rentenfaktor', '€', 1, 10, 45, 'faktor'], 'riester.wechselkosten': ['Kosten beim Übertrag', '€', 10, 0, 1000, 'wechselkosten'],
+  'riester.pause.jahre': ['Beitragspause', 'J.', 1, 0, 40, 'pause'], 'riester.pause.ab': ['Pause ab Alter', 'J.', 1, 16, 75],
   'einnahme.betrag': ['Betrag im Monat, heute', '€', 50, 0, 2e4, 'einnahme'], 'einnahme.beginn': ['Ab Alter', 'J.', 1, 17, 100], 'einnahme.bis': ['Bis Alter', 'J.', 1, 18, 105], 'einnahme.waechst': ['Steigt im Jahr um', '%', 0.5, 0, 10],
   'ich.brutto': ['Bruttogehalt im Monat', '€', 100, 0, 30000], 'ich.gehaelter': ['Gehälter pro Jahr', '', 1, 12, 15], 'ich.arbeitszeit': ['Arbeitszeit', '%', 5, 1, 100],
   'ich.kinder': ['Kinder mit Kindergeld', '', 1, 0, 8], 'ich.alterJuengstes': ['Alter des jüngsten Kindes', 'J.', 1, 0, 17], 'ich.pkvBeitrag': ['Dein Beitrag im Alter', '€', 50, 0, 3000, 'pkv'],

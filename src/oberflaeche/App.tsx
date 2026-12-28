@@ -156,6 +156,9 @@ function Geruest() {
     return () => window.removeEventListener('popstate', f);
   }, []);
 
+  // Wer ohne Netz weiterarbeitet, soll wissen, dass das so gedacht ist
+  useEffect(() => { const f = () => melde('Du bist offline. Rentspannt rechnet einfach weiter.'); window.addEventListener('offline', f); return () => window.removeEventListener('offline', f); }, [melde]);
+
   // Automatische Suche nach neuen Werten, nur wenn eingestellt. Klappt sie nicht, bleibt alles, wie es ist.
   const gesucht = useRef(false);
   useEffect(() => {

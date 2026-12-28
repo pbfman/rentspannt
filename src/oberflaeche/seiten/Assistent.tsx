@@ -8,6 +8,7 @@ import { eur, jm, monatName, nf, zahl } from '../format';
 import { useApp } from '../zustand';
 import type { Fund } from '../../daten/rentenuebersicht';
 import { CsvImport, fundText } from './CsvImport';
+import { LokalKnopf } from './Lokal';
 
 type Werte = Record<string, string | number | undefined>;
 const FELD: Record<string, [frage: string, einheit: string, hilfe?: string, info?: string]> = {
@@ -146,6 +147,7 @@ export function Assistent() {
     <div className="pg" aria-hidden="true">{SCHRITTE.map((_, j) => <i key={j} className={j < i ? 'y' : j === i ? 'n' : ''} />)}</div>
     <div className="row"><span className="s">Schritt {i + 1} von {SCHRITTE.length}</span><button type="button" className="tx" onClick={() => zeige({ start: null, tab: 'vor', stack: [] })}>Gleich zu den Details</button></div>
     <h2 style={{ fontSize: 26 }}>{s.titel}</h2>
+    <LokalKnopf />
     {i === 1 && <>
       <p><b>Was trifft gerade auf dich zu?</b></p>
       <div className="g2">{STATUS.map(([k, t]) => <button type="button" className="bt" key={k} aria-pressed={w.status === k} onClick={() => setze('status', k)}>{t}</button>)}</div>

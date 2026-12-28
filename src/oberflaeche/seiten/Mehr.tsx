@@ -4,19 +4,19 @@ import kernLizenz from '../../../kern/vorsorgeplan/LICENSE?raw';
 import reactLizenz from '../../../node_modules/react/LICENSE?raw';
 import interLizenz from '../../../node_modules/@fontsource/inter/LICENSE?raw';
 import outfitLizenz from '../../../node_modules/@fontsource/outfit/LICENSE?raw';
-import { brauchtPasswort, exportiere, importiere } from '../../daten/austausch';
 import { MAX_PLAENE, MAX_ZEIGEN, neuerPlan, type Plan } from '../../daten/modell';
 import { ablage } from '../../daten/speicher';
 import { MITGELIEFERT, neuerungen, type Wert } from '../../gesetz';
 import { grenzenVon } from '../../rechnung';
 import { RENTENREFORM, schalteEntwurf, STEUERREFORM, suche } from '../gesetze';
 import { Abschnitt, InfoKnopf, Mehr as Aufklappen, PlusMarke, Segment } from '../bausteine/Basis';
-import { herunterladen } from '../datei';
 import { lies, merke, SCHUTZ, SPERRE } from '../sperre';
 import { eur, nf, pm, r10, tag } from '../format';
 import { ergebnisVon, useApp, useBeste } from '../zustand';
 import { ANDROID, WEBSITE, WERTE_QUELLE } from '../umgebung';
 import { useSimAnlegen } from './gemeinsam';
+import { LokalKnopf } from './Lokal';
+import { Sicherung, vergissSicherung } from './Sicherung';
 
 const NAMEN: Record<string, string> = {
   'rv.beitragsgrenze': 'Beitragsgrenze Rente', 'rv.beitragsgrenze.knappschaft': 'Beitragsgrenze Knappschaft', 'kv.beitragsgrenze': 'Beitragsgrenze Krankenkasse', 'entgelt.durchschnitt': 'Durchschnittsgehalt',
@@ -135,29 +135,6 @@ export function BesteSeite() {
   </>;
 }
 
-export function Sicherung() {
-  const { plan, heute, ersetze, zeige, melde } = useApp();
-  const [passwort, setPasswort] = useState(''), [datei, setDatei] = useState<string | null>(null), [pw2, setPw2] = useState('');
-  const sichern = async () => { if (await herunterladen(`rentspannt-${heute}.json`, 'application/json', await exportiere(plan, passwort))) melde(passwort ? 'Verschlüsselte Sicherung gespeichert.' : 'Sicherung gespeichert.'); };
-  const laden = async (text: string, pw: string) => {
-    try {
-      const neu = await importiere(text, pw), alt = plan;
-      if (ANDROID) neu.einstellungen.plus = false;
-      ersetze(neu); setDatei(null); zeige({ start: null, sim: neu.simulationen[0]!.id, entnahme: neu.entnahmen[0]!.id, zeigS: [], basis: 'H' });
-      melde('Sicherung geladen.', 'Rückgängig', () => ersetze(alt));
-    } catch (e) { melde(e instanceof Error ? e.message : 'Das hat nicht geklappt.'); }
-  };
-  return <Abschnitt titel="Sicherung">
-    <p className="s">Deine Zahlen liegen nur auf diesem Gerät. Sichere sie als Datei, damit sie nicht verloren gehen.</p>
-    <div className="sp"><label htmlFor="pw" className="s">Passwort für die Datei (freiwillig)</label><div className="gr"><input id="pw" type="password" autoComplete="new-password" value={passwort} onChange={e => setPasswort(e.target.value)} /></div></div>
-    <button type="button" className="bt v" onClick={sichern}>Als Datei sichern</button>
-    <label className="bt v" style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>Sicherung laden
-      <input type="file" accept="application/json,.json" onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > 2_000_000) return melde('Die Datei ist zu groß.'); const t = await f.text(); if (brauchtPasswort(t)) setDatei(t); else void laden(t, ''); }} />
-    </label>
-    {datei && <div className="kl sp"><label htmlFor="pw2"><b>Diese Sicherung braucht ein Passwort</b></label><div className="gr"><input id="pw2" type="password" value={pw2} onChange={e => setPw2(e.target.value)} /></div><button type="button" className="bt h" onClick={() => void laden(datei, pw2)}>Öffnen</button></div>}
-  </Abschnitt>;
-}
-
 export function Ueber() {
   return <div className="text">
     <p><b>Rentspannt – dein Rentenplaner.</b> Open Source, ohne Konto, ohne Werbung.</p>
@@ -199,8 +176,8 @@ export function MehrSeite() {
       <button type="button" className="lk" onClick={() => push('ueber')}>Über die App</button>
     </section>
     {ANDROID && <Geraet />}
-    <Sicherung />
+    <Abschnitt titel="Sichern und laden"><LokalKnopf /><Sicherung /></Abschnitt>
     <section className="ab"><button type="button" className="bt v" onClick={() => setBlatt({ t: 'alles' })}>Alle Daten löschen</button><p className="s">Rentspannt ist keine Beratung. Alle Ergebnisse sind Schätzungen ohne Gewähr.</p></section>
   </>;
 }
-export const allesLoeschen = async () => { await ablage.loesche(); return neuerPlan(); };
+export const allesLoeschen = async () => { await ablage.loesche(); vergissSicherung(); return neuerPlan(); };
