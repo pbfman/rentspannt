@@ -154,14 +154,19 @@ export function laufe(a: Auftrag): Lauf {
 
   // Monatsrate (in Preisen des ersten Jahres), mit der die Jahresschritte genau bis „bis“ reichen:
   // Barwert aller Verkäufe zu ihren Zeitpunkten, die Rate steigt jedes Jahr mit der Inflation.
-  const rateBisEnde = (wert: number, rendite: number, j0: number, abm: number, bis: number) => {
-    let barwert = 0;
-    for (let j = j0; j * 12 < bis; j++) {
+  // Eine Barreserve (in Monatsraten) bringt keinen Zins und deckt ohne Verlustjahre die letzten Raten.
+  // wert: Guthaben am Tag des Beginns, wuchs: Wachstum vom Jahresanfang bis dahin
+  const rateBisEnde = (wert: number, wuchs: number, rendite: number, j0: number, abm: number, bis: number, reserveMonate: number) => {
+    let barwert = 0, reserve = reserveMonate;
+    for (let j = Math.ceil(bis / 12) - 1; j >= j0; j--) {
       const m = M(j, abm, bis);
+      if (!m) continue;
       const rest0 = (12 - Math.max(0, start - j0 * 12)) / 12, t = verkaufsZeitpunkt(abm, j, start), zeit = j === j0 ? t * rest0 : rest0 + j - j0 - 1 + t;
-      if (m) barwert += m * Math.pow(1 + inf, j - j0) / Math.pow(1 + rendite, zeit);
+      const betrag = m * Math.pow(1 + inf, j - j0), gedeckt = Math.min(betrag, reserve);
+      reserve -= gedeckt; barwert += (betrag - gedeckt) / Math.pow(1 + rendite, zeit);
     }
-    return barwert ? wert / barwert : wert;
+    const nenner = reserveMonate - reserve + wuchs * barwert;
+    return nenner ? wert / nenner : wert;
   };
 
   // ── Zeilen ──
@@ -420,7 +425,7 @@ export function laufe(a: Auftrag): Lauf {
     const pauschbetrag = Math.min(ich.verheiratet ? 2000 : 1000, dep.reduce((s, x) => s + x.p.freistellung, 0));
     const satz = ich.kapSteuerAb != null && j >= ich.kapSteuerAb ? P(ich.kapSteuerSatz) : K.LAW.abgSt;
     const kapSatz = satz / (1 + satz * kist) * (1 + K.LAW.soliKap + kist);
-    interface Plan1 { s: DepotZustand; rendite: number; sparen: number; verkauf: number; gezahlt: number; mE: number; mS: number; wunsch: number; extra: number; einmal: number }
+    interface Plan1 { s: DepotZustand; rendite: number; sparen: number; verkauf: number; gezahlt: number; mE: number; mS: number; wunsch: number; extra: number; einmal: number; direkt: number; sofort: number; tSofort: number }
     const plaene: Plan1[] = dep.map((s, i) => {
       const { p } = s, id = p.id;
       const entM = M(j, s.ab, Infinity);
@@ -438,7 +443,7 @@ export function laufe(a: Auftrag): Lauf {
       const sparen = rate * mS + (p.pause && !ruht(id) ? p.pause.beitrag : 0) * pm;
       const extra = einmalDazu(id) + (i === 0 ? zuflussDepot : 0);
       r = imRest(r, P(p.kosten));
-      return { s, rendite: r, sparen, verkauf: 0, gezahlt: 0, mE: 0, mS, wunsch: 0, extra, einmal: 0 };
+      return { s, rendite: r, sparen, verkauf: 0, gezahlt: 0, mE: 0, mS, wunsch: 0, extra, einmal: 0, direkt: 0, sofort: 0, tSofort: 0 };
     });
 
     // Geplante Entnahme je Depot
@@ -466,8 +471,8 @@ export function laufe(a: Auftrag): Lauf {
         s.start = wert;
       }
       const wertReal = wert / preis;
-      if (s.neuRechnen && E.art === 'aufbrauchen') s.rate = rateBisEnde(wert / wuchs, g, j, s.ab, endeAbs) / preis;
-      if (E.art === 'erhalten' && s.neuRechnen) s.rate = rateErhalten(wertReal, real);
+      if (s.neuRechnen && E.art === 'aufbrauchen') s.rate = rateBisEnde(wert + s.reserve, wuchs, g, j, s.ab, endeAbs, 12 * E.barreserve) / preis;
+      if (E.art === 'erhalten' && s.neuRechnen) s.rate = rateErhalten(wertReal + s.reserve / preis, real) / (1 + 12 * E.barreserve * rateErhalten(1, real));
       if (E.art === 'prozent') s.rate = wertReal * P(E.prozent) / 12;
       if (E.art === 'leitplanken') {
         const quote = wertReal ? s.rate * 12 / wertReal : Infinity, quote0 = s.start ? E.betrag * anteil * 12 / (s.start / entPreis) : 0;
@@ -481,10 +486,18 @@ export function laufe(a: Auftrag): Lauf {
         s.reserveGefuellt = true; s.reserve = Math.min(wert, s.rate * 12 * preis * E.barreserve);
         einmal += s.reserve; wert -= s.reserve;
       }
-      const ausReserve = q.rendite < 0 ? Math.min(s.reserve, q.wunsch) : 0;
-      const ausDepot = Math.min(q.wunsch - ausReserve, wert);
+      // Verfügbar ist der Wert zum Zeitpunkt des Verkaufs und was im selben Jahr zufließt
+      // Einmalentnahme und Reserve gehen am ersten Tag der Entnahme heraus, die Raten im Mittel zur Mitte der Zahlungsmonate.
+      const waechst = (t: number) => Math.pow(Math.max(0.01, 1 + q.rendite - P(s.p.kosten)), t), t0 = bisBeginn * 12 / restMonate, t = verkaufsZeitpunkt(s.ab, j, start), zugang = q.extra + q.sparen;
+      q.sofort = Math.min(einmal, K.depotValue(s.d) * waechst(t0)); q.tSofort = t0;
+      const imDepot = Math.max(0, K.depotValue(s.d) - q.sofort / waechst(t0)) * waechst(t), direktSofort = Math.min(einmal - q.sofort, zugang);
+      const frei = imDepot + zugang - direktSofort;
+      // In Verlustjahren zuerst aus der Reserve, sonst erst, wenn das Depot nicht mehr reicht
+      const ausReserve = Math.min(s.reserve, q.rendite < 0 ? q.wunsch : Math.max(0, q.wunsch - frei));
+      const ausDepot = Math.min(q.wunsch - ausReserve, frei);
       s.reserve -= ausReserve;
-      q.verkauf = ausDepot + einmal;
+      const ratenVerkauf = Math.min(ausDepot, imDepot);
+      q.verkauf = q.sofort + ratenVerkauf; q.direkt = direktSofort + ausDepot - ratenVerkauf;
       q.gezahlt = ausReserve + ausDepot;
       if (q.wunsch - q.gezahlt > q.wunsch * 0.02 && entLeer === null && ab(alter + 1) < endeAbs) entLeer = alter;
     });
@@ -522,13 +535,13 @@ export function laufe(a: Auftrag): Lauf {
       s.d.lossCarry = i === 0 ? steuerKap.newLoss : 0;
       const tragen = pflichtigSumme ? steuerKap.tax * pflichtigJe[i]! / pflichtigSumme : 0;
       const steuerImSparen = q.mE ? 0 : tragen;
-      const einzahlung = Math.max(0, q.sparen + q.extra - steuerImSparen);
+      const einzahlung = Math.max(0, q.sparen + q.extra - q.direkt - steuerImSparen);
       // Deckt weder die Sparrate noch die Auszahlung die Steuer (Ausschüttungen, Vorabpauschale), zahlt das Depot den Rest
-      let ausDepotBezahlt = Math.max(0, steuerImSparen - q.sparen - q.extra);
+      let ausDepotBezahlt = Math.max(0, steuerImSparen - (q.sparen + q.extra - q.direkt));
       if (s.p.ausschuettend) s.d.funds[0]!.divY = 0.02 * teilJahr;
       const dy = K.depotYear(s.d, j, q.rendite, einzahlung, basiszins, {
         buyT: q.mS ? q.mS / (2 * restMonate) : 0.5, vpFracNew: q.mS ? (25 - q.mS) / 24 : 0.5,
-        sell: q.verkauf ? { gross: q.verkauf, mode: 'newestFirst', t: verkaufsZeitpunkt(s.ab, j, start) } : null,
+        sell: q.verkauf ? [{ gross: q.sofort, mode: 'newestFirst', t: q.tSofort }, { gross: q.verkauf - q.sofort, mode: 'newestFirst', t: verkaufsZeitpunkt(s.ab, j, start) }] : null,
       });
       if (dy.reinvestGross > 0) K.depotBuy(s.d, dy.activeIdx, dy.reinvestGross, j);
       s.vormerk = dy.vpTaxable + dy.distTaxable;

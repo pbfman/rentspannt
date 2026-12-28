@@ -57,6 +57,7 @@ export interface Spanne {
   depot: { alter: number; unten: number; oben: number }[];
   postenSchlecht: { id: string; netto: number }[];
   postenGut: { id: string; netto: number }[];
+  kapitalBeginn: { unten: number; oben: number };   // alle Guthaben zu ihrem jeweiligen Beginn, in heutiger Kaufkraft
   bruttoSchlecht: Record<string, number>; kapitalSchlecht: Record<string, number>;
   tragbar: number;                              // höchste feste Monatsrate, die bei gleichmäßiger Rendite reicht
 }
