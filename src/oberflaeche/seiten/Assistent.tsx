@@ -1,7 +1,7 @@
 // Jede Vorsorge beginnt mit „Nein“. Jedes Feld darf leer bleiben, dann schätzt die App.
 import { useState } from 'react';
 import { leereSimulation, neueBetriebliche, neueGesetzliche, neuesAvd, neuesDepot, neuesIch, type Plan, type Status, type Vorsorge } from '../../daten/modell';
-import { alterAm, beginnMonat, grenzen, nettoHeute } from '../../rechnung';
+import { alterAm, beginnMonat, grenzen, nettoHeute, schaetzeRente } from '../../rechnung';
 import { InfoKnopf, Segment } from '../bausteine/Basis';
 import { STATUS } from '../felder';
 import { eur, jm, monatName, nf, zahl } from '../format';
@@ -52,7 +52,7 @@ export function Assistent() {
     switch (k) {
       case 'geb': return `${+heute.slice(0, 4) - 35}-01-01`;
       case 'kinder': return 0; case 'kidAge': return 5; case 'brutto': return 4000;
-      case 'rente': return Math.round(Math.min(8450, brutto()) * 12 / 51944 * 42.52 * 40.5 / 10) * 10;
+      case 'rente': return schaetzeRente(brutto(), plan, heute);
       case 'vj': return Math.max(0, alterAm(wert('geb') as string, heute) - 21);
       case 'bStand': return 5000; case 'bEigen': return 100; case 'bAg': return Math.round((wert('bEigen') as number) * 0.15); case 'bFaktor': return 27; case 'bFonds': return 50;
       case 'dStand': return 5000; case 'dBeitrag': return 100; case 'dTer': return 0.2; case 'dDyn': return 0; case 'aStand': return 0; case 'aBeitrag': return 150;

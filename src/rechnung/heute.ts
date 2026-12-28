@@ -1,6 +1,6 @@
 // Heutiges Netto und die Fragen „Was schließt die Lücke?“ und „Welche Aufteilung bringt am meisten?“
 import { leereSimulation, type Ich, type Plan, type Simulation, type Vorsorge } from '../daten/modell';
-import { wertFuer } from '../gesetz';
+import { gueltigeWerte, wertFuer, type Wahl } from '../gesetz';
 import { weltAufbauen } from './schleife';
 
 export type Aenderung = Pick<Simulation, 'ich' | 'vorsorgen' | 'dazu'> & { name?: string };
@@ -12,7 +12,7 @@ export interface BesteAufteilung { budget: number; anzahl: number; jetzt: Auftei
 export function nettoHeute(ich: Ich, plan: Pick<Plan, 'gesetz'>, bavEigen = 0, jahr = 2027): number {
   const { K, A, werte } = weltAufbauen(ich, plan.gesetz), L = K.lawYear(jahr, A);
   const brutto = Math.max(0, ich.brutto * ich.gehaelter - bavEigen * 12);
-  const kinderlos = ich.kinder === 0, sachsen = ich.bundesland === 'Sachsen' ? wertFuer(werte, 'pv.sachsenMehr', jahr) : 0, abschlag = 0.0025 * Math.min(4, Math.max(0, ich.kinder - 1));
+  const kinderlos = ich.kinder === 0, sachsen = ich.bundesland === 'Sachsen' ? wertFuer(werte, 'pv.sachsenMehr', jahr) : 0, abschlag = wertFuer(werte, 'pv.abschlagKind', jahr) * Math.min(4, Math.max(0, ich.kinder - 1));
   const kv = (K.SV.kvGen + L.zus) / 2, pv = L.pv / 2 + sachsen + (kinderlos ? K.SV.pvKinderlos : -abschlag);
   const sozial = ich.status === 'selbst' ? 0 : (kv + pv) * Math.min(brutto, L.bbgKV) + L.rvSatz / 2 * Math.min(brutto, L.bbgRV) + wertFuer(werte, 'alv.beitragssatz', jahr) / 2 * Math.min(brutto, L.bbgRV);
   const vorsorge = (kv * (1 - K.SV.kgAbzug) + pv) * Math.min(brutto, L.bbgKV) + L.rvSatz / 2 * Math.min(brutto, L.bbgRV);
@@ -33,3 +33,9 @@ export const mitBeginn = (vorsorgen: Vorsorge[], alter: number): Aenderung['vors
 }]));
 
 export const simulationAus = (a: Aenderung): Simulation => ({ ...leereSimulation('J'), ...a });
+
+// Schätzung ohne Rentenbrief: heutiges Gehalt über 40,5 Beitragsjahre, mit den Werten der Wertedatei
+export function schaetzeRente(bruttoMonat: number, plan: { gesetz: Wahl }, heute: string): number {
+  const werte = gueltigeWerte(plan.gesetz), j = Number(heute.slice(0, 4)), w = (id: string) => wertFuer(werte, id, j);
+  return Math.round(Math.min(w('rv.beitragsgrenze'), bruttoMonat * 12) / w('entgelt.durchschnitt') * 40.5 * w('rentenwert') / 10) * 10;
+}

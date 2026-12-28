@@ -22,7 +22,7 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
 
     if (v.art === 'gesetzlich' && r.rente) {
       const R = r.rente;
-      eingabe('Rente laut Rentenbrief', roh(v.rente), 'rente');
+      eingabe(R.art === 'laeuft' ? 'Heutige Bruttorente' : 'Rente laut Rentenbrief', roh(v.rente), 'rente');
       plus('Rentenpunkte laut Brief', de(d.punkteBrief, 2), `${roh(v.rente)} ÷ Rentenwert des Briefs`, 'gerechnet', { quelle: gesetz('rentenwert').quelle });
       if (Math.abs(d.punkteDelta) > 0.005) plus('Änderung der Punkte', de(d.punkteDelta, 2), 'Pausen, Arbeitsende, Gehaltsänderungen und Entgeltumwandlung');
       if (R.prozent) plus(R.prozent < 0 ? 'Abschlag' : 'Zuschlag', `${de(R.prozent, 1)} %`, `Beginn mit ${de(R.ab, 1)} statt ${de(R.grenzen.regel, 1)}${R.art === 'lang45' ? ', 45 Versicherungsjahre' : ''}`, 'gesetz', G(R.prozent < 0 ? 'rente.abschlagMonat' : 'rente.zuschlagMonat'));
