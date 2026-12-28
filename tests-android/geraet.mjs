@@ -49,9 +49,15 @@ const t = Date.now(); await p.getByText(/von 100 Verläufen/).first().waitFor();
 await p.locator('#tabs').getByRole('button', { name: 'Aktuell' }).click();
 await p.locator('.po').filter({ hasText: 'Depot' }).first().click();
 const feld = p.getByLabel('Sparrate im Monat', { exact: true }); await feld.fill('777'); await feld.press('Enter');
+// Ist die Tastatur noch offen, schließt „Zurück“ zuerst sie (so macht es Android überall). Deshalb erst abwarten, dann einmal drücken.
+const tastatur = () => /mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method'));
+const bis = async (f, ms) => { for (const ende = Date.now() + ms; Date.now() < ende; await warte(250)) if (await f()) return true; return false; };
 await warte(1500);
-adb('shell', 'input', 'keyevent', 'BACK'); await warte(800);
-ok('Zurück-Taste schließt die Unterseite', (await p.locator('#kopf h1').textContent()) === 'Aktuell');
+const warOffen = tastatur(); ok('Tastatur schließt sich nach der Eingabe', await bis(() => !tastatur(), 10_000), warOffen ? 'war nach 1,5 s noch offen' : 'sofort');
+await warte(500);
+const kopf = () => p.locator('#kopf h1').textContent(), davor = await kopf(), t0 = Date.now();
+adb('shell', 'input', 'keyevent', 'BACK');
+ok('Zurück-Taste schließt die Unterseite', await bis(async () => (await kopf()) === 'Aktuell', 8000), `${davor} → ${await kopf()}, ${Date.now() - t0} ms`);
 stoppe(); await warte(1000); starte();
 p = await seite(); horche(p);
 await p.getByText('Woher das Geld kommt').waitFor();
