@@ -262,3 +262,12 @@ describe('Das Depot geht genau auf', () => {
     const j = e.jahre.find(x => x.posten[1]!.auszahlung > 0)!.posten[1]!; expect(j.stand).toBeCloseTo(e.einmalig[0]!.netto - j.auszahlung, 4);
   });
 });
+
+describe('Szenario beginnt mit der Entnahme, nicht am 1. Januar', () => {
+  // Geboren am 15.9.1962, Entnahme ab Oktober 2029: 33 Monate mit 8 %, danach das Szenario
+  const p = (e: object) => r(planMit({ ich: neuesIch({ geburtsdatum: '1962-09-15', arbeitBis: 66, inflation: 0 }), vorsorgen: [neuesDepot({ id: 'd', sparrate: 0, rendite: 8, kosten: 0, beginn: 67, staende: stand(40000), einstand: 40000 })], entnahmen: [neueEntnahme(1, { art: 'fest', betrag: 0, ...e })] }));
+  const ende = (e: object, jahr = 2029) => p(e).jahre.find(j => j.jahr === jahr)!.posten[0]!.stand, start = 40000 * 1.08 ** 2.75;   // klein genug, dass keine Steuer anfällt
+  it('Rendite im Alter', () => { expect(p({ rendite: 2 }).entnahme!.kapital).toBeCloseTo(start, 4); expect(ende({ rendite: 2 })).toBeCloseTo(start * 1.02 ** 0.25, 4); expect(ende({ rendite: 2 }, 2030)).toBeCloseTo(start * 1.02 ** 1.25, 4); });
+  it('schwache Jahre', () => expect(ende({ boerse: 'schwach', schwachRendite: 0, schwachJahre: 2 }, 2031)).toBeCloseTo(start * 1.08, 4));
+  it('Crash im ersten Jahr: einmal der volle Verlust', () => { expect(ende({ boerse: 'crash', crash: 40, crashAlter: 67 })).toBeCloseTo(start * 0.6, 4); expect(ende({ boerse: 'crash', crash: 40, crashAlter: 67 }, 2030)).toBeCloseTo(start * 0.6 * 1.08, 4); });
+});

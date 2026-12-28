@@ -155,7 +155,7 @@ export function laufe(a: Auftrag): Lauf {
   // Monatsrate (in Preisen des ersten Jahres), mit der die Jahresschritte genau bis „bis“ reichen:
   // Barwert aller Verkäufe zu ihren Zeitpunkten, die Rate steigt jedes Jahr mit der Inflation.
   // Eine Barreserve (in Monatsraten) bringt keinen Zins und deckt ohne Verlustjahre die letzten Raten.
-  // wert: Guthaben am Tag des Beginns, wuchs: Wachstum vom Jahresanfang bis dahin
+  // wert: Guthaben am Tag des Beginns, wuchs: Wachstum vom Jahresanfang bis dahin, mit derselben Rendite wie danach
   const rateBisEnde = (wert: number, wuchs: number, rendite: number, j0: number, abm: number, bis: number, reserveMonate: number) => {
     let barwert = 0, reserve = reserveMonate;
     for (let j = Math.ceil(bis / 12) - 1; j >= j0; j--) {
@@ -430,19 +430,17 @@ export function laufe(a: Auftrag): Lauf {
       const { p } = s, id = p.id;
       const entM = M(j, s.ab, Infinity);
       const inEntnahme = entM > 0;
-      let r = inEntnahme && E.rendite != null ? P(E.rendite) : P(p.rendite);
-      if (inEntnahme && E.boerse === 'crash' && alter === Math.max(E.crashAlter, Math.floor((s.ab - monatVon(ich.geburtsdatum)) / 12))) r = -P(E.crash) + P(p.kosten);
-      else {
-        const seit = j - Math.floor(s.ab / 12);
-        if (inEntnahme && E.boerse === 'schwach' && seit >= 0 && seit < E.schwachJahre) r = P(E.schwachRendite);
-        r = boerse(r, P(p.schwankung));
-      }
+      // Das Szenario gilt ab dem Beginn der Entnahme. Beginnt sie mitten im Jahr, wächst das Depot bis dahin wie bisher.
+      const kosten = P(p.kosten), vorher = inEntnahme ? Math.max(0, s.ab - Math.max(start, j * 12)) / restMonate : 1, seit = j - Math.floor(s.ab / 12);
+      const schwach = E.boerse === 'schwach' && seit >= 0 && seit < E.schwachJahre, crash = inEntnahme && E.boerse === 'crash' && alter === Math.max(E.crashAlter, Math.floor((s.ab - monatVon(ich.geburtsdatum)) / 12));
+      const faktor = (rendite: number, anteil: number) => (anteil > 0 ? Math.pow(Math.max(0.01, 1 + boerse(rendite, P(p.schwankung)) - kosten), anteil * teilJahr) : 1);
+      // Der Crash ist ein einmaliger Verlust, er trifft auch in einem angebrochenen Jahr ganz
+      const r = faktor(P(p.rendite), vorher) * (crash ? 1 - P(E.crash) : faktor(schwach ? P(E.schwachRendite) : P(E.rendite ?? p.rendite), 1 - vorher)) - 1 + kosten;
       const mS = Math.max(0, M(j, 0, s.sparBis) - pauseMonate(p, j, 0, s.sparBis));
       const pm = Math.min(M(j, 0, s.sparBis), pauseMonate(p, j, 0, s.sparBis));
       const rate = ruht(id) ? 0 : (ev(id, 'sparrate', p.sparrate * Math.pow(1 + P(p.dynamik), n)) as number);
       const sparen = rate * mS + (p.pause && !ruht(id) ? p.pause.beitrag : 0) * pm;
       const extra = einmalDazu(id) + (i === 0 ? zuflussDepot : 0);
-      r = imRest(r, P(p.kosten));
       return { s, rendite: r, sparen, verkauf: 0, gezahlt: 0, mE: 0, mS, wunsch: 0, extra, einmal: 0, direkt: 0, sofort: 0, tSofort: 0 };
     });
 
@@ -453,10 +451,10 @@ export function laufe(a: Auftrag): Lauf {
       const mE = E.art === 'aufbrauchen' ? M(j, s.ab, endeAbs) : M(j, s.ab, Infinity);
       q.mE = mE;
       if (!mE || a.ziel != null) return;
-      const rw = E.rendite != null ? P(E.rendite) : P(s.p.rendite), g = rw - P(s.p.kosten), real = (1 + g) / (1 + inf) - 1;
+      const g = P(E.rendite ?? s.p.rendite) - P(s.p.kosten), gVorher = P(s.p.rendite) - P(s.p.kosten), real = (1 + g) / (1 + inf) - 1;
       // Beginnt die Entnahme mitten im Jahr, zählt das Guthaben an diesem Tag: mit den Sparraten und dem Wachstum bis dahin
-      const bisBeginn = s.gestartet ? 0 : Math.max(0, s.ab - Math.max(start, j * 12)) / 12, wuchs = Math.pow(1 + g, bisBeginn);
-      let wert = (K.depotValue(s.d) + q.extra) * wuchs + q.sparen * Math.pow(1 + g, bisBeginn / 2);
+      const bisBeginn = s.gestartet ? 0 : Math.max(0, s.ab - Math.max(start, j * 12)) / 12, wuchs = Math.pow(1 + gVorher, bisBeginn);
+      let wert = (K.depotValue(s.d) + q.extra) * wuchs + q.sparen * Math.pow(1 + gVorher, bisBeginn / 2);
       const anteil = summe ? anteile[i]! / summe : 1 / plaene.length;
       let einmal = 0;
       if (!s.gestartet) {
@@ -471,7 +469,7 @@ export function laufe(a: Auftrag): Lauf {
         s.start = wert;
       }
       const wertReal = wert / preis;
-      if (s.neuRechnen && E.art === 'aufbrauchen') s.rate = rateBisEnde(wert + s.reserve, wuchs, g, j, s.ab, endeAbs, 12 * E.barreserve) / preis;
+      if (s.neuRechnen && E.art === 'aufbrauchen') s.rate = rateBisEnde(wert + s.reserve, Math.pow(1 + g, bisBeginn), g, j, s.ab, endeAbs, 12 * E.barreserve) / preis;
       if (E.art === 'erhalten' && s.neuRechnen) s.rate = rateErhalten(wertReal + s.reserve / preis, real) / (1 + 12 * E.barreserve * rateErhalten(1, real));
       if (E.art === 'prozent') s.rate = wertReal * P(E.prozent) / 12;
       if (E.art === 'leitplanken') {
@@ -493,7 +491,7 @@ export function laufe(a: Auftrag): Lauf {
       const imDepot = Math.max(0, K.depotValue(s.d) - q.sofort / waechst(t0)) * waechst(t), direktSofort = Math.min(einmal - q.sofort, zugang);
       const frei = imDepot + zugang - direktSofort;
       // In Verlustjahren zuerst aus der Reserve, sonst erst, wenn das Depot nicht mehr reicht
-      const ausReserve = Math.min(s.reserve, q.rendite < 0 ? q.wunsch : Math.max(0, q.wunsch - frei));
+      const ausReserve = Math.min(s.reserve, q.rendite < -1e-9 ? q.wunsch : Math.max(0, q.wunsch - frei));
       const ausDepot = Math.min(q.wunsch - ausReserve, frei);
       s.reserve -= ausReserve;
       const ratenVerkauf = Math.min(ausDepot, imDepot);

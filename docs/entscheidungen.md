@@ -11,7 +11,8 @@ Was Bauplan und Konzept nicht regeln, ist hier festgehalten.
 - **Kinderzulage:** je Kind 100 % der Beiträge bis höchstens 300 € (§ 85 Abs. 1 EStG, BGBl. 2026 I Nr. 156). Das Original deckelt die Summe aller Kinder auf den Beitrag; wir folgen dem Gesetzestext. Alle Kinder werden so lange gezählt wie das jüngste.
 - **Einmalbeträge:** Steuer als Differenz im selben Jahr. Mit Depot wird der Betrag nach Abzügen dort weitergerechnet.
 - **Ausschüttende Fonds:** angenommene Ausschüttung 2 % im Jahr.
-- **Barreserve:** Bargeld ohne Zins, wird in Jahren mit Verlust zuerst verbraucht.
+- **Barreserve:** Bargeld ohne Zins. Sie wird in Jahren mit Verlust zuerst verbraucht und zahlt sonst die letzten Raten. Die Rate ist so berechnet, dass Depot und Reserve zusammen bis zum gewählten Alter reichen.
+- **Szenario:** Rendite im Alter, schwache Jahre und Crash gelten ab dem Beginn der Entnahme. Ein Crash trifft auch in einem angebrochenen Jahr ganz.
 - **Riester:** Steht kein AVD daneben, legt der Übertrag eines mit Startwerten an. Wechselkosten und Zulage trägt der Nutzer ein.
 - **Entnahme und Auszahlplan mitten im Jahr:** Es zählt das Guthaben am Tag des Beginns, mit Beiträgen und Wachstum bis dahin.
 - **AVD über 1.800 € im Jahr:** Für Beiträge ohne Förderung ist beim Auszahlplan nach zwölf Jahren und ab 62 nur der halbe Gewinn steuerpflichtig, bei lebenslanger Rente nur der Ertragsanteil (§ 22 Nr. 5 Satz 2 EStG).
