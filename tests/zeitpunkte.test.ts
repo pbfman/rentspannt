@@ -68,5 +68,5 @@ describe('Schätzwerte', () => {
     // 4.000 € × 12 ÷ 51.944 × 40,5 Jahre × 42,52 €
     expect(schaetzeRente(4000, { gesetz: KEINE_WAHL }, HEUTE)).toBeCloseTo(4000 * 12 / 51944 * 40.5 * 42.52, -1);
     });
-  it('wer alle Werte ablehnt, rechnet mit dem ältesten weiter', () => expect(gueltigeWerte({ ...KEINE_WAHL, abgelehnt: ['rentenwert@2025', 'rentenwert@2026'] }).has('rentenwert@2025')).toBe(true));
+  it('wer alle Werte ablehnt, rechnet mit dem ältesten weiter', () => expect(gueltigeWerte({ ...KEINE_WAHL, abgelehnt: [2023, 2024, 2025, 2026].map(j => `rentenwert@${j}`) }).has('rentenwert@2023')).toBe(true));
 });

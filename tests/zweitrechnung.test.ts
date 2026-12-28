@@ -11,7 +11,7 @@ export function zufallsplan(nr: number): Plan {
   let s = nr * 104729 + 11; const z = () => ((s = (s * 48271) % 2147483647) / 2147483647), von = (a: number, b: number) => Math.round(a + z() * (b - a)), ja = (p: number) => z() < p;
   const st = (b: number) => [{ betrag: b, am: HEUTE }], pause = (p: number) => (ja(p) ? { pause: { ab: von(45, 58), jahre: von(1, 5), beitrag: von(0, 1) * 50 } } : {});
   const v: Vorsorge[] = [], beginn = von(63, 70);
-  v.push(neueGesetzliche({ id: 'g', rente: von(60, 320) * 10, versicherungsjahre: 45, beginn, briefJahr: ja(0.5) ? 2026 : 2025, ...pause(0.2), pauseAnteil: von(0, 1) * 80 }));
+  v.push(neueGesetzliche({ id: 'g', rente: von(60, 320) * 10, versicherungsjahre: 45, beginn, briefJahr: von(2024, 2026), briefHalbjahr: ja(0.5) ? 1 : 2, ...pause(0.2), pauseAnteil: von(0, 1) * 80 }));
   if (ja(0.6)) v.push(neueBetriebliche({ id: 'b', eigen: von(2, 30) * 10, zuschuss: von(0, 10) * 10, staende: st(von(0, 60) * 1000), beginn: von(63, 70), rentenfaktor: von(20, 35), fondsanteil: von(0, 10) * 10, renditeFonds: von(3, 8), renditeRest: von(1, 4), kosten: von(0, 15) / 10, dynamik: von(0, 3), garantie: von(5, 10) * 10, ...pause(0.2) }));
   if (ja(0.25)) v.push(neueBetriebliche({ id: 'b2', eigen: von(2, 10) * 10, zuschuss: 0, staende: st(von(0, 30) * 1000), beginn: von(63, 70) }));
   if (ja(0.6)) v.push(neuesAvd({ id: 'a', beitrag: von(1, ja(0.3) ? 45 : 15) * 10, beginn: von(65, 70), auszahlung: ja(0.7) ? 'plan' : 'rente', planBis: von(85, 95), rendite: von(3, 8), kosten: von(0, 10) / 10, dynamik: von(0, 2), garantie: [0, 80, 100][von(0, 2)]!, kinderzulage: ja(0.5) ? 'ich' : 'anderer', erstattung: ja(0.5) ? 'depot' : 'ausgeben', staende: st(von(0, 5) * 1000), ...pause(0.2) }));
@@ -34,7 +34,7 @@ describe('App gegen zweite Rechnung, 300 zufällige Pläne', () => {
 
   it('Renten, Einnahmen und AVD: jeder Bruttobetrag in jedem Jahr', () => pruefe(x => paare(x).flatMap(({ ja, jb }) => ja.posten.flatMap(q => {
     const v = x.p.vorsorgen.find(y => y.id === q.id)!, m = (jb.brutto[q.id] ?? 0) / jb.preis, n = q.brutto / jb.preis;
-    return v.art === 'depot' || nah(n, m, 0.01, 1) ? [] : [`${v.art} ${ja.jahr}: ${n.toFixed(2)} statt ${m.toFixed(2)}`];
+    return v.art === 'depot' || nah(n, m, v.art === 'avd' ? 0.015 : 0.007, 1) ? [] : [`${v.art} ${ja.jahr}: ${n.toFixed(2)} statt ${m.toFixed(2)}`];
   }))));
   it('Guthaben in jedem Jahr der Ansparphase', () => pruefe(x => paare(x).flatMap(({ ja, jb }) => ja.posten.flatMap(q => {
     const v = x.p.vorsorgen.find(y => y.id === q.id)!, m = (jb.stand[q.id] ?? 0) / jb.preis, n = q.stand / jb.preis;

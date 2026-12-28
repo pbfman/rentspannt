@@ -1,5 +1,6 @@
-# Jede Woche: neue Gesetzeswerte und neue Versionen des Rechenkerns suchen. Geändert wird nichts von selbst:
-# Funde werden als Issue gemeldet. Ohne das Geheimnis ANTHROPIC_API_KEY läuft die Suche ohne KI und kostet nichts.
+# Jede Woche: neue Gesetzeswerte und neue Versionen des Rechenkerns suchen. Jeder Fund wird als Issue gemeldet.
+# Eingetragen wird ein Wert nur, wenn die KI-Gegenprobe ihn bestätigt und alle Tests bestehen.
+# Ohne das Geheimnis ANTHROPIC_API_KEY läuft die Suche ohne KI, trägt nie etwas ein und kostet nichts.
 name: Wertesuche
 on:
   schedule:
@@ -8,6 +9,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: write
 jobs:
   suchen:
     runs-on: ubuntu-latest
@@ -24,7 +26,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          code=0; node tools/wertesuche.mjs || code=$?
+          code=0; node tools/wertesuche.mjs --eintragen || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           case $code in 0|10|20) ;; *) exit $code ;; esac
       - name: Melden
@@ -35,6 +37,18 @@ jobs:
         run: |
           titel="Wertesuche: $([ "$CODE" = 10 ] && echo 'neue Werte bestätigt' || echo 'bitte ansehen')"
           gh issue list --state open --search "in:title $titel" --json number -q '.[0].number' | grep -q . || gh issue create --title "$titel" --body-file suche/bericht.md
+      - name: Bestätigte Werte eintragen
+        if: steps.werte.outputs.code == '10'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm test
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add werte/2027-01.json
+          git commit -m 'Neue Gesetzeswerte, von Quelle und KI-Gegenprobe bestätigt'
+          git push
+          git ls-remote --exit-code --heads origin webversion && gh workflow run veroeffentlichen.yml || true
       - name: Neue Version des Originals testweise einbauen
         continue-on-error: true   # ein Ausfall hier darf den Rest nicht aufhalten
         env:

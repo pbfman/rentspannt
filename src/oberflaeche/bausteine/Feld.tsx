@@ -58,7 +58,7 @@ export function Feld({ pfad, hinweis, label }: { pfad: string; hinweis?: ReactNo
   const { plan } = useApp();
   const { z, art, feld, meta, wert, auto, min, max, setzen, stufe } = useFeld(pfad);
   const [la, einheit, , , , info] = meta, text = label ?? la, id = idVon(pfad);
-  const nullbar = NULLBAR.includes(feld) || (z === 'P' && (feld === 'ab' || feld === 'rendite'));
+  const nullbar = NULLBAR.includes(feld) || (z === 'P' && (feld === 'ab' || feld === 'rendite')) || (art === 'einnahme' && feld === 'bis');
   const roh = lies(plan, pfad);
   const aktuell = z !== 'H' && z !== 'P' ? lies(plan, `H${pfad.slice(z.length)}`) : undefined;
   const neu = z !== 'H' && z !== 'P' && JSON.stringify(aktuell ?? null) !== JSON.stringify(roh ?? null);

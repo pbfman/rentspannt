@@ -40,7 +40,7 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
   const rentenwert = (j: number) => { let r = G('rentenwert'); for (let x = letzter('rentenwert').jahr + 1; x <= j; x++) r *= 1 + (ich.rentenPlus ?? (x <= 2040 ? 2.8 : 2.6)) / 100; return j <= letzter('rentenwert').jahr ? G('rentenwert', j) : r; };
   const punkteMonat = (umgewandelt: number) => { const bbg = G('rv.beitragsgrenze', hj); return Math.min(bbg, Math.max(0, ich.brutto * ich.gehaelter - Math.min(umgewandelt * 12, bbg * G('bav.svfrei', hj)))) / G('entgelt.durchschnitt', hj) / 12; };
   const inPause = (v: { pause?: { ab: number; jahre: number } }, m: number) => !!v.pause && m >= ab(v.pause.ab) && m < ab(v.pause.ab + v.pause.jahre);
-  let punkte = grv ? grv.rente / G('rentenwert', Math.min(grv.briefJahr, hj)) : 0;
+  let punkte = grv ? grv.rente / G('rentenwert', Math.min(grv.briefJahr, hj) - (grv.briefHalbjahr === 1 ? 1 : 0)) : 0;
   const alleEigen = bavs.reduce((s, b) => s + b.eigen, 0);
   if (grv) for (let m = start; m < Math.max(rentenAb, regel); m++) {
     if (m < regel) punkte -= punkteMonat(alleEigen);                                                        // so hat der Brief gerechnet

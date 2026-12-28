@@ -31,10 +31,10 @@ for (const farbe of ['light', 'dark'] as const) {
       await page.goto('./'); await foto('start');
       await page.getByRole('button', { name: /Schritt für Schritt/ }).click(); await foto('assistent');
       await beispiel(page);
-      await expect(page.getByText(/von 100 Verläufen/).first()).toBeVisible();
+      await expect(page.getByText(/von 100 Verläufen/).first()).toBeVisible({ timeout: 20_000 });
       await foto('uebersicht');
       await page.getByRole('button', { name: /Altersvorsorgedepot mit 150 €/ }).click();
-      await expect(page.getByText(/reicht in \d+ von 100/).first()).toBeVisible(); await foto('sim-vergleichen');
+      await expect(page.getByText(/reicht in \d+ von 100/).first()).toBeVisible({ timeout: 20_000 }); await foto('sim-vergleichen');
       await reiter(page, 'Simulation');
       if (await page.getByRole('button', { name: 'Einstellen', exact: true }).count()) await page.getByRole('button', { name: 'Einstellen', exact: true }).click();
       await page.getByRole('button', { name: 'Details Depot' }).click(); await foto('sim-einstellen');

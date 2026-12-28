@@ -1,6 +1,6 @@
 // Regeln aus Konzept und Bauplan, die bisher fehlten.
 import { describe, expect, it } from 'vitest';
-import { leereSimulation, neueBetriebliche, neueEntnahme, neueGesetzliche, neuesAvd, neuesDepot, neuerPlan, neuesIch, type Plan } from '../src/daten/modell';
+import { leereSimulation, neueBetriebliche, neueEntnahme, neueGesetzliche, neuesAvd, neuesDepot, neuerPlan, neuesIch, neuesRiester, type Plan } from '../src/daten/modell';
 import { auszahlwege, grenzen, grenzenVon, lohntSich, rechne, spanne, vorschlaege, wirkungBav } from '../src/rechnung';
 import { auftrag } from '../src/rechnung/auftrag';
 import { jahreswerte, laufe, weltAufbauen } from '../src/rechnung/schleife';
@@ -97,6 +97,24 @@ describe('Rente vor 67', () => {
   it('die Punkte stehen beim Beginn fest', () => expect(e.rente!.punkte).toBeCloseTo(punkte, 6));
   it('schon im ersten Jahr fehlen alle vier Beitragsjahre, dazu 14,4 % Abschlag', () => {
     for (const j of e.jahre.filter(x => x.alter >= 64 && x.alter <= 75)) expect(j.posten[0]!.brutto).toBeCloseTo(punkte * 0.856 * (wert(j.jahr - 1) + wert(j.jahr)) / 2, 4);
+  });
+});
+
+describe('Älterer Stand', () => {
+  const alt = [{ betrag: 10000, am: '2025-12-27' }], von = (v: Plan['vorsorgen'][number], i = {}) => r(planMit({ ich: ich(i), vorsorgen: [neueGesetzliche({ id: 'g' }), v] })).posten.find(p => p.id === v.id)!.standJetzt;
+  it('mit Beiträgen, solange welche fließen', () => { expect(von(neuesRiester({ id: 'r', verwendung: 'behalten', beitrag: 100, rendite: 0, staende: alt }))).toBeCloseTo(11200); expect(von(neuesDepot({ id: 'd', sparrate: 100, rendite: 0, kosten: 0, staende: alt }))).toBeCloseTo(11200); });
+  it('ruhende Verträge und beendetes Sparen: nur die Rendite', () => {
+    expect(von(neuesRiester({ id: 'r', verwendung: 'ruhen', beitrag: 100, rendite: 0, staende: alt }))).toBeCloseTo(10000); expect(von(neuesDepot({ id: 'd', sparrate: 100, sparBis: 30, rendite: 5, kosten: 0, staende: alt }))).toBeCloseTo(10500);
+    expect(von(neuesDepot({ id: 'd', sparrate: 100, rendite: 0, kosten: 0, staende: alt }), { geburtsdatum: '1955-03-14', arbeitBis: 66 })).toBeCloseTo(10000);
+  });
+});
+
+describe('Datum des Rentenbriefs', () => {
+  const punkte = (briefJahr: number, briefHalbjahr: 1 | 2) => r(planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1700.8, briefJahr, briefHalbjahr })] })).rente!.punkte;
+  it('Rentenwert vom 1. Juli bis 30. Juni', () => { expect(punkte(2026, 2)).toBeCloseTo(1700.8 / 42.52, 9); expect(punkte(2026, 1)).toBeCloseTo(1700.8 / 40.79, 9); expect(punkte(2025, 1)).toBeCloseTo(1700.8 / 39.32, 9); expect(punkte(2024, 1)).toBeCloseTo(1700.8 / 37.6, 9); });
+  it('laufende Rente im Frühjahr: noch der Rentenwert vom letzten Juli', () => {
+    const p = planMit({ ich: neuesIch({ geburtsdatum: '1955-03-14' }), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1500, beginn: 66 })] }), w = rechne(p, 'aktuell', 1, '2026-03-10').rechenweg.g!;
+    expect(w.find(z => z.label.startsWith('Rentenpunkte'))!.formel).toContain('40,79'); expect(rechne(p, 'aktuell', 1, '2026-08-10').rechenweg.g!.find(z => z.label.startsWith('Rentenpunkte'))!.formel).toContain('42,52');
   });
 });
 

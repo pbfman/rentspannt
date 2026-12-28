@@ -49,7 +49,7 @@ export interface Auftrag {
 }
 
 export interface PostenDetail {
-  stand0: number; beginnPreis: number; garantiertKapital: number; einzahlungen: number; zulagen: number; kapitalBeginn: number; rentenfaktor: number; garantiert: number;
+  stand0: number; standJetzt: number; beginnPreis: number; garantiertKapital: number; einzahlungen: number; zulagen: number; kapitalBeginn: number; rentenfaktor: number; garantiert: number;
   vollBrutto: number; vollMonate: number; steuerpflichtig: number; punkteBrief: number; punkteDelta: number; rentenwert: number;
 }
 
@@ -63,7 +63,7 @@ export interface Lauf {
 interface DepotZustand { p: DepotPosten; d: Depot; ab: number; sparBis: number; vormerk: number; rate: number; reserve: number; reserveGefuellt: boolean; gestartet: boolean; start: number; neuRechnen: boolean }
 
 const leereZeile = (id: string): PostenJahr => ({ id, einzahlung: 0, zulage: 0, stand: 0, zufluss: 0, rendite: 0, kosten: 0, auszahlung: 0, steuerJahr: 0, pflege: 0, brutto: 0, krankenkasse: 0, steuer: 0, netto: 0 });
-const leeresDetail = (): PostenDetail => ({ stand0: 0, beginnPreis: 0, garantiertKapital: 0, einzahlungen: 0, zulagen: 0, kapitalBeginn: 0, rentenfaktor: 0, garantiert: 0, vollBrutto: 0, vollMonate: 0, steuerpflichtig: 0, punkteBrief: 0, punkteDelta: 0, rentenwert: 0 });
+const leeresDetail = (): PostenDetail => ({ stand0: 0, standJetzt: 0, beginnPreis: 0, garantiertKapital: 0, einzahlungen: 0, zulagen: 0, kapitalBeginn: 0, rentenfaktor: 0, garantiert: 0, vollBrutto: 0, vollMonate: 0, steuerpflichtig: 0, punkteBrief: 0, punkteDelta: 0, rentenwert: 0 });
 
 export function laufe(a: Auftrag): Lauf {
   const { ich, vorsorgen, entnahme: E, heute, welt: { K, A, werte, amtlich } } = a;
@@ -119,34 +119,37 @@ export function laufe(a: Auftrag): Lauf {
   const arbeitEnde = ich.arbeitBis != null ? ab(ich.arbeitBis) : Number.isFinite(grvAb) ? grvAb : ersterBeginn;
 
   // ── Zustände ──
+  // Ein älterer Stand wird bis heute hochgerechnet. Beiträge zählen nur, wenn heute noch welche fließen.
+  const spart = (bis: number) => Math.min(bis, arbeitEnde) > start;
   const bav = bavs.map(p => {
     const rendite = P(p.fondsanteil) * P(p.renditeFonds) + (1 - P(p.fondsanteil)) * P(p.renditeRest) - P(p.kosten);
-    const k = hochgerechnet(standVon(p), p.eigen + p.zuschuss, rendite, monateSeit(p));
-    D(p.id).stand0 = k;
+    const k = hochgerechnet(standVon(p), spart(beginnVon(p)) ? p.eigen + p.zuschuss : 0, rendite, monateSeit(p));
+    D(p.id).stand0 = k; D(p.id).standJetzt = k;
     return { p, abm: beginnVon(p), k, gezahlt: k, rente: 0, garantiert: 0, umgewandelt: false };
   });
   let avdPosten: AvdPosten | null = avdP ?? null;
   const uebertrag = riester.filter(r => r.verwendung === 'uebertragen');
-  const riesterStand = (p: Riester) => hochgerechnet(standVon(p), p.beitrag + p.zulageImJahr / 12, P(p.rendite) - P(p.kosten), monateSeit(p));
+  const riesterStand = (p: Riester) => hochgerechnet(standVon(p), p.verwendung === 'behalten' && spart(beginnVon(p)) ? p.beitrag + p.zulageImJahr / 12 : 0, P(p.rendite) - P(p.kosten), monateSeit(p));
   if (!avdPosten && uebertrag.length) avdPosten = { ...(uebertrag[0] as unknown as AvdPosten), art: 'avd', beginn: Math.min(70, Math.max(65, uebertrag[0]!.beginn)), beitrag: 0, auszahlung: 'plan', planBis: 95, teil: 0, rendite: 6, kosten: 0.5, garantie: 0, dynamik: 0, erstattung: 'depot', kinderzulage: 'ich', rentenfaktor: 27 };
   const avd: Avd | null = avdPosten ? K.makeAVD() : null;
   let avdGezahlt = 0, avdRente = 0, avdRenteAnteil = 1, avdBegonnen = false;
   if (avd && avdPosten) {
     const gefoerdert = avdP ? Math.min(avdP.beitrag * 12, K.AVD.fMax) : 0;
-    const von = avdP ? hochgerechnet(standVon(avdP), avdP.beitrag + K.zulageGrund(gefoerdert, K.AVD) / 12, P(avdP.rendite) - P(avdP.kosten), monateSeit(avdP)) : 0;
+    const von = avdP ? hochgerechnet(standVon(avdP), spart(beginnVon(avdP)) ? avdP.beitrag + K.zulageGrund(gefoerdert, K.AVD) / 12 : 0, P(avdP.rendite) - P(avdP.kosten), monateSeit(avdP)) : 0;
+    if (avdP) D(avdP.id).standJetzt = von;
     avd.fv = von; avdGezahlt = von;
     for (const r of uebertrag) { const v = Math.max(0, riesterStand(r) - r.wechselkosten); avd.fv += v; avdGezahlt += v; }
     D(avdPosten.id).stand0 = avd.fv;
   }
   const avdAb = avdPosten ? ab(avdAlter(avdPosten.beginn)) : Infinity;
-  const ries = riester.filter(r => r.verwendung !== 'uebertragen').map(p => { const k = riesterStand(p); D(p.id).stand0 = k; return { p, abm: beginnVon(p), k, gezahlt: Math.max(k, p.eingezahlt), rente: 0 }; });
+  const ries = riester.filter(r => r.verwendung !== 'uebertragen').map(p => { const k = riesterStand(p); D(p.id).stand0 = k; D(p.id).standJetzt = k; return { p, abm: beginnVon(p), k, gezahlt: Math.max(k, p.eingezahlt), rente: 0 }; });
 
   const dep: DepotZustand[] = depots.map(p => {
-    const stand = hochgerechnet(standVon(p), p.sparrate, P(p.rendite) - P(p.kosten), monateSeit(p)), wert = stand + p.einmalig;
-    D(p.id).stand0 = wert;
-    const abm = beginnVon(p);
-    const d = K.makeDepot({ funds: [{ name: p.name, type: p.ausschuettend ? 'dist' : 'acc', tf: p.aktienfonds ? wertFuer(werte, 'teilfreistellung.aktien', 9999) : 0, ter: P(p.kosten), divY: p.ausschuettend ? 0.02 : 0, from: startJahr, to: 2199 }], startValue: wert, startCost: Math.min(wert, p.einstand + p.sparrate * monateSeit(p) + p.einmalig), startYear: startJahr });
-    return { p, d, ab: abm, sparBis: p.sparBis != null ? Math.min(ab(p.sparBis), abm) : Math.min(arbeitEnde, abm), vormerk: 0, rate: 0, reserve: 0, reserveGefuellt: false, gestartet: false, start: wert, neuRechnen: false };
+    const abm = beginnVon(p), sparEnde = p.sparBis != null ? Math.min(ab(p.sparBis), abm) : Math.min(arbeitEnde, abm), dabei = sparEnde > start ? p.sparrate : 0;
+    const stand = hochgerechnet(standVon(p), dabei, P(p.rendite) - P(p.kosten), monateSeit(p)), wert = stand + p.einmalig;
+    D(p.id).stand0 = wert; D(p.id).standJetzt = stand;
+    const d = K.makeDepot({ funds: [{ name: p.name, type: p.ausschuettend ? 'dist' : 'acc', tf: p.aktienfonds ? wertFuer(werte, 'teilfreistellung.aktien', 9999) : 0, ter: P(p.kosten), divY: p.ausschuettend ? 0.02 : 0, from: startJahr, to: 2199 }], startValue: wert, startCost: Math.min(wert, p.einstand + dabei * monateSeit(p) + p.einmalig), startYear: startJahr });
+    return { p, d, ab: abm, sparBis: sparEnde, vormerk: 0, rate: 0, reserve: 0, reserveGefuellt: false, gestartet: false, start: wert, neuRechnen: false };
   });
 
   // Monatsrate (in Preisen des ersten Jahres), mit der die Jahresschritte genau bis „bis“ reichen:
@@ -172,7 +175,9 @@ export function laufe(a: Auftrag): Lauf {
   const eigenSumme = bavs.reduce((s, p) => s + p.eigen, 0);
   const refPunkte = punkteJeMonat(a.referenz.brutto, a.referenz.gehaelter, a.referenz.eigen);
   // Der Brief nennt Beträge mit dem Rentenwert seiner Zeit. Angenommene künftige Rentenwerte zählen hier nie.
-  const punkteBrief = grv ? grv.rente / wertFuer(amtlich, 'rentenwert', laeuftSchon ? basisJahr : Math.min(grv.briefJahr, basisJahr)) : 0;
+  // Er gilt immer ab Juli: Ein Brief (oder eine laufende Rente) aus dem ersten Halbjahr rechnet noch mit dem des Vorjahrs.
+  const vorJuli = laeuftSchon ? h.monat < 7 : grv?.briefHalbjahr === 1, briefWert = wertFuer(amtlich, 'rentenwert', (laeuftSchon ? basisJahr : Math.min(grv?.briefJahr ?? basisJahr, basisJahr)) - (vorJuli ? 1 : 0));
+  const punkteBrief = grv ? grv.rente / briefWert : 0;
   let punkteDelta = 0;
   const zfRente = rente ? 1 + rente.prozent / 100 : 1;
   // Der Rentenfreibetrag steht seit dem Jahr nach dem Beginn fest. Bei laufender Rente kennen wir nur den heutigen Betrag.

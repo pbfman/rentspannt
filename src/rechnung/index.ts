@@ -39,7 +39,7 @@ function ergebnis(plan: Plan, a: Auftrag, r: Lauf, mitRechenweg: boolean): Ergeb
     else if (v.art === 'betrieblich' && z.brutto > 0) sicher = z.netto * Math.min(1, d.garantiert / z.brutto);
     else if (v.art === 'einnahme') sicher = z.netto;
     const beginn = v.art === 'gesetzlich' && r.rente ? r.rente.ab : v.art === 'depot' ? (a.entnahme.ab ?? v.beginn) : v.art === 'avd' ? r.avdAb! : v.beginn;
-    return { id: v.id, art: v.art, name: v.name, beginn: v.art === 'gesetzlich' ? beginn : Math.max(beginn, r.alterHeute), brutto: z.brutto, krankenkasse: z.krankenkasse, pflege: z.pflege, steuer: z.steuer, netto: z.netto, sicher, kapital: d.kapitalBeginn, kapitalIndex: d.beginnPreis || preis, kapitalGarantiert: d.garantiertKapital, garantiert: v.art === 'betrieblich' || v.art === 'riester' ? d.garantiert : d.kapitalBeginn ? z.brutto * d.garantiertKapital / d.kapitalBeginn : 0 };
+    return { id: v.id, art: v.art, name: v.name, beginn: v.art === 'gesetzlich' ? beginn : Math.max(beginn, r.alterHeute), brutto: z.brutto, krankenkasse: z.krankenkasse, pflege: z.pflege, steuer: z.steuer, netto: z.netto, sicher, standJetzt: d.standJetzt, kapital: d.kapitalBeginn, kapitalIndex: d.beginnPreis || preis, kapitalGarantiert: d.garantiertKapital, garantiert: v.art === 'betrieblich' || v.art === 'riester' ? d.garantiert : d.kapitalBeginn ? z.brutto * d.garantiertKapital / d.kapitalBeginn : 0 };
   });
   // Angezeigt wird das Alter des letzten Beginns; die Beträge stammen aus dem ersten vollen Jahr danach.
   const vollAlter = posten.length ? Math.floor(Math.max(r.alterHeute, ...posten.map(p => p.beginn), a.ich.arbeitBis ?? 0)) : voll.alter;

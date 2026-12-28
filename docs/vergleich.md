@@ -1,6 +1,30 @@
 # Vergleich mit anderen Rechnern
 
-Stand 27. Dezember 2026. Die Werte sind als feste Tests gespeichert (`tests/vergleich-finanzfluss.test.ts`, `tests/finanzfluss.json`, `tests/gegenprobe.test.ts`).
+Stand 28. Dezember 2026.
+
+## Zweite, unabhängige Rechnung
+
+`tests/zweitrechnung.ts` rechnet Monat für Monat und ist aus Gesetz und Bauplan neu geschrieben, ohne Rechenkern und ohne `src/rechnung`. 300 zufällige Pläne laufen an drei verschiedenen Tagen gegen die App.
+
+| Verglichen | Erlaubt | Erklärung |
+| --- | --- | --- |
+| Rente, bAV, Riester, Einnahmen: jeder Bruttobetrag in jedem Jahr | 0,7 % | Beitragsgrenze je Jahr statt je Monat |
+| AVD: jeder Bruttobetrag in jedem Jahr | 1,5 % | Jahres- statt Monatsschritte im letzten Jahr |
+| Guthaben in jedem Jahr der Ansparphase | 1 % | Jahres- statt Monatsschritte |
+| Netto zusammen im angezeigten Jahr | 1,2 % | größter Unterschied, wenn im Depot der alte Bestand aufgebraucht ist |
+| Netto über die ganze Rentenzeit | 1 % | – |
+
+Der Vergleich hat fünf Fehler der App gezeigt, alle sind behoben. Der wichtigste: Bei einer Rente vor 67 fehlten die Beitragsjahre erst nach und nach statt ab dem ersten Jahr.
+
+Dazu ein Probelauf mit 300 absichtlich verfälschten Rechenstellen. Was die Tests nicht bemerkten, ist seitdem in `tests/genau.test.ts` von Hand nachgerechnet.
+
+## Bundesfinanzministerium
+
+36 Fälle in allen sechs Steuerklassen gegen die Prüfschnittstelle (`tests/bmf.json`): Lohnsteuer und Soli weichen höchstens 2 € im Jahr ab. Das Ministerium rundet Zwischenschritte auf volle Euro.
+
+## Andere Rechner
+
+Die Werte sind als feste Tests gespeichert (`tests/vergleich-finanzfluss.test.ts`, `tests/finanzfluss.json`, `tests/gegenprobe.test.ts`).
 
 ## Vorsorgeplan 1.6.0 (Original)
 
@@ -27,5 +51,4 @@ Gesamtrechnung ohne betriebliche Altersvorsorge, höchstes Netto bei „Depot mi
 
 ## Nicht verglichen
 
-- **BMF-Steuerrechner:** Der Einkommensteuertarif ist über die Referenzfälle und den Gesetzestext geprüft; die Schnittstelle des Ministeriums wurde nicht angebunden.
-- **Riester oder AVD, Rechner für Direktversicherungen:** Die betriebliche Altersvorsorge ist gegen den nachgerechneten Referenzfall geprüft, ein externer Rechner wurde nicht befragt.
+- **Riester oder AVD, Rechner für Direktversicherungen:** Die betriebliche Altersvorsorge und der Riester-Übertrag sind gegen die zweite Rechnung und von Hand geprüft, ein externer Rechner wurde nicht befragt.

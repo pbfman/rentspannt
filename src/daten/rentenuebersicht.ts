@@ -53,7 +53,7 @@ export function leseRentenuebersicht(text: string, heute: string, geburtsdatum: 
       if (betrag == null) { hinweise.push('Zur gesetzlichen Rente steht kein Betrag in der Datei.'); continue; }
       if (posten.some(p => p.art === 'gesetzlich')) continue;
       if (erreichbar == null) hinweise.push('Gesetzliche Rente: Es fehlt der Betrag bei gleichen Beiträgen bis zur Rente. Bitte mit dem Rentenbrief vergleichen.');
-      posten.push(neueGesetzliche({ rente: Math.round(betrag), briefJahr: Math.min(+heute.slice(0, 4), Math.max(2025, +am.slice(0, 4))), beginn: beginn(60, 75), geschaetzt: ['versicherungsjahre'] }));
+      posten.push(neueGesetzliche({ rente: Math.round(betrag), briefJahr: Math.min(+heute.slice(0, 4), Math.max(2023, +am.slice(0, 4))), briefHalbjahr: am < '2023' || +am.slice(5, 7) >= 7 ? 2 : 1, beginn: beginn(60, 75), geschaetzt: ['versicherungsjahre'] }));
       if (+am.slice(0, 4) < +heute.slice(0, 4) - 1) hinweise.push(`Die Angaben zur gesetzlichen Rente sind von ${am.slice(0, 4)}. Eine neue Abfrage ist genauer.`);
     } else if (BETRIEBLICH.test(art)) {
       const ausRente = erreicht != null ? erreicht / 27 * 1e4 : null;
@@ -81,7 +81,7 @@ export function uebernehmeFunde(plan: Plan, posten: Vorsorge[]): void {
   for (const n of posten) {
     const da = plan.vorsorgen.find(v => v.art === n.art && (n.art === 'gesetzlich' || n.art === 'avd' || v.name === n.name));
     if (!da) { plan.vorsorgen.push(n); continue; }
-    if (da.art === 'gesetzlich' && n.art === 'gesetzlich') { da.rente = n.rente; da.briefJahr = n.briefJahr; da.geschaetzt = da.geschaetzt.filter(g => g !== 'rente'); }
+    if (da.art === 'gesetzlich' && n.art === 'gesetzlich') { da.rente = n.rente; da.briefJahr = n.briefJahr; da.briefHalbjahr = n.briefHalbjahr; da.geschaetzt = da.geschaetzt.filter(g => g !== 'rente'); }
     else if (da.art === 'einnahme' && n.art === 'einnahme') { da.betrag = n.betrag; }
     else if (n.staende[0] && !n.geschaetzt.includes('stand')) {
       const s = n.staende[0];

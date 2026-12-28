@@ -1,8 +1,8 @@
 // Probelauf: Eine geänderte Zahl wird gefunden, bei Widerspruch hält die Suche an.
 import { describe, expect, it } from 'vitest';
-import { sucheWerte } from '../src/gesetz';
+import { pruefeDatei, sucheWerte } from '../src/gesetz';
 import datei from '../werte/2027-01.json';
-import { exitCode, frageKi, seite, suche } from '../tools/wertesuche.mjs';
+import { exitCode, frageKi, seite, suche, trageEin } from '../tools/wertesuche.mjs';
 import { QUELLEN } from '../tools/quellen.mjs';
 import { neuesPaar, signiere } from '../tools/signieren.mjs';
 
@@ -55,4 +55,13 @@ describe('Signierte Wertedatei', () => {
   it('wird mit gültiger Signatur angenommen', async () => expect((await sucheWerte(quelle, server(inhalt))).paket).toBe(datei.paket));
   it('wird verworfen, wenn jemand sie verändert hat', async () => await expect(sucheWerte(quelle, server(Buffer.from(inhalt.toString().replace('101400', '101401'))))).rejects.toThrow('Signatur'));
   it('wird verworfen bei fremdem Schlüssel', async () => await expect(sucheWerte({ ...quelle, schluessel: neuesPaar().oeffentlich }, server(inhalt))).rejects.toThrow('Signatur'));
+});
+
+describe('Bestätigte Werte eintragen', () => {
+  const treffer = (ergebnis: string, wert = 44) => ({ id: 'rentenwert', jahr: 2027, url: 'https://www.gesetze-im-internet.de/rwbestv_2027/__1.html', alt: 42.52, neu: wert, zitat: 'ab dem 1. Juli 2027 44,00 Euro', ergebnis, erklaerung: 'Ein Punkt bringt mehr.', grund: '' });
+  it('nur Bestätigtes, mit Quelle und Zitat, und die Datei bleibt gültig', () => {
+    const d = structuredClone(datei) as typeof datei; expect(trageEin(d, [treffer('widerspruch')], '2027-07-05')).toBe(0); expect(d).toEqual(datei);
+    expect(trageEin(d, [treffer('bestaetigt')], '2027-07-05')).toBe(1); expect(d.stand).toBe('2027-07-05'); expect(d.werte.at(-1)).toMatchObject({ id: 'rentenwert', jahr: 2027, wert: 44, status: 'geltend', erklaerungVon: 'ki' }); expect(pruefeDatei(d)).toEqual([]);
+  });
+  it('ein geänderter Wert ersetzt den alten, statt doppelt zu stehen', () => { const d = structuredClone(datei) as typeof datei; trageEin(d, [{ ...treffer('bestaetigt', 43), jahr: 2026 }], '2027-07-05'); expect(d.werte).toHaveLength(datei.werte.length); expect(pruefeDatei(d)).toEqual([]); });
 });
