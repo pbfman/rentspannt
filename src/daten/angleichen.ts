@@ -64,7 +64,9 @@ export function planAus(x: unknown): Plan {
   const sims: Simulation[] = liste(x.simulationen).filter(istObjekt).filter(s => SIM_IDS.includes(s.id as never)).slice(0, MAX_PLAENE).map(s => {
     const dazu = liste(s.dazu).map(vorsorgeAus).filter((v): v is Vorsorge => !!v), alle = [...p.vorsorgen, ...dazu];
     const vorsorgen = istObjekt(s.vorsorgen) ? Object.fromEntries(Object.entries(s.vorsorgen).flatMap(([id, a]) => { const v = alle.find(q => q.id === id); return v ? [[id, abweichung(v, a)]] : []; })) : {};
-    const sim: Simulation = { ...leereSimulation(s.id as Simulation['id']), ich: abweichung(p.ich, s.ich) as Partial<Ich>, vorsorgen, dazu };
+    const ich = abweichung(p.ich, s.ich) as Partial<Ich>;
+    if (ich.ereignisse) ich.ereignisse = ereignisseAus(ich.ereignisse);
+    const sim: Simulation = { ...leereSimulation(s.id as Simulation['id']), ich, vorsorgen, dazu };
     if (typeof s.name === 'string') sim.name = s.name.slice(0, 40);
     return sim;
   });

@@ -20,6 +20,7 @@ export function simName(plan: Plan, s: Simulation): string {
     if (['sparrate', 'beitrag', 'eigen', 'zuschuss'].some(k => k in o)) a.push(`${n} ${eur(beitragVon({ ...v, ...o } as Vorsorge))}`);
     if (Object.keys(o).some(k => !['beginn', 'pause', 'sparrate', 'beitrag', 'eigen', 'zuschuss'].includes(k))) a.push(`${n} geändert`);
   }
+  if (s.ich.ereignisse) a.push('Ereignisse geändert');
   if (s.ich.brutto != null) a.push(`Gehalt ${eur(s.ich.brutto)}`);
   if (s.ich.inflation != null) a.push(`Inflation ${nf(s.ich.inflation, 1)} %`);
   if (!a.length && Object.keys(s.ich).length) a.push('Annahmen geändert');
