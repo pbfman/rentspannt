@@ -1,7 +1,7 @@
 // Einzelne Rechenstellen von Hand nachgerechnet. Anlass war ein Probelauf mit absichtlich verfälschten Formeln.
 import { describe, expect, it } from 'vitest';
 import { neueBetriebliche, neueEntnahme, neueGesetzliche, neuerPlan, neuesAvd, neuesDepot, neuesIch, neuesRiester, type Plan } from '../src/daten/modell';
-import { altersText, besteAufteilung, grenzen, hochgerechnet, nettoHeute, nettoKostenBav, rateAufbrauchen, rechne } from '../src/rechnung';
+import { altersText, besteAufteilung, grenzen, hochgerechnet, isoDatum, nettoHeute, nettoKostenBav, rateAufbrauchen, rechne } from '../src/rechnung';
 import { auftrag } from '../src/rechnung/auftrag';
 import { laufe } from '../src/rechnung/schleife';
 import { lage } from '../src/daten/welt';
@@ -120,4 +120,31 @@ describe('Jahr für Jahr', () => {
     }
   });
   it('Alter in Worten', () => { expect(altersText(67)).toBe('67'); expect(altersText(66 + 10 / 12)).toBe('66 Jahren und 10 Monaten'); expect(altersText(66 + 11 / 12)).toBe('66 Jahren und 11 Monaten'); expect(altersText(65 + 1 / 12)).toBe('65 Jahren und 1 Monat'); });
+});
+
+describe('Private Krankenkasse und Steuer bei laufender Rente', () => {
+  const rentner = (t: object, rente = 2000) => planMit({ ich: neuesIch({ geburtsdatum: '1955-03-14', kinder: 1, ...t }), vorsorgen: [neueGesetzliche({ id: 'g', rente, beginn: 66 })] });
+  it('eigener Beitrag abzüglich des halben allgemeinen Beitrags auf die Rente', () => {
+    const e = r(rentner({ kvAlter: 'privat', pkvBeitrag: 600 })), j = e.jahre[0]!;   // 2027: 2 % teurer als 2026
+    expect(j.posten[0]!.krankenkasse).toBeCloseTo(600 * 1.02 - j.posten[0]!.brutto * (0.146 + 0.029) / 2, 6);
+  });
+  it('beginnt die Rechnung mitten im Jahr, gilt der Steuersatz des ganzen Jahres', () => {
+    // Beginn 2021: 81 % steuerpflichtig. Juni bis Dezember 2026, gerechnet wird aufs Jahr
+    const e = rechne(rentner({}, 3000), 'aktuell', 1, '2026-05-31'), q = e.jahre[0]!.posten[0]!, m = 7, frei = 3000 * 12 * 0.19;
+    const jahr = (q.brutto * m - frei * m / 12 - q.krankenkasse * m) * 12 / m - 102 - 36; expect(Math.abs(q.steuer * 12 - est(jahr))).toBeLessThan(1);
+  });
+});
+
+describe('Sicherer Teil und Entnahme', () => {
+  it('sicher ist an der bAV der Anteil der zugesagten Rente am Netto', () => {
+    const x = r(planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g' }), neueBetriebliche({ id: 'b', eigen: 300, zuschuss: 100, staende: stand(20000) })] })).posten[1]!;
+    expect(x.sicher).toBeCloseTo(x.netto * x.garantiert / x.brutto, 9); expect(x.sicher).toBeLessThan(x.netto * 0.8);
+  });
+  it('mit Einmalentnahme: Die Jahresrechnung geht auf, niedrigste und höchste Rate sind gleich, wenn keine Steuer anfällt', () => {
+    const e = r(planMit({ ich: ich({ inflation: 0 }), vorsorgen: [neuesDepot({ id: 'd', sparrate: 0, rendite: 0, kosten: 0, staende: stand(120000), einstand: 120000 })], entnahmen: [neueEntnahme(1, { einmal: 8000, bis: 95 })] })), beginn = e.jahre.find(j => j.posten[0]!.auszahlung > 0)!;
+    // 112.000 € auf 28 Jahre: 333,33 € im Monat
+    expect(beginn.posten[0]!.auszahlung).toBeCloseTo(8000 + 112000 / 28, 6); expect(beginn.posten[0]!.stand).toBeCloseTo(112000 * 27 / 28, 6); expect(e.entnahme!.niedrigste).toBeCloseTo(1000 / 3, 6); expect(e.entnahme!.hoechste).toBeCloseTo(1000 / 3, 6);
+    expect(e.entnahme!.aufEinmal).toMatchObject({ steuer: 0 }); expect(e.entnahme!.aufEinmal.netto).toBeCloseTo(120000, 6);
+  });
+  it('Datum in der eigenen Zeitzone, auch kurz nach Mitternacht', () => expect(isoDatum({ getTime: () => Date.UTC(2026, 11, 31, 23, 30), getTimezoneOffset: () => -60 } as Date)).toBe('2027-01-01'));
 });
