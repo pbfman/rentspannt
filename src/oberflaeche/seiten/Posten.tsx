@@ -89,7 +89,7 @@ export function Felder({ z, v }: { z: string; v: Vorsorge }) {
   } else if (v.art === 'riester') {
     const r = v as Riester;
     oben = <><StandZeile z={z} v={v} /><Wahl pfad={`${pre}.verwendung`} label="Was damit passieren soll" liste={[['behalten', 'weiter einzahlen'], ['ruhen', 'ruhen lassen'], ['uebertragen', 'ins AVD übertragen']]} />
-      {r.verwendung === 'behalten' && F('beitrag', 'zulageImJahr')}{r.verwendung === 'uebertragen' ? F('wechselkosten') : F('beginn')}</>;
+      {r.verwendung === 'behalten' && F('beitrag', 'zulageImJahr')}{r.verwendung === 'uebertragen' && F('wechselkosten')}{(r.verwendung !== 'uebertragen' || !plan.vorsorgen.some(x => x.art === 'avd')) && F('beginn')}</>;
     unten = <>{F('eingezahlt', 'rendite', 'kosten', 'rentenfaktor')}<Pause pre={pre} v={v} />{H && <Datum pfad={`${pre}.vertragsbeginn`} label="Vertragsbeginn" />}</>; n = H ? 6 : 5;
   } else {
     oben = <>{F('betrag', 'beginn')}<Schalter pfad={`${pre}.steuerpflichtig`} label="Muss versteuert werden" /></>;
