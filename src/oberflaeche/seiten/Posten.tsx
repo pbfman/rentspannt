@@ -43,6 +43,7 @@ function Rentenbeginn({ z, v }: { z: string; v: Extract<Vorsorge, { art: 'gesetz
   const e = ergebnis(z), R = e.rente, pre = `${z}.post.${v.id}`;
   if (!R) return <Feld pfad={`${pre}.beginn`} />;
   const G = R.grenzen, geb = lies(plan, `${z}.ich.geburtsdatum`) as string;
+  if (R.art === 'laeuft') return <Feld pfad={`${pre}.beginn`} hinweis="Die Rente läuft schon. Der Betrag oben ist deine heutige Rente vor Abzügen." />;
   const text = !R.geht ? `Mit ${nf(R.versicherungsjahre)} Versicherungsjahren geht das nicht. Wir rechnen ab ${nf(R.ab, 1)}.` : R.prozent < -0.01 ? `${nf(-R.prozent, 1)} % Abschlag, für immer` : R.prozent > 0.01 ? `${nf(R.prozent, 1)} % Zuschlag, für immer` : R.art === 'lang45' ? 'ohne Abschlag dank 45 Jahren' : 'ohne Abschlag';
   const moeglichkeiten = () => {
     const ce = (x: number) => Math.ceil(x - 1e-9);

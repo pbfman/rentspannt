@@ -35,8 +35,8 @@ export function useUebersicht() {
   const ph = phasen(e), boerse = e.posten.some(p => p.art !== 'gesetzlich' && p.art !== 'einnahme'), kap = e.posten.filter(p => ['betrieblich', 'avd', 'depot', 'riester'].includes(p.art));
   const gehe = (p: string, x?: string) => zeige(u => ({ tab: 'vor', stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p, x }] }));
   // Stand am Jahresende; die letzte Zeile ist das Guthaben beim Beginn der Auszahlungen
-  const bisEnde = e.jahre.filter(j => j.alter <= e.vollAlter);
-  const stuetzen = [...new Set([e.alterHeute, ...[40, 50, 60].filter(a => a > e.alterHeute + 2 && a < bisEnde.at(-1)!.alter - 2), bisEnde.at(-1)!.alter])];
+  const bisEnde = e.jahre.filter(j => j.alter <= e.vollAlter), waechst = bisEnde.length > 1;
+  const stuetzen = [...new Set([e.alterHeute, ...[40, 50, 60].filter(a => a > e.alterHeute + 2 && a < e.vollAlter - 2), e.vollAlter])];
   const standBei = (id: string, a: number) => { if (a >= e.vollAlter) { const p = e.posten.find(x => x.id === id)!; return kk(p.kapital, e.preisindex); } const j = e.jahre.find(x => x.alter === a) ?? e.jahre[0]!; return kk(j.posten.find(p => p.id === id)?.stand ?? 0, j.preisindex); };
   const summeBei = (a: number) => kap.reduce((s, p) => s + standBei(p.id, a), 0);
 
@@ -73,7 +73,7 @@ export function useUebersicht() {
     </Abschnitt>,
     luecke: <Abschnitt titel={fehlt > 0 ? 'So schließt du die Lücke' : 'Was noch mehr bringt'}><Vorschlaege /><p className="s">Antippen legt den Vorschlag als Simulation an. Beträge netto im Monat in heutiger Kaufkraft.</p></Abschnitt>,
     eink: <Abschnitt titel="Dein Einkommen im Alter" info="einkommen"><EinkommenDiagramm e={e} v={v} /></Abschnitt>,
-    kapital: kap.length ? <Abschnitt titel="So wächst dein Kapital" info="kapital">
+    kapital: kap.length && waechst ? <Abschnitt titel="So wächst dein Kapital" info="kapital">
       <Diagramm id="kap" o={{ titel: 'Kapital bis zum Beginn der Auszahlungen', x0: e.alterHeute, x1: bisEnde.at(-1)!.alter, lagen: kap.map(p => ({ n: KURZ[p.art]!, f: FARBE[p.art]!, y: bisEnde.map(j => standBei(p.id, j.alter)) })), band: v ? { unten: bisEnde.map((j, i) => kk(v.kapital[i]!.unten, j.preisindex)), oben: bisEnde.map((j, i) => kk(v.kapital[i]!.oben, j.preisindex)) } : null }} />
       <Legende liste={kap.map(p => ({ n: KURZ[p.art]!, f: FARBE[p.art]! }))} />
       <p className="s">Stand jeweils am Jahresende. Wird aus einem Vertrag eine Rente, fehlt sein Guthaben hier.</p>

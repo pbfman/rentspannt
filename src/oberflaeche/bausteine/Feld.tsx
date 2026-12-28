@@ -33,7 +33,10 @@ function useFeld(pfad: string) {
   }
   let [min, max] = [meta[3], meta[4]];
   const alter = alterAm(plan.ich.geburtsdatum, heute);
-  if (['beginn', 'pause.ab', 'arbeitBis', 'sparBis'].includes(feld) || (z === 'P' && feld === 'ab')) { min = Math.max(min, Math.min(alter + (feld === 'beginn' ? 1 : 0), 90)); max = Math.max(max, min); }
+  if (feld === 'briefJahr') max = +heute.slice(0, 4);
+  // Eine gesetzliche Rente kann schon laufen, ihr Beginn darf deshalb in der Vergangenheit liegen
+  else if (art === 'gesetzlich' && feld === 'beginn') min = meta[3];
+  else if (['beginn', 'pause.ab', 'arbeitBis', 'sparBis'].includes(feld) || (z === 'P' && feld === 'ab')) { min = Math.max(min, Math.min(alter, 90)); max = Math.max(max, min); }
   const setzen = (w: number | null) => aendere(p => {
     setze(p, pfad, w);
     // Eine neue Pause beginnt nie in der Vergangenheit

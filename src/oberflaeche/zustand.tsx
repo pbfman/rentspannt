@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { MAX_ZEIGEN, neuerPlan, type Plan, type Welt } from '../daten/modell';
 import { ablage, ladePlan } from '../daten/speicher';
 import { ANDROID } from './umgebung';
+import { migriere } from '../daten/migration';
 import { heuteIso, rechne, type Ergebnis, type Spanne } from '../rechnung';
 import { besteImHintergrund, verlaeufe, vorschlaegeImHintergrund } from '../rechnung/hintergrund';
 import type { BesteAufteilung, Vorschlag } from '../rechnung';
@@ -37,7 +38,7 @@ export function Anbieter({ children }: { children: ReactNode }) {
   const [meldung, setMeldung] = useState<Meldung | null>(null);
   const [geladen, setGeladen] = useState(false);
   const [speicherFehler, setSpeicherFehler] = useState('');
-  const heute = useMemo(heuteIso, []), gespeichert = useRef<Plan | null>(null), uhr = useRef(0);
+  const heute = useMemo(heuteIso, []), gespeichert = useRef<Plan | null>(null), anfang = useRef(plan), kanal = useRef<BroadcastChannel | null>(null), schlange = useRef<Promise<unknown>>(Promise.resolve()), uhr = useRef(0);
 
   useEffect(() => {
     ladePlan().then(p => {
@@ -48,10 +49,19 @@ export function Anbieter({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!geladen || gespeichert.current === plan) return;
-    if (!gespeichert.current && !plan.vorsorgen.length) return;   // ein leerer Startzustand überschreibt nichts
+    if (plan === anfang.current) return;   // der leere Startzustand überschreibt nichts
     gespeichert.current = plan;
-    ablage.schreib(plan).catch(() => setSpeicherFehler('Deine Eingaben lassen sich gerade nicht speichern. Sichere sie unter „Mehr“ als Datei.'));
+    // Nacheinander schreiben, damit der letzte Stand gewinnt; andere Fenster übernehmen ihn
+    schlange.current = schlange.current.then(() => ablage.schreib(plan)).then(() => { kanal.current?.postMessage(plan); setSpeicherFehler(''); }).catch(() => setSpeicherFehler('Deine Eingaben lassen sich gerade nicht speichern. Sichere sie unter „Mehr“ als Datei.'));
   }, [plan, geladen]);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const k = new BroadcastChannel('rentspannt');
+    k.onmessage = ev => { try { const p = migriere(ev.data); gespeichert.current = p; setPlan(p); } catch { /* Fenster mit anderer Version: nicht übernehmen */ } };
+    kanal.current = k;
+    return () => { kanal.current = null; k.close(); };
+  }, []);
 
   const aendere = useCallback((f: (p: Plan) => void) => setPlan(p => { const n = structuredClone(p); f(n); return n; }), []);
   const zeige = useCallback((t: Partial<Ui> | ((u: Ui) => Partial<Ui>)) => setUi(u => ({ ...u, ...(typeof t === 'function' ? t(u) : t) })), []);

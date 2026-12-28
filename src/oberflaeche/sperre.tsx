@@ -4,6 +4,7 @@ import { ANDROID } from './umgebung';
 
 export const lies = (k: string, sonst: string) => { try { return localStorage.getItem(k) ?? sonst; } catch { return sonst; } };
 export const merke = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* dann gilt der Standard */ } };
+export const etwasOffen = { jetzt: false };   // für die Zurück-Taste auf Android
 export const SPERRE = 'rentspannt-sperre', SCHUTZ = 'rentspannt-sichtschutz';   // Einstellungen dieses Geräts, nicht Teil des Plans
 
 export function Sperre({ children }: { children: ReactNode }) {
@@ -26,7 +27,7 @@ export function Sperre({ children }: { children: ReactNode }) {
         if (minuten !== 'aus' && weg.current && !laeuft.current && Date.now() - weg.current >= Number(minuten) * 60_000) setZu(true);
         weg.current = 0;
       });
-      await g.beiZurueck(() => !!history.state?.tiefe);
+      await g.beiZurueck(() => etwasOffen.jetzt);
     });
   }, []);
   useEffect(() => { if (zu) void oeffnen(); }, [zu]);

@@ -125,11 +125,11 @@ export function SimVergleich({ breit }: { breit: boolean }) {
         <Diagramm id="veink" o={(() => { const x0 = Math.min(...da.map(i => jahre(i)[0]!.alter)), x1 = Math.max(...da.map(i => jahre(i).at(-1)!.alter + 1)); return { titel: 'Einkommen im Vergleich', monat: true, stufen: true, rechts: true, wunsch: plan.einstellungen.kaufkraft ? plan.ich.wunsch : 0, x0, x1, serien: da.map(i => ({ x0: jahre(i)[0]!.alter, y: jahre(i).map(j => kk(j.netto, j.preisindex)), ...stilS(i), n: nm(i) })) }; })()} />
         <Legende liste={legende} />
       </Abschnitt>
-      <Abschnitt titel="So wächst dein Kapital">
+      {Math.max(...da.map(i => C[i]!.vollAlter)) > H.jahre[0]!.alter && <Abschnitt titel="So wächst dein Kapital">
         <p className="s">Bis zum Beginn aller Auszahlungen.</p>
         <Diagramm id="vkap" o={{ titel: 'Kapital im Vergleich', x0: H.alterHeute, x1: Math.max(...da.map(i => C[i]!.vollAlter)), serien: da.map(i => ({ x0: C[i]!.alterHeute, y: C[i]!.jahre.filter(j => j.alter <= Math.max(...da.map(k => C[k]!.vollAlter))).map(j => kk(j.posten.reduce((s, p) => s + p.stand, 0), j.preisindex)), ...stilS(i), n: nm(i) })) }} />
         <Legende liste={legende} />
-      </Abschnitt>
+      </Abschnitt>}
     </>}
     {!!mitDepot.length && <Abschnitt titel="Entnahme aus dem Depot">
       <p className="s">Alle mit Szenario {E.id}: {entnahmeName(E)}</p>
