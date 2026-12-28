@@ -1,6 +1,6 @@
 // Altersgrenzen und Abschläge der gesetzlichen Rente (§§ 36 bis 38, 77, 235 SGB VI). Das Original kennt nur die Regelrente.
 export interface Grenzen { regel: number; lang35: number; lang45: number; sb: number; sbVoll: number; abschlag: number; zuschlag: number }
-export type Rentenart = 'regel' | 'spaeter' | 'lang45' | 'lang35' | 'sb' | 'nein';
+export type Rentenart = 'laeuft' | 'regel' | 'spaeter' | 'lang45' | 'lang35' | 'sb' | 'nein';
 export interface Rentenbeginn { art: Rentenart; prozent: number; geht: boolean }
 
 export function grenzen(jahrgang: number, regelAb1964 = 67, abschlag = 0.003, zuschlag = 0.005): Grenzen {

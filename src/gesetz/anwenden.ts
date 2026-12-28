@@ -17,6 +17,9 @@ export function gueltigeWerte(wahl: Wahl = KEINE_WAHL): Map<string, Wert> {
     if (wahl.abgelehnt.includes(k) || (w.status === 'entwurf' && !wahl.entwuerfe.includes(k))) continue;
     m.set(k, w);
   }
+  // Ohne jeden Wert lässt sich nicht rechnen: Wurde alles abgelehnt, gilt der älteste mitgelieferte weiter
+  const da = new Set([...m.values()].map(w => w.id));
+  for (const w of [...MITGELIEFERT.werte].sort((a, b) => a.jahr - b.jahr)) if (!da.has(w.id) && w.status !== 'entwurf') { da.add(w.id); m.set(schluessel(w), w); }
   return m;
 }
 

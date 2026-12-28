@@ -2,7 +2,7 @@
 import ladeKern from 'virtual:kern';
 
 export interface Lot { y: number; units: number; cost: number; vp: number }
-export interface Depot { funds: { price: number; lots: Lot[]; ter: number; tf: number }[]; lossCarry: number }
+export interface Depot { funds: { price: number; lots: Lot[]; ter: number; tf: number; divY: number }[]; lossCarry: number }
 export interface Avd { fv: number; uv: number; uCost: number; paying: boolean; startAbs: number | null }
 export interface Tarifjahr { year: number; p: { gfb: number }; idx: number; bbgRV: number; bbgKV: number; de: number; bez: number; rvSatz: number; zus: number; pv: number; basiszins: number; anPausch: number; soliFG: number; kfb: number; kg: number }
 export interface Steuerprofil { split: boolean; nKids: number; kfbF: number; kgF: number; kist: number; eb24b: number }

@@ -13,7 +13,7 @@ export { bisherigeRendite, hochgerechnet, monatszins, rateAufbrauchen, rateErhal
 export { grenzen, rentenart, type Grenzen } from './rente';
 export { alterAm, beginnMonat, isoDatum, monateZwischen, monatVon } from './zeit';
 export { lage } from '../daten/welt';
-export { nettoHeute, nettoKostenBav, mitBeginn, type Aenderung, type Aufteilung, type BesteAufteilung, type Vorschlag } from './heute';
+export { schaetzeRente, nettoHeute, nettoKostenBav, mitBeginn, type Aenderung, type Aufteilung, type BesteAufteilung, type Vorschlag } from './heute';
 export { vorschlaege, besteAufteilung } from './vorschlaege';
 
 export const ANZAHL_VERLAEUFE = 500;
@@ -30,10 +30,10 @@ function ergebnis(plan: Plan, a: Auftrag, r: Lauf, mitRechenweg: boolean): Ergeb
     else if (v.art === 'betrieblich' && z.brutto > 0) sicher = z.netto * Math.min(1, d.garantiert / z.brutto);
     else if (v.art === 'einnahme') sicher = z.netto;
     const beginn = v.art === 'gesetzlich' && r.rente ? r.rente.ab : v.art === 'depot' ? (a.entnahme.ab ?? v.beginn) : v.beginn;
-    return { id: v.id, art: v.art, name: v.name, beginn: Math.max(beginn, r.alterHeute), brutto: z.brutto, krankenkasse: z.krankenkasse, steuer: z.steuer, netto: z.netto, sicher, kapital: v.art === 'depot' ? kapitalBei(r, v.id, Math.max(beginn, r.alterHeute)) : d.kapitalBeginn };
+    return { id: v.id, art: v.art, name: v.name, beginn: v.art === 'gesetzlich' ? beginn : Math.max(beginn, r.alterHeute), brutto: z.brutto, krankenkasse: z.krankenkasse, steuer: z.steuer, netto: z.netto, sicher, kapital: v.art === 'depot' ? kapitalBei(r, v.id, Math.max(beginn, r.alterHeute)) : d.kapitalBeginn };
   });
   // Angezeigt wird das Alter des letzten Beginns; die Beträge stammen aus dem ersten vollen Jahr danach.
-  const vollAlter = posten.length ? Math.floor(Math.max(...posten.map(p => p.beginn), a.ich.arbeitBis ?? 0)) : voll.alter;
+  const vollAlter = posten.length ? Math.floor(Math.max(r.alterHeute, ...posten.map(p => p.beginn), a.ich.arbeitBis ?? 0)) : voll.alter;
   const summe = (k: 'netto' | 'brutto' | 'steuer' | 'krankenkasse' | 'sicher' | 'kapital') => posten.reduce((s, p) => s + p[k], 0);
   const wunsch = a.ich.wunsch * preis, netto = summe('netto');
   let entnahme: Ergebnis['entnahme'] = null;

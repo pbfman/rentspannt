@@ -10,7 +10,7 @@ const voll = (): Plan => {
   const p = planMit();
   p.vorsorgen.push(neueBetriebliche({ id: 'b', staende: stand(5000), pause: { ab: 40, jahre: 2, beitrag: 10 } }));
   p.simulationen = [{ ...leereSimulation('A'), name: 'Mehr sparen', ich: { inflation: 3 }, vorsorgen: { d: { sparrate: 500 }, b: { aus: true } }, dazu: [neuesDepot({ id: 'x' })] }];
-  p.entnahmen = [neueEntnahme(1), neueEntnahme(2, { art: 'fest', boerse: 'crash' })];
+  p.entnahmen = [neueEntnahme(1), neueEntnahme(3, { art: 'fest', boerse: 'crash' })];
   p.gesetz.entwuerfe = ['est.tarif@2027']; p.einstellungen.plus = true;
   return p;
 };
