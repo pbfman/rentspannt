@@ -30,6 +30,7 @@ Was Bauplan und Konzept nicht regeln, ist hier festgehalten.
 - **Rentenwert ab 2027:** noch offen, deshalb Annahme (2,8 % bis 2040, danach 2,6 %).
 - **Rentenreform-Entwurf:** zuschaltbar. Der Abschlag stammt aus dem Referentenentwurf vom 27.11.2026, das Rentenalter aus dem Bericht der Rentenkommission. Für Entwürfe ist auch portal-sozialpolitik.de als Quelle erlaubt, für geltendes Recht nie.
 - **Geladene Werte** gelten erst nach dem Haken, auch wenn sie einen bekannten Wert nur ändern. Ein abgelehnter Rentenwert ändert nichts am Rentenbrief, denn der ist mit dem echten geschrieben.
+- **Veröffentlichen prüft sich selbst:** Der Ordner für das Webhosting muss dem Bau Datei für Datei gleichen, und jede Datei aus dem Vorrat des Service Workers muss da sein. Fehlt eine, läuft die App nicht ohne Netz.
 - **Automatik:** Bestätigt die KI-Gegenprobe einen Wert und bestehen alle Tests, trägt die Aktion ihn ein und baut die Webversion neu. Alles andere wird als Issue gemeldet.
 - **Steuerentwurf 2027:** zuschaltbar (BT-Drs. 21/8235).
 

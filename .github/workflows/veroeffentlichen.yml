@@ -25,7 +25,10 @@ jobs:
         run: |
           ziel="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"
           git clone -q --depth 1 --branch webversion "$ziel" "$RUNNER_TEMP/web" 2>/dev/null || { git init -q -b webversion "$RUNNER_TEMP/web"; git -C "$RUNNER_TEMP/web" remote add origin "$ziel"; }
-          rsync -a --delete --exclude .git dist/ "$RUNNER_TEMP/web/"
+          # --checksum: sw.js ist immer gleich groß. Nach Größe und Uhrzeit verglichen bliebe manchmal die alte Fassung liegen.
+          rsync -a --delete --checksum --exclude .git dist/ "$RUNNER_TEMP/web/"
+          diff -r --exclude .git dist "$RUNNER_TEMP/web"
+          node tools/pruefe-web.mjs "$RUNNER_TEMP/web"
           cd "$RUNNER_TEMP/web"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
