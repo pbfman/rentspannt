@@ -10,7 +10,7 @@ export function neuerPosten(art: Art, plan: Plan, heute: string, beginn = 67): V
   const stand = (betrag: number) => [{ betrag, am: heute }];
   const b = Math.max(beginn, alter + 1);
   switch (art) {
-    case 'gesetzlich': return neueGesetzliche({ rente: schaetzeRente(plan.ich.brutto, plan, heute), versicherungsjahre: Math.max(0, alter - 21), beginn: b, geschaetzt: ['rente', 'versicherungsjahre'] });
+    case 'gesetzlich': return neueGesetzliche({ rente: schaetzeRente(plan.ich.brutto, plan, heute), versicherungsjahre: Math.max(0, alter - 21), beginn, briefJahr: +heute.slice(0, 4), geschaetzt: ['rente', 'versicherungsjahre'] });
     case 'betrieblich': return neueBetriebliche({ name: `Betriebliche Altersvorsorge${nr}`, beginn: Math.min(75, Math.max(62, b)), staende: stand(5000), geschaetzt: ['eigen', 'zuschuss', 'stand', 'rentenfaktor', 'kosten'] });
     case 'avd': return neuesAvd({ beginn: Math.min(70, Math.max(65, b)) });
     case 'depot': return neuesDepot({ name: `Depot${nr}`, beginn: b, staende: stand(5000), einstand: 3750, geschaetzt: ['sparrate', 'stand', 'einstand'] });

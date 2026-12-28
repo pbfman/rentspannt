@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { istLeer } from '../daten/modell';
 import { Blaetter } from './Blaetter';
-import { Sperre } from './sperre';
+import { etwasOffen, Sperre } from './sperre';
 import { Icon, PlusMarke } from './bausteine/Basis';
 import { e10, eur, pm, r10 } from './format';
 import { platzFuerSim } from './aktionen';
@@ -118,7 +118,7 @@ function Breit({ fenster }: { fenster: number }) {
 }
 
 function Geruest() {
-  const { ui, meldung, plan, zeige } = useApp(), seite = useSeite(), fenster = useFenster();
+  const { ui, meldung, plan, zeige, blatt, setBlatt } = useApp(), seite = useSeite(), fenster = useFenster();
   const breit = fenster >= 820 && !ui.start, schmal = fenster < 1180;
   const oben: Seite = (!breit && ui.stack.at(-1)) || { p: ui.tab };
   const unter = !breit && ui.stack.length > 0;
@@ -135,10 +135,24 @@ function Geruest() {
     return () => el.removeEventListener('scroll', merke);
   }, [schluessel]);
 
-  // Zurück-Taste (Browser und Android) schließt die oberste Unterseite
-  const tiefe = useRef(0);
-  useEffect(() => { if (ui.stack.length > tiefe.current) history.pushState({ tiefe: ui.stack.length }, ''); tiefe.current = ui.stack.length; }, [ui.stack.length]);
-  useEffect(() => { const f = () => { tiefe.current = Math.max(0, tiefe.current - 1); zeige(u => ({ stack: u.stack.slice(0, -1) })); }; window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f); }, [zeige]);
+  // Zurück-Taste (Browser und Android): Beim ersten Öffnen kommt ein Eintrag in den Verlauf und bleibt dort.
+  // Zurück schließt dann das Oberste; ist nichts offen, geht es sofort weiter hinaus. So gibt es keinen Wettlauf.
+  const stand = useRef({ blatt, setBlatt, zeige, tiefe: 0 }), eintrag = useRef(false);
+  stand.current = { blatt, setBlatt, zeige, tiefe: ui.stack.length };
+  const offen = !!blatt || ui.stack.length > 0;
+  etwasOffen.jetzt = offen;
+  useEffect(() => { if (offen && !eintrag.current) { eintrag.current = true; history.pushState({ rentspannt: true }, ''); } }, [offen]);
+  useEffect(() => {
+    const f = () => {
+      if (!eintrag.current) return;
+      const s = stand.current;
+      if (!s.blatt && !s.tiefe) { eintrag.current = false; history.back(); return; }
+      if ((s.blatt ? 1 : 0) + s.tiefe > 1) history.pushState({ rentspannt: true }, ''); else eintrag.current = false;
+      if (s.blatt) s.setBlatt(null); else s.zeige(u => ({ stack: u.stack.slice(0, -1) }));
+    };
+    window.addEventListener('popstate', f);
+    return () => window.removeEventListener('popstate', f);
+  }, []);
 
   useEffect(() => { document.title = ui.start ? 'Rentspannt – dein Rentenplaner' : `${seite(oben).titel} · Rentspannt`; });
 

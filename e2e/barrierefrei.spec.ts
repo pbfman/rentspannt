@@ -1,0 +1,24 @@
+import AxeBuilder from '@axe-core/playwright';
+import { beispiel, expect, istHandy, reiter, test } from './hilfen';
+import type { Page } from '@playwright/test';
+
+for (const farbe of ['light', 'dark'] as const) test(`Barrierefreiheit nach WCAG 2.2 AA, ${farbe}`, async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ colorScheme: farbe });
+  const pruefe = async (wo: string, p: Page = page) => {
+    const r = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    expect.soft(r.violations.map(v => `${wo}: ${v.id} (${v.nodes.length}×) ${v.nodes[0]!.target} ${v.nodes[0]!.failureSummary?.split('\n')[1]?.trim()}`), wo).toEqual([]);
+  };
+  await page.goto('./'); await pruefe('Start');
+  await page.getByRole('button', { name: /Schritt für Schritt/ }).click(); await pruefe('Assistent');
+  await beispiel(page); await expect(page.getByText(/von 100 Verläufen/).first()).toBeVisible(); await pruefe('Übersicht');
+  await page.getByRole('button', { name: 'Erklärung: Woher das Geld kommt' }).click(); await pruefe('Blatt'); await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Altersvorsorgedepot mit 150 €/ }).click(); await expect(page.getByText(/reicht in \d+ von 100/).first()).toBeVisible(); await pruefe('Vergleichen');
+  if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen', exact: true }).click();
+  await pruefe('Simulation');
+  await reiter(page, 'Entnahme'); await pruefe('Entnahme');
+  await reiter(page, 'Aktuell'); await pruefe('Aktuell');
+  await page.locator('.po').filter({ hasText: 'Depot' }).first().click(); await page.getByRole('button', { name: /Weitere Angaben/ }).click(); await page.getByRole('button', { name: 'So gerechnet' }).click(); await pruefe('Detail');
+  await reiter(page, 'Mehr'); await pruefe('Mehr');
+  await page.getByRole('button', { name: 'Gesetze und neue Werte' }).click(); await pruefe('Gesetze');
+});

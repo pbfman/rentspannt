@@ -4,7 +4,7 @@ export type Meta = [label: string, einheit: string, schritt: number, min: number
 export const FELDER: Record<string, Meta> = {
   'gesetzlich.rente': ['Rente laut Rentenbrief', '€', 10, 0, 6000, 'rente'], 'gesetzlich.versicherungsjahre': ['Versicherungsjahre bis heute', 'J.', 1, 0, 50, 'vj'],
   'gesetzlich.rentenPlus': ['Rente steigt im Jahr um', '%', 0.1, 0, 6, 'anp'], 'gesetzlich.pauseAnteil': ['In dieser Zeit zählt noch', '%', 10, 0, 100, 'pauseAnteil'],
-  'gesetzlich.beginn': ['Rente ab', 'J.', 1, 60, 75, 'rentenbeginn'], 'gesetzlich.briefJahr': ['Jahr des Rentenbriefs', '', 1, 2020, 2026],
+  'gesetzlich.beginn': ['Rente ab', 'J.', 1, 60, 75, 'rentenbeginn'], 'gesetzlich.briefJahr': ['Jahr des Rentenbriefs', '', 1, 2025, 2100],
   'gesetzlich.pause.jahre': ['Zeit ohne volle Beiträge', 'J.', 1, 0, 40, 'pause'], 'gesetzlich.pause.ab': ['Beginnt mit', 'J.', 1, 16, 75],
   'betrieblich.eigen': ['Dein Anteil aus dem Gehalt', '€', 10, 0, 1500, 'eigen'], 'betrieblich.zuschuss': ['Zuschuss vom Arbeitgeber', '€', 5, 0, 1500, 'ag'],
   'betrieblich.beginn': ['Auszahlung ab', 'J.', 1, 62, 75, 'abBav'], 'betrieblich.fondsanteil': ['Fondsanteil', '%', 10, 0, 100, 'fonds'],
