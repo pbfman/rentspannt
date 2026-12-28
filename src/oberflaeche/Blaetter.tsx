@@ -9,10 +9,12 @@ import { entnahmeName, simName, stilP, stilS } from './namen';
 import { INFO } from './texte';
 import { ANDROID } from './umgebung';
 import { uebernehmeFunde } from '../daten/rentenuebersicht';
+import { LokalBlatt } from './seiten/Lokal';
 import { CsvImport, fundText } from './seiten/CsvImport';
 import { useApp, useErgebnisse, useKk } from './zustand';
 import { StandBlatt } from './seiten/Posten';
 import { allesLoeschen } from './seiten/Mehr';
+import { PasswortBlatt, Sicherung } from './seiten/Sicherung';
 import { useEntnahmeBasis } from './seiten/Entnahme';
 
 export function Blaetter() {
@@ -48,6 +50,9 @@ function Inhalt({ zu }: { zu: () => void }) {
     const ex = genau ?? plan.einstellungen.experte;
     return <Blatt titel={eintrag[0]} zu={zu}><p className="erk">{eintrag[ex ? 2 : 1]}</p><button type="button" className="kln" onClick={() => setGenau(!ex)}>{ex ? 'Einfacher erklären' : 'Genauer erklären'}</button></Blatt>;
   }
+  if (b.t === 'sicherung') return <Blatt titel="Sichern und laden" zu={zu}><Sicherung /></Blatt>;
+  if (b.t === 'passwort') return <Blatt titel="Sicherung öffnen" zu={zu}><PasswortBlatt datei={b.datei as string} /></Blatt>;
+  if (b.t === 'lokal') return <Blatt titel="Deine Zahlen bleiben hier" zu={zu}><LokalBlatt /></Blatt>;
   if (b.t === 'stand') return <Blatt titel="Stand eintragen" zu={zu}><StandBlatt id={b.k!} /></Blatt>;
   if (b.t === 'posten') {
     const z = b.k!, sim = plan.simulationen.find(s => s.id === z);
@@ -75,6 +80,7 @@ function Inhalt({ zu }: { zu: () => void }) {
       <button type="button" className="bt w v" onClick={() => { const alt = plan; aendere(p => { p.vorsorgen = p.vorsorgen.filter(x => x.id !== v.id); for (const s of p.simulationen) delete s.vorsorgen[v.id]; }); zeige(u => ({ stack: u.stack.slice(0, -1) })); zu(); melde('Gelöscht.', 'Rückgängig', () => ersetze(alt)); }}>Löschen</button></Blatt>;
   }
   if (b.t === 'alles') return <Blatt titel="Alle Daten löschen?" zu={zu}><p>Alle Eingaben, Simulationen und Szenarien auf diesem Gerät verschwinden. Ohne Sicherung lässt sich das nicht zurückholen.</p>
+    {plan.vorsorgen.length > 0 && <button type="button" className="bt v" onClick={() => setBlatt({ t: 'sicherung' })}>Vorher sichern</button>}
     <button type="button" className="bt w v" onClick={() => void allesLoeschen().then(p => { ersetze(p); zeige({ start: 'welcome', tab: 'ov', stack: [], sim: 'A', entnahme: 1, zeigS: [], zeigP: [1], offen: {} }); zu(); })}>Endgültig löschen</button></Blatt>;
   if (b.t === 'simneu') {
     const e = ergebnis('H'), d = plan.vorsorgen.find(v => v.art === 'depot'), ab = e.vollAlter;

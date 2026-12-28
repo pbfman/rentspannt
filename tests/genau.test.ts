@@ -27,6 +27,9 @@ describe('Selbstständige', () => {
 });
 
 describe('Riester', () => {
+  const mitPause = (pause?: { ab: number; jahre: number; beitrag: number }) => r(planMit({ ich: ich({ geburtsdatum: '1991-07-01', arbeitBis: 60 }), vorsorgen: [neuesRiester({ id: 'r', verwendung: 'behalten', beitrag: 100, zulageImJahr: 0, rendite: 0, kosten: 0, beginn: 67, pause })] })).posten[0]!.kapitalGarantiert;
+  it('Beitragspause: zwei Jahre ohne 100 € im Monat sind 2.400 € weniger', () => expect(mitPause() - mitPause({ ab: 45, jahre: 2, beitrag: 0 })).toBeCloseTo(2400, 6));
+  it('eine Pause nach dem Arbeitsende ändert nichts', () => expect(mitPause({ ab: 60, jahre: 3, beitrag: 0 })).toBeCloseTo(mitPause(), 6));
   it('ins AVD übertragen, ohne eigenes AVD: wächst mit 5,5 % und zahlt bis 95', () => {
     const e = r(planMit({ ich: ich(), vorsorgen: [neuesRiester({ id: 'r', verwendung: 'uebertragen', staende: stand(10000), wechselkosten: 300, beginn: 67 })] }));
     // Januar 2027 bis Dezember 2058: 32 Jahre

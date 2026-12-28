@@ -1,0 +1,83 @@
+// Sichern und Laden als Datei: für den Wechsel in einen anderen Browser und falls der Browser seinen Speicher leert.
+import { useId, useMemo, useState, useSyncExternalStore } from 'react';
+import { brauchtPasswort, exportiere, importiere } from '../../daten/austausch';
+import { fingerabdruck } from '../../daten/fingerabdruck';
+import { Icon } from '../bausteine/Basis';
+import { herunterladen } from '../datei';
+import { tag } from '../format';
+import { lies, merke } from '../sperre';
+import { ANDROID } from '../umgebung';
+import { useApp } from '../zustand';
+
+// Datum und Fingerabdruck der letzten Sicherung. Gilt für dieses Gerät und gehört nicht zum Plan.
+const GESICHERT = 'rentspannt-gesichert', hoerer = new Set<() => void>();
+const notiere = (wert: string) => { merke(GESICHERT, wert); hoerer.forEach(f => f()); };
+export const vergissSicherung = () => notiere('');
+
+function useStand() {
+  const { plan } = useApp(), roh = useSyncExternalStore(f => { hoerer.add(f); return () => { hoerer.delete(f); }; }, () => lies(GESICHERT, ''));
+  const jetzt = useMemo(() => fingerabdruck(plan), [plan]), [am, abdruck] = roh.split(' ');
+  return { am: am || null, gleich: abdruck === jetzt };
+}
+
+// Bittet den Browser, die Daten nicht von selbst wegzuräumen. Manche fragen dabei nach, deshalb nur auf einen Klick hin.
+const halteFest = () => { void navigator.storage?.persist?.().catch(() => false); };
+
+function useLaden() {
+  const { plan, heute, ersetze, zeige, setBlatt, melde } = useApp();
+  return async (text: string, passwort: string) => {
+    const neu = await importiere(text, passwort), alt = plan, vorher = lies(GESICHERT, '');
+    if (ANDROID) neu.einstellungen.plus = false;
+    ersetze(neu); notiere(`${heute} ${fingerabdruck(neu)}`); halteFest(); setBlatt(null);
+    zeige({ start: null, sim: neu.simulationen[0]!.id, entnahme: neu.entnahmen[0]!.id, zeigS: [], basis: 'H' });
+    melde('Sicherung geladen.', 'Rückgängig', () => { ersetze(alt); notiere(vorher); });
+  };
+}
+
+export function LadeKnopf() {
+  const { setBlatt } = useApp(), lade = useLaden(), [fehler, setFehler] = useState('');
+  const nimm = async (f: File | undefined) => {
+    setFehler('');
+    if (!f) return;
+    if (f.size > 2_000_000) return setFehler('Die Datei ist zu groß.');
+    try { const t = await f.text(); if (brauchtPasswort(t)) setBlatt({ t: 'passwort', datei: t }); else await lade(t, ''); }
+    catch (e) { setFehler(e instanceof Error ? e.message : 'Das hat nicht geklappt.'); }
+  };
+  return <><label className="bt v">Sicherung laden
+    <input type="file" accept="application/json,.json" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void nimm(f); }} />
+  </label>{fehler && <p className="warn" role="alert">{fehler}</p>}</>;
+}
+
+export function PasswortBlatt({ datei }: { datei: string }) {
+  const lade = useLaden(), [pw, setPw] = useState(''), [fehler, setFehler] = useState(''), id = useId();
+  return <form className="sp" onSubmit={e => { e.preventDefault(); setFehler(''); void lade(datei, pw).catch(x => setFehler(x instanceof Error ? x.message : 'Das hat nicht geklappt.')); }}>
+    <label htmlFor={id}>Diese Sicherung braucht ein Passwort</label>
+    <div className="gr"><input id={id} type="password" autoComplete="off" value={pw} onChange={e => setPw(e.target.value)} /></div>
+    {fehler && <p className="warn" role="alert">{fehler}</p>}
+    <button type="submit" className="bt h v">Öffnen</button>
+  </form>;
+}
+
+export function Sicherung() {
+  const { plan, heute, melde } = useApp(), stand = useStand(), [passwort, setPasswort] = useState(''), id = useId(), voll = plan.vorsorgen.length > 0;
+  const sichern = async () => {
+    if (!await herunterladen(`rentspannt-${heute}.json`, 'application/json', await exportiere(plan, passwort))) return;
+    notiere(`${heute} ${fingerabdruck(plan)}`); halteFest();
+    melde(passwort ? 'Verschlüsselte Sicherung gespeichert.' : 'Sicherung gespeichert.');
+  };
+  return <>
+    <p>Mit einer Sicherung kannst du {ANDROID ? 'auf ein anderes Gerät' : 'in einen anderen Browser oder auf ein anderes Gerät'} umziehen.</p>
+    {!ANDROID && <p className="s">Sie hilft auch, wenn du deine Browserdaten löschst. Safari räumt von selbst auf, wenn du länger nicht hier warst.</p>}
+    <div className="sp"><label htmlFor={id} className="s">Passwort für die Datei (freiwillig)</label><div className="gr"><input id={id} type="password" autoComplete="new-password" value={passwort} onChange={e => setPasswort(e.target.value)} /></div></div>
+    <button type="button" className="bt h v" onClick={() => void sichern()}>Als Datei sichern</button>
+    {stand.am && voll && <p className="s" role="status">Zuletzt gesichert am {tag(stand.am)}{stand.gleich ? '.' : ', seitdem geändert.'}</p>}
+    <LadeKnopf />
+    {voll && <p className="s">Das Laden ersetzt, was hier gerade eingetragen ist.</p>}
+  </>;
+}
+
+// Kleiner Knopf auf „Aktuell“: sagt ohne Mahnung, ob die Sicherung noch passt
+export function SicherKnopf() {
+  const { setBlatt } = useApp(), { am, gleich } = useStand();
+  return <button type="button" className="lokal" onClick={() => setBlatt({ t: 'sicherung' })}><Icon name="sichern" />{!am ? 'Sichern' : gleich ? `Gesichert am ${tag(am)}` : 'Änderungen sichern'}</button>;
+}

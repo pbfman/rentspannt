@@ -12,6 +12,8 @@ import { beitragVon } from '../namen';
 import { useApp, useErgebnisse, useKk, ergebnisVon, useLohnt, useSpannen } from '../zustand';
 import { Felder, useStandJetzt } from './Posten';
 import { Leer } from './Leer';
+import { LokalKnopf } from './Lokal';
+import { SicherKnopf } from './Sicherung';
 import { herunterladen } from '../datei';
 
 export function ListeAktuell({ aktiv }: { aktiv?: string }) {
@@ -20,6 +22,7 @@ export function ListeAktuell({ aktiv }: { aktiv?: string }) {
   const m = plan.ich;
   return <>
     <p className="s">Deine echte Vorsorge, so wie sie jetzt ist. Ausprobieren kannst du unter „Simulation“.</p>
+    <div className="marken"><LokalKnopf />{!!plan.vorsorgen.length && <SicherKnopf />}</div>
     {!plan.vorsorgen.length && <Leer />}
     <div>{plan.vorsorgen.map(v => <button type="button" className="po" key={v.id} aria-current={aktiv === v.id || undefined} onClick={() => gehe('detail', v.id)}>
       <i style={{ background: `var(${FARBE[v.art]})` }} />

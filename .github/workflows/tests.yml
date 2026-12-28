@@ -42,7 +42,7 @@ jobs:
       - run: docker compose up -d --build
       - run: npm ci && npx playwright install --with-deps chromium
       - name: Bedienung gegen den Container, ohne Anfragen nach außen
-        run: npx playwright test assistent uebersicht offline
+        run: npx playwright test assistent uebersicht offline lokal
         env:
           E2E_URL: http://localhost:8080/
       - run: curl -sSI http://localhost:8080/ | grep -i content-security-policy

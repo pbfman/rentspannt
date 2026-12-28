@@ -3,8 +3,9 @@ import { createHash } from 'node:crypto';
 import type { Plugin } from 'vite';
 
 export function webPlugin(werteUrl = process.env.VITE_WERTE_URL): Plugin {
-  const quellen = ["'self'", ...(werteUrl ? [new URL(werteUrl).origin] : [])].join(' ');
-  const csp = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src ${quellen}; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`;
+  // Im Hintergrund ist nur die Datei mit den Gesetzeswerten erlaubt, sonst keine Verbindung, auch nicht zum eigenen Server
+  const quellen = werteUrl ? `${werteUrl} ${werteUrl}.sig` : "'none'";
+  const csp = `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src ${quellen}; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'`;
   return {
     name: 'rentspannt-web',
     apply: (_, umgebung) => umgebung.command === 'build' && process.env.VITE_PLATTFORM !== 'android',

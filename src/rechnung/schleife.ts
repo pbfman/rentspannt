@@ -49,6 +49,7 @@ export interface Auftrag {
 }
 
 export interface PostenDetail {
+  briefWert: number;   // Rentenwert, mit dem der Rentenbrief gerechnet ist
   stand0: number; standJetzt: number; beginnPreis: number; garantiertKapital: number; einzahlungen: number; zulagen: number; kapitalBeginn: number; rentenfaktor: number; garantiert: number;
   vollBrutto: number; vollMonate: number; steuerpflichtig: number; punkteBrief: number; punkteDelta: number; rentenwert: number;
 }
@@ -63,7 +64,7 @@ export interface Lauf {
 interface DepotZustand { p: DepotPosten; d: Depot; ab: number; sparBis: number; vormerk: number; rate: number; reserve: number; reserveGefuellt: boolean; gestartet: boolean; start: number; neuRechnen: boolean }
 
 const leereZeile = (id: string): PostenJahr => ({ id, einzahlung: 0, zulage: 0, stand: 0, zufluss: 0, rendite: 0, kosten: 0, auszahlung: 0, steuerJahr: 0, pflege: 0, brutto: 0, krankenkasse: 0, steuer: 0, netto: 0 });
-const leeresDetail = (): PostenDetail => ({ stand0: 0, standJetzt: 0, beginnPreis: 0, garantiertKapital: 0, einzahlungen: 0, zulagen: 0, kapitalBeginn: 0, rentenfaktor: 0, garantiert: 0, vollBrutto: 0, vollMonate: 0, steuerpflichtig: 0, punkteBrief: 0, punkteDelta: 0, rentenwert: 0 });
+const leeresDetail = (): PostenDetail => ({ briefWert: 0, stand0: 0, standJetzt: 0, beginnPreis: 0, garantiertKapital: 0, einzahlungen: 0, zulagen: 0, kapitalBeginn: 0, rentenfaktor: 0, garantiert: 0, vollBrutto: 0, vollMonate: 0, steuerpflichtig: 0, punkteBrief: 0, punkteDelta: 0, rentenwert: 0 });
 
 export function laufe(a: Auftrag): Lauf {
   const { ich, vorsorgen, entnahme: E, heute, welt: { K, A, werte, amtlich } } = a;
@@ -300,7 +301,7 @@ export function laufe(a: Auftrag): Lauf {
     for (const s of ries) {
       const { p } = s, id = p.id, Z = zeile.get(id)!;
       if (M(j, 0, s.abm)) {
-        const m = p.verwendung === 'behalten' && !ruht(id) ? M(j, 0, Math.min(s.abm, arbeitEnde)) - pauseMonate(p, j, 0, s.abm) : 0;
+        const m = p.verwendung === 'behalten' && !ruht(id) ? M(j, 0, Math.min(s.abm, arbeitEnde)) - pauseMonate(p, j, 0, Math.min(s.abm, arbeitEnde)) : 0;
         const c = Math.max(0, m) * (p.beitrag + p.zulageImJahr / 12), r = P(p.rendite) - P(p.kosten), anteil = M(j, 0, s.abm) / 12;
         s.k = s.k * Math.pow(1 + r, anteil) + c * (1 + r * anteil / 2); s.gezahlt += c; Z.einzahlung = c; D(id).einzahlungen += c; Z.stand = s.k;
       }
@@ -592,7 +593,7 @@ export function laufe(a: Auftrag): Lauf {
         const d = D(v.id), Z = zeile.get(v.id)!;
         d.vollBrutto = Z.brutto; d.vollMonate = monate.get(v.id) ?? 0;
         d.steuerpflichtig = v.art === 'gesetzlich' && d.vollMonate ? grvSt / d.vollMonate : v.art === 'avd' && d.vollMonate ? avdSteuerpflichtig / d.vollMonate : Z.brutto;
-        if (v.art === 'gesetzlich') { d.punkteBrief = punkteBrief; d.punkteDelta = punkteDelta; d.rentenwert = K.SV.rw[j]; }
+        if (v.art === 'gesetzlich') { d.briefWert = briefWert; d.punkteBrief = punkteBrief; d.punkteDelta = punkteDelta; d.rentenwert = K.SV.rw[j]; }
       }
     }
   }

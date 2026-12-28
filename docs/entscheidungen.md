@@ -44,6 +44,10 @@ Was Bauplan und Konzept nicht regeln, ist hier festgehalten.
 - **Plus** ist in Web und Docker frei zuschaltbar. Auf Android bleibt es aus, bis es eine Play-Abrechnung gibt.
 - **Impressum-Links** zeigt die App erst, wenn beim Bauen `VITE_WEBSITE` gesetzt ist. Die Anschrift steht nicht im öffentlichen Repo.
 - **Website-Repo** ist privat, bis die Texte freigegeben sind.
+- **Zeichen „Bleibt auf diesem Gerät“** auf der Startseite, in jedem Schritt des Assistenten, unter „Aktuell“ und „Mehr“. Dahinter steht eine Probe zum Selbermachen (offline weiterrechnen) und die Liste der geladenen Dateien.
+- **Verbindungssperre:** Außer ihren eigenen Dateien darf die Seite nur die signierte Wertedatei laden. Anfragen aus dem Programm heraus (fetch, XHR) sperrt der Browser sonst auch zum eigenen Server. Nur der Service Worker holt dort die Dateien der App für den Betrieb ohne Netz. Formulare lassen sich nirgendwohin senden.
+- **Sichern und laden:** als Datei, freiwillig mit Passwort. Laden geht schon auf der Startseite, weil dort landet, wer den Browser wechselt. Der Knopf unter „Aktuell“ zeigt, ob seit der letzten Sicherung etwas geändert wurde. Datum und Kennung dafür liegen im Browser, nicht in der Sicherung. Safari löscht Daten nach sieben Nutzungstagen ohne Besuch ([WebKit](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)), darauf weist die App hin.
+- **Beitragspause bei Riester** gibt es nur bei „weiter einzahlen“. In der Pause fließen weder Beitrag noch Zulage.
 - **Android-Paketname:** `dev.broesamle.rentspannt`.
 - **Steuer, die die Auszahlung übersteigt** (große ausschüttende Depots), wird aus dem Depot bezahlt.
 

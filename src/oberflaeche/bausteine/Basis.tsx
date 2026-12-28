@@ -5,6 +5,7 @@ import type { Stil } from '../namen';
 
 const PFADE: Record<string, string> = {
   punkte: 'M5 12h.01M12 12h.01M19 12h.01', kopie: 'M9 9h11v11H9zM5 15H4V4h11v1', weg: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5', stift: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  sichern: 'M12 3v11M8 10l4 4 4-4M4 17v3h16v-3', schloss: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   reset: 'M4 5v5h5M4.5 10a8 8 0 1 1-.5 4', zu: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7',
 };
 export const Icon = ({ name, d }: { name?: string; d?: string }) => <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={d ?? PFADE[name!]} /></svg>;
