@@ -26,7 +26,7 @@ describe('Von Hand nachgerechnet', () => {
   it('weitere Einnahme: 250 €', () => expect(p('e').brutto).toBeCloseTo(250, 6));
   it('Krankenkasse: nur auf die gesetzliche Rente, die bAV liegt unter dem Freibetrag', () => {
     expect(p('b').krankenkasse).toBe(0);
-    expect(p('g').krankenkasse).toBeCloseTo(1200 * ((0.146 + 0.029 + 0.0003 * 6) / 2 + 0.036 + 0.0002 * 6), 4);   // Werte des Jahres 2032
+    expect(p('g').krankenkasse).toBeCloseTo(1200 * ((0.146 + 0.029 + 0.0003 * 5) / 2 + 0.036 + 0.0002 * 5), 4);   // fünf Jahre nach den beschlossenen Werten für 2027
   });
   it('Einkommensteuer nach Tarif, verteilt nach steuerpflichtigem Betrag', () => {
     const grv = 1200 * 12 * 0.865;                                            // Beginn 2031: 86,5 % steuerpflichtig

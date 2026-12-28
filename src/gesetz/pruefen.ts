@@ -17,7 +17,7 @@ export const BEREICHE: Record<string, [number, number]> = {
   'rente.regelalter': [65, 72], 'rente.kindererziehung': [0.05, 0.12], 'reform.abschlagLang35': [0.001, 0.01], 'reform.monateJeJahrgang': [0, 3],
   'rente.besteuerungsanteil': [0.5, 1], 'avd.zulage1': [0, 2], 'avd.zulage1Bis': [0, 2000], 'avd.zulage2': [0, 2], 'avd.foerderBis': [500, 10_000],
   'avd.mindestbeitrag': [0, 1000], 'avd.kinderzulage': [0, 2000], 'avd.hoechstbeitrag': [1000, 30_000], 'avd.auszahlungAb': [60, 70],
-  'avd.auszahlungBis': [65, 75], 'avd.planMindestens': [75, 100], 'avd.teilauszahlung': [0, 1], 'avd.kostenStandard': [0, 0.03],
+  'avd.auszahlungBis': [65, 75], 'avd.planMindestens': [75, 100], 'avd.teilauszahlung': [0, 1], 'avd.kostenStandard': [0, 0.03], 'avd.haelfteNachJahren': [0, 30], 'avd.haelfteAbAlter': [55, 70],
 };
 
 export function pruefeWert(w: Wert): string[] {
@@ -33,6 +33,9 @@ export function pruefeWert(w: Wert): string[] {
   if (w.id === 'est.tarif') {
     const p = w.wert as Record<string, number>;
     if (typeof p !== 'object' || !['gfb', 'e2', 'e3', 'e4', 'a', 'b', 'c', 'd4', 'd5'].every(k => Number.isFinite(p[k])) || !(p.gfb! < p.e2! && p.e2! < p.e3! && p.e3! < p.e4!)) f.push(`${n}: Tarif unvollständig oder unplausibel`);
+  } else if (w.id === 'rente.ertragsanteil') {
+    const e = Object.entries(typeof w.wert === 'object' ? w.wert : {}).map(([a, x]) => [Number(a), x] as const).sort((a, b) => a[0] - b[0]);
+    if (e.length < 5 || !e.every(([a, x], i) => a >= 0 && a <= 120 && x > 0 && x < 0.6 && (i === 0 || x <= e[i - 1]![1]))) f.push(`${n}: Tabelle unvollständig oder unplausibel`);
   } else {
     const b = BEREICHE[w.id];
     if (!b) f.push(`${n}: unbekannter Wert`);

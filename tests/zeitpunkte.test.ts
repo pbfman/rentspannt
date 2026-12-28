@@ -16,8 +16,8 @@ describe('Schon in Rente', () => {
     expect(e.vollAlter).toBe(75);
   });
   it('Kranken- und Pflegekasse von Hand nachgerechnet', () => {
-    // halber Beitrag (14,6 % + 2,9 %) und ganze Pflege 3,6 %, dazu die kleinen Steigerungen des Originals je Jahr
-    const j = e.jahre.find(x => x.posten[0]!.brutto === e.posten[0]!.brutto)!.jahr - 2026;
+    // halber Beitrag (14,6 % + 2,9 %) und ganze Pflege 3,6 %, dazu die kleinen Steigerungen des Originals für jedes Jahr nach 2027, dem letzten beschlossenen
+    const j = e.jahre.find(x => x.posten[0]!.brutto === e.posten[0]!.brutto)!.jahr - 2027;
     expect(e.krankenkasse).toBeCloseTo(1500 * ((0.146 + 0.029 + 0.0003 * j) / 2 + 0.036 + 0.0002 * j), 2);
   });
   it('Besteuerung nach dem Jahr des wirklichen Beginns (2017: 74 %)', () => {

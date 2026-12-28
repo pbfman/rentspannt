@@ -27,7 +27,7 @@ export interface Kern {
   avdValue(a: Avd): number;
   avdSaveYear(a: Avd, r: number, kosten: number, gefoerdert: number, ungefoerdert: number, zulage: number, zeitpunkt?: number): void;
   avdGrowPaid(a: Avd, r: number, kosten: number, gezahlt: number, t: number): void;
-  avdWithdraw(a: Avd, betrag: number): { gross: number; taxable: number };
+  avdWithdraw(a: Avd, betrag: number, halb?: boolean): { gross: number; taxable: number };
   zulageGrund(beitrag: number, avd: Kern['AVD']): number;
   simulate(I: any, A: any, opts: any): any;
   maxNet(I: any, A: any, szenario: string): number;

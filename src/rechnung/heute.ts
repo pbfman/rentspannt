@@ -2,7 +2,7 @@
 import { leereSimulation, type Ich, type Plan, type Simulation, type Vorsorge } from '../daten/modell';
 import { gueltigeWerte, wertFuer, type Wahl } from '../gesetz';
 import { lohnsteuer, sozialabgaben } from './abgaben';
-import { weltAufbauen } from './schleife';
+import { jahreswerte, weltAufbauen } from './schleife';
 
 export type Aenderung = Pick<Simulation, 'ich' | 'vorsorgen' | 'dazu'> & { name?: string };
 export interface Vorschlag { id: 'sparen' | 'weniger' | 'depot' | 'avd' | 'spaeter'; text: string; netto: number; aenderung: Aenderung }
@@ -11,7 +11,7 @@ export interface BesteAufteilung { budget: number; anzahl: number; jetzt: Auftei
 
 // Netto vom Gehalt heute, im Monatsmittel eines Jahres
 export function nettoHeute(ich: Ich, plan: Pick<Plan, 'gesetz'>, bavEigen: number, jahr: number): number {
-  const { K, A, werte } = weltAufbauen(ich, plan.gesetz), L = K.lawYear(jahr, A), voll = ich.brutto * ich.gehaelter;
+  const { K, A, werte } = weltAufbauen(ich, plan.gesetz), L = jahreswerte({ K, A, werte }, jahr), voll = ich.brutto * ich.gehaelter;
   // Entgeltumwandlung: bis 4 % der Beitragsgrenze ohne Sozialabgaben, bis 8 % ohne Steuer
   const eigen = Math.min(voll, bavEigen * 12), svFrei = Math.min(eigen, L.bbgRV * wertFuer(werte, 'bav.svfrei', jahr)), stFrei = Math.min(eigen, L.bbgRV * wertFuer(werte, 'bav.steuerfrei', jahr));
   const s = sozialabgaben(K, L, ich, werte, voll - svFrei);

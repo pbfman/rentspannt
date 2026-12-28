@@ -197,7 +197,7 @@ export function Annahmen() {
   const { plan } = useApp();
   const paket = <Pakete />;
   const satz = tabelle(gueltigeWerte(plan.gesetz), 'rv.beitragssatz'), saetze = Object.entries(satz).filter(([, x], i, a) => i === 0 || a[i - 1]![1] !== x).map(([j, x]) => `${nf(x * 100, 1)} % ab ${j}`).join(', ');
-  const rest = <><Feld pfad="H.ich.gehaltPlus" /><Feld pfad="H.ich.lohnPlus" /><Feld pfad="H.ich.rentenPlus" /><Schalter pfad="H.ich.steuergrenzenWachsen" label="Steuergrenzen wachsen mit der Inflation" />{plan.ich.kvAlter === 'gesetzlich' && <Feld pfad="H.ich.zusatzbeitrag" />}<p className="s">Rentenbeitrag laut Vorausberechnung: {saetze}.</p><Feld pfad="H.ich.avdFoerderungBis" /><Feld pfad="H.ich.kapSteuerAb" />{plan.ich.kapSteuerAb != null && <Feld pfad="H.ich.kapSteuerSatz" />}</>;
+  const rest = <><Feld pfad="H.ich.gehaltPlus" /><Feld pfad="H.ich.lohnPlus" /><Feld pfad="H.ich.rentenPlus" /><Schalter pfad="H.ich.steuergrenzenWachsen" label="Steuergrenzen wachsen mit der Inflation" />{plan.ich.kvAlter === 'gesetzlich' && <Feld pfad="H.ich.zusatzbeitrag" />}<p className="s">Rentenbeitrag laut Vorausberechnung: {saetze}. Krankenkasse und Pflege werden in der Rechnung jedes Jahr etwas teurer, um 0,03 und 0,02 Punkte.</p><Feld pfad="H.ich.avdFoerderungBis" /><Feld pfad="H.ich.kapSteuerAb" />{plan.ich.kapSteuerAb != null && <Feld pfad="H.ich.kapSteuerSatz" />}</>;
   return <>
     <div><Feld pfad="H.ich.wunsch" /><Feld pfad="H.ich.wunschAlter" /><Feld pfad="H.ich.inflation" /></div>
     {paket}

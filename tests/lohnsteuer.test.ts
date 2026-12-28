@@ -5,11 +5,11 @@ import { neuerPlan, neuesIch } from '../src/daten/modell';
 import { KEINE_WAHL } from '../src/gesetz';
 import { nettoHeute } from '../src/rechnung';
 import { lohnsteuer, sozialabgaben } from '../src/rechnung/abgaben';
-import { weltAufbauen } from '../src/rechnung/schleife';
+import { jahreswerte, weltAufbauen } from '../src/rechnung/schleife';
 
 describe('Lohnsteuer 2026 laut Finanzministerium', () => {
   it.each(B.faelle)('Steuerklasse %i, %i Kinder, %i € im Jahr', (klasse, kinder, brutto, lst, soli) => {
-    const ich = neuesIch({ steuerklasse: klasse!, kinder: kinder!, brutto: brutto! / 12 }), { K, A, werte } = weltAufbauen(ich, KEINE_WAHL), L = K.lawYear(2026, A);
+    const ich = neuesIch({ steuerklasse: klasse!, kinder: kinder!, brutto: brutto! / 12 }), { K, A, werte } = weltAufbauen(ich, KEINE_WAHL), L = jahreswerte({ K, A, werte }, 2026);
     const s = sozialabgaben(K, L, ich, werte, brutto!);
     expect(Math.abs(lohnsteuer(K, L, ich, werte, brutto!, s.pauschale) - lst! - soli!)).toBeLessThan(2);   // € im Jahr: Das Ministerium rundet Zwischenschritte auf volle Euro, bei Klasse 3, 5 und 6 doppelt
   });

@@ -853,6 +853,59 @@
    "geprueftAm": "2026-12-28",
    "erklaerung": "Zuschlag für jedes weitere Kind.",
    "erklaerungVon": "ki"
+  },
+  {
+   "id": "avd.haelfteNachJahren",
+   "jahr": 2026,
+   "wert": 12,
+   "einheit": "Jahre",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/estg/__20.html",
+   "zitat": "nach Ablauf von zwölf Jahren seit dem Vertragsabschluss ausgezahlt, ist die Hälfte des Unterschiedsbetrags anzusetzen",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "Läuft ein Vertrag mindestens zwölf Jahre, ist vom Gewinn aus eigenen Beiträgen ohne Förderung nur die Hälfte zu versteuern.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "avd.haelfteAbAlter",
+   "jahr": 2026,
+   "wert": 62,
+   "einheit": "Jahre",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/estg/__52.html",
+   "zitat": "dass die Versicherungsleistung nach Vollendung des 62. Lebensjahres des Steuerpflichtigen ausgezahlt wird",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "Die Hälfte gilt erst für Auszahlungen ab 62.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "rente.ertragsanteil",
+   "jahr": 2026,
+   "wert": {
+    "60": 0.22,
+    "61": 0.22,
+    "62": 0.21,
+    "63": 0.2,
+    "64": 0.19,
+    "65": 0.18,
+    "66": 0.18,
+    "67": 0.17,
+    "68": 0.16,
+    "69": 0.15,
+    "70": 0.15,
+    "71": 0.14,
+    "72": 0.13,
+    "73": 0.13,
+    "74": 0.12,
+    "75": 0.11
+   },
+   "einheit": "Anteil je Alter",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/estg/__22.html",
+   "zitat": "60 bis 61 22 62 21 63 20 64 19 65 bis 66 18 67 17 68 16 69 bis 70 15 71 14 72 bis 73 13 74 12 75 11",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "Bei einer lebenslangen Rente aus Beiträgen ohne Förderung ist nur dieser Teil steuerpflichtig. Er hängt vom Alter beim Beginn ab.",
+   "erklaerungVon": "ki"
   }
  ]
 }
