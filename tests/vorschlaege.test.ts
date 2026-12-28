@@ -20,7 +20,10 @@ describe('Beste Aufteilung', () => {
     expect(r.beste.netto).toBeGreaterThanOrEqual(r.nurDepot.netto);
     expect(r.nurDepot.depot).toBe(r.budget); expect(r.anzahl).toBeGreaterThan(10);
   });
-  it('rechnet wie die Tür', () => expect(r.jetzt.netto).toBeCloseTo(rechne(plan, 'aktuell', 1, HEUTE).nettoImMonat / rechne(plan, 'aktuell', 1, HEUTE).preisindex, 6));
+  it('gleichwertiger Betrag: bei gleich bleibender Auszahlung derselbe wie im ersten Rentenjahr', () => {
+    const d = planMit({ vorsorgen: [neuesDepot({ id: 'd', sparrate: 300, staende: stand(10000) })] }), e = rechne(d, 'aktuell', 1, HEUTE);
+    expect(Math.abs(besteAufteilung(d, 1, HEUTE)!.jetzt.netto / (e.nettoImMonat / e.preisindex) - 1)).toBeLessThan(0.05);   // nur die Steuer ändert sich mit den Jahren
+  });
 });
 
 describe('Netto heute', () => {

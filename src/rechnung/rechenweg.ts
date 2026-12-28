@@ -2,7 +2,7 @@
 import type { Plan } from '../daten/modell';
 import { wertFuer, type Wert } from '../gesetz';
 import type { Ergebnis, Herkunft, Schritt } from './ergebnis';
-import type { Auftrag, Lauf } from './schleife';
+import { altersText, type Auftrag, type Lauf } from './schleife';
 
 const de = (x: number, d = 0) => (Math.abs(x) < 1e-9 ? 0 : x).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
 
@@ -25,7 +25,7 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
       eingabe(R.art === 'laeuft' ? 'Heutige Bruttorente' : 'Rente laut Rentenbrief', roh(v.rente), 'rente');
       plus('Rentenpunkte laut Brief', de(d.punkteBrief, 2), `${roh(v.rente)} ÷ Rentenwert des Briefs`, 'gerechnet', { quelle: gesetz('rentenwert').quelle });
       if (Math.abs(d.punkteDelta) > 0.005) plus('Änderung der Punkte', de(d.punkteDelta, 2), 'Pausen, Arbeitsende, Gehaltsänderungen und Entgeltumwandlung');
-      if (R.prozent) plus(R.prozent < 0 ? 'Abschlag' : 'Zuschlag', `${de(R.prozent, 1)} %`, `Beginn mit ${de(R.ab, 1)} statt ${de(R.grenzen.regel, 1)}${R.art === 'lang45' ? ', 45 Versicherungsjahre' : ''}`, 'gesetz', G(R.prozent < 0 ? 'rente.abschlagMonat' : 'rente.zuschlagMonat'));
+      if (R.prozent) plus(R.prozent < 0 ? 'Abschlag' : 'Zuschlag', `${de(R.prozent, 1)} %`, `${Math.round(Math.abs(R.ab - R.grenzen.regel) * 12)} Monate ${R.prozent < 0 ? 'früher' : 'später'} als mit ${altersText(R.grenzen.regel)}`, 'gesetz', G(R.prozent > 0 ? 'rente.zuschlagMonat' : R.art === 'lang35' && R.grenzen.abschlagLang35 !== R.grenzen.abschlag ? 'reform.abschlagLang35' : 'rente.abschlagMonat'));
       plus(`Rentenwert ${jahr}`, g(d.rentenwert), `${roh(wertFuer(a.welt.werte, 'rentenwert', 2026))} heute, danach mit angenommener Rentenanpassung`, 'annahme', { quelle: gesetz('rentenwert').quelle });
       plus('Rente brutto', g(p.brutto), `(${de(d.punkteBrief, 2)} + ${de(d.punkteDelta, 2)}) Punkte × ${de(1 + R.prozent / 100, 3)} × ${g(d.rentenwert)}`);
     } else if (v.art === 'betrieblich') {
@@ -44,7 +44,7 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
     } else if (v.art === 'depot') {
       eingabe('Depotwert', roh(v.staende.at(-1)?.betrag ?? 0, 0), 'stand');
       eingabe('Sparrate im Monat', roh(v.sparrate, 0), 'sparrate');
-      plus('Depot zum Beginn', g(p.kapital, 0), `${g(d.stand0, 0)} Stand + ${g(d.einzahlungen, 0)} Sparraten + Rendite nach ${de(v.kosten, 2)} % Kosten`);
+      plus('Depot zum Beginn', g(p.kapital * e.preisindex / p.kapitalIndex, 0), `${g(d.stand0, 0)} Stand + ${g(d.einzahlungen, 0)} Sparraten + Rendite nach ${de(v.kosten, 2)} % Kosten`);
       plus('Rate brutto', g(p.brutto), beschreibeEntnahme(a));
     } else if (v.art === 'riester') {
       eingabe('Riester-Guthaben', roh(v.staende.at(-1)?.betrag ?? 0, 0), 'stand');
@@ -57,8 +57,12 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
 
     if (p.krankenkasse > 0.005) {
       if (a.ich.kvAlter === 'privat') plus('Private Krankenkasse', g(-p.krankenkasse), `${roh(a.ich.pkvBeitrag, 0)} heute, abzüglich Zuschuss der Rentenversicherung`, v.geschaetzt.includes('pkvBeitrag') ? 'geschaetzt' : 'eingabe');
-      else if (v.art === 'gesetzlich') plus('Kranken- und Pflegekasse', g(-p.krankenkasse), `halber Beitrag (${prozent(wertFuer(a.welt.werte, 'kv.allgemein', jahr))} + Zusatzbeitrag) und ganze Pflege (${prozent(wertFuer(a.welt.werte, 'pv.beitragssatz', jahr))}${a.ich.kinder ? '' : ' + Zuschlag'})`, 'gesetz', G('pv.beitragssatz'));
-      else plus('Kranken- und Pflegekasse', g(-p.krankenkasse), `Krankenkasse auf den Teil über dem Freibetrag (heute ${roh(wertFuer(a.welt.werte, 'bav.freibetrag', 9999))}), Pflege auf alles`, 'gesetz', G('bav.freibetrag'));
+      else {
+        const L = a.welt.K.lawYear(jahr, a.welt.A), kv = a.welt.K.SV.kvGen + L.zus, pv = L.pv + (a.ich.kinder ? 0 : a.welt.K.SV.pvKinderlos), kinderlos = a.ich.kinder ? '' : ', mit Zuschlag für Kinderlose';
+        if (v.art === 'gesetzlich') plus('Krankenkasse', g(p.pflege - p.krankenkasse), `${g(p.brutto)} × ${prozent(kv / 2, 2)}, der halbe Beitrag`, 'gesetz', G('kv.allgemein'));
+        else plus('Krankenkasse', g(p.pflege - p.krankenkasse), `Teil über ${g(L.bez / 240)} Freibetrag × ${prozent(kv, 2)}`, 'gesetz', G('bav.freibetrag'));
+        plus('Pflegeversicherung', g(-p.pflege), `${g(p.brutto)} × ${prozent(pv, 2)}${kinderlos}`, 'gesetz', G('pv.beitragssatz'));
+      }
     } else if (v.art === 'betrieblich' && p.brutto > 0 && a.ich.kvAlter !== 'privat') plus('Kranken- und Pflegekasse', g(0), 'unter dem Freibetrag', 'gesetz', G('bav.freibetrag'));
     if (v.art === 'depot') plus('Steuer auf Gewinne', g(-p.steuer), `25 % plus Soli auf den Gewinn${v.aktienfonds ? ', 30 % davon frei' : ''}, ${roh(v.freistellung, 0)} Freibetrag`, 'gesetz', G('sparer.pauschbetrag'));
     else {

@@ -18,6 +18,8 @@ export interface Ich {
   inflation: number; gehaltPlus: number; lohnPlus: number;
   rentenPlus: number | null;            // null: 2,8 % bis 2040, danach 2,6 %
   steuergrenzenWachsen: boolean;
+  zusatzbeitrag: number | null;         // Krankenkasse in Prozent, null: Durchschnitt laut Wertedatei
+  avdFoerderungBis: number | null;      // Test: letztes Jahr mit Zulagen und Steuervorteil im AVD, null: bleibt wie im Gesetz
   kapSteuerSatz: number; kapSteuerAb: number | null;   // Test: andere Steuer auf Depotgewinne ab einem Jahr
   ereignisse: Ereignis[];
 }
@@ -97,7 +99,7 @@ export const neueId = (art: string) => `${art}-${Math.random().toString(36).slic
 export const neuesIch = (teil: Partial<Ich> = {}): Ich => ({
   geburtsdatum: '1991-01-01', kinder: 0, alterJuengstes: 5, status: 'angestellt', brutto: 4000, gehaelter: 12, arbeitszeit: 100, arbeitBis: null,
   verheiratet: false, kvAlter: 'gesetzlich', pkvBeitrag: 600, kirche: false, bundesland: '', steuerklasse: 1, wunsch: 2200, wunschAlter: 67,
-  inflation: 2, gehaltPlus: 2.5, lohnPlus: 3, rentenPlus: null, steuergrenzenWachsen: true, kapSteuerSatz: 25, kapSteuerAb: null, ereignisse: [], ...teil,
+  inflation: 2, gehaltPlus: 2.5, lohnPlus: 3, rentenPlus: null, steuergrenzenWachsen: true, zusatzbeitrag: null, avdFoerderungBis: null, kapSteuerSatz: 25, kapSteuerAb: null, ereignisse: [], ...teil,
 });
 
 const basis = (art: Art, name: string) => ({ id: neueId(art), name, beginn: 67, staende: [] as Stand[], geschaetzt: [] as string[] });

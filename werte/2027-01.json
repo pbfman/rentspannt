@@ -757,6 +757,102 @@
    "geprueftAm": "2026-12-27",
    "erklaerung": "In Sachsen zahlen Angestellte mehr Pflegebeitrag.",
    "erklaerungVon": "ki"
+  },
+  {
+   "id": "rente.kindererziehung",
+   "jahr": 2026,
+   "wert": 0.0833,
+   "einheit": "Punkte/Monat",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/sgb_6/__70.html",
+   "zitat": "Kindererziehungszeiten erhalten für jeden Kalendermonat 0,0833 Entgeltpunkte",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "So viele Rentenpunkte gibt es je Monat mit Kind unter drei Jahren.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "reform.abschlagLang35",
+   "jahr": 2028,
+   "wert": 0.004,
+   "einheit": "Anteil",
+   "status": "entwurf",
+   "quelle": "https://www.portal-sozialpolitik.de/uploads/sopo/pdf/2026/2026-11-27_RefE_Erstes_ASK_Umsetzungsgesetz.pdf",
+   "zitat": "jeweils der Faktor 0,004, wenn Versicherte nach dem 30. Juni 1965 geboren sind",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "Geplanter Abschlag je Monat für die Rente nach 35 Jahren.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "reform.monateJeJahrgang",
+   "jahr": 2028,
+   "wert": 0.6,
+   "einheit": "Monate",
+   "status": "entwurf",
+   "quelle": "https://www.bmas.de/SharedDocs/Downloads/DE/Soziales/empfehlungen-der-rentenkommission-bmas-juni-2026.pdf",
+   "zitat": "Erhöhung der Regelaltersgrenze um etwa sechs Monate alle zehn Jahre",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "So schnell soll das Rentenalter ab Jahrgang 1968 ungefähr steigen.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "lst.klasse5.grenze1",
+   "jahr": 2026,
+   "wert": 14071,
+   "einheit": "EUR/Jahr",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/estg/__39b.html",
+   "zitat": "für den 14 071 Euro übersteigenden Teil des zu versteuernden Jahresbetrags höchstens 42 Prozent",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "Rechengröße für die Lohnsteuer in den Steuerklassen V und VI.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "lst.klasse5.grenze2",
+   "jahr": 2026,
+   "wert": 34939,
+   "einheit": "EUR/Jahr",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/estg/__39b.html",
+   "zitat": "für den 34 939 Euro übersteigenden Teil des zu versteuernden Jahresbetrags 42 Prozent",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "Rechengröße für die Lohnsteuer in den Steuerklassen V und VI.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "lst.klasse5.grenze3",
+   "jahr": 2026,
+   "wert": 222260,
+   "einheit": "EUR/Jahr",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/estg/__39b.html",
+   "zitat": "für den 222 260 Euro übersteigenden Teil des zu versteuernden Jahresbetrags 45 Prozent",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "Rechengröße für die Lohnsteuer in den Steuerklassen V und VI.",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "est.alleinerziehend",
+   "jahr": 2026,
+   "wert": 4260,
+   "einheit": "EUR/Jahr",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/estg/__24b.html",
+   "zitat": "4 260 Euro",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "Dieser Betrag bleibt bei Alleinerziehenden steuerfrei (Steuerklasse II).",
+   "erklaerungVon": "ki"
+  },
+  {
+   "id": "est.alleinerziehendJeKind",
+   "jahr": 2026,
+   "wert": 240,
+   "einheit": "EUR/Jahr",
+   "status": "geltend",
+   "quelle": "https://www.gesetze-im-internet.de/estg/__24b.html",
+   "zitat": "240 Euro",
+   "geprueftAm": "2026-12-28",
+   "erklaerung": "Zuschlag für jedes weitere Kind.",
+   "erklaerungVon": "ki"
   }
  ]
 }

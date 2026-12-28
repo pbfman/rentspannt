@@ -4,13 +4,17 @@ import { schluessel, type Wert, type Wertedatei } from './format';
 export const AMTLICHE_HOSTS = ['www.gesetze-im-internet.de', 'www.recht.bund.de', 'dserver.bundestag.de', 'www.bundestag.de', 'www.bmas.de',
   'www.bundesgesundheitsministerium.de', 'www.bundesfinanzministerium.de', 'www.bundesanzeiger.de', 'www.bundesregierung.de', 'www.deutsche-rentenversicherung.de', 'www.bundesrat.de'];
 
+// Entwürfe veröffentlichen die Ministerien nicht immer dauerhaft. Für sie gilt auch diese Dokumentensammlung, sonst nie.
+export const ENTWURF_HOSTS = ['www.portal-sozialpolitik.de'];
+
 // Erlaubter Bereich je Wert, damit offensichtliche Lesefehler auffallen
 export const BEREICHE: Record<string, [number, number]> = {
   'rv.beitragsgrenze': [60_000, 200_000], 'rv.beitragsgrenze.knappschaft': [70_000, 250_000], 'kv.beitragsgrenze': [40_000, 150_000],
   'entgelt.durchschnitt': [30_000, 100_000], 'bezugsgroesse': [30_000, 100_000], 'rentenwert': [30, 80], 'rv.beitragssatz': [0.15, 0.30],
   'kv.allgemein': [0.1, 0.2], 'kv.zusatz': [0.005, 0.08], 'pv.beitragssatz': [0.02, 0.07], 'pv.kinderlos': [0, 0.02], 'pv.abschlagKind': [0, 0.01],
   'alv.beitragssatz': [0.01, 0.07], 'pv.sachsenMehr': [0, 0.02], 'bav.zuschuss': [0, 0.5], 'bav.freibetrag': [100, 500], 'bav.svfrei': [0.01, 0.1], 'bav.steuerfrei': [0.02, 0.2], 'basiszins': [-0.01, 0.1], 'sparer.pauschbetrag': [500, 5000],
-  'teilfreistellung.aktien': [0, 0.8], 'rente.abschlagMonat': [0.001, 0.01], 'rente.zuschlagMonat': [0.001, 0.01], 'rente.regelalter': [65, 72],
+  'teilfreistellung.aktien': [0, 0.8], 'rente.abschlagMonat': [0.001, 0.01], 'rente.zuschlagMonat': [0.001, 0.01], 'lst.klasse5.grenze1': [8000, 30000], 'lst.klasse5.grenze2': [20000, 60000], 'lst.klasse5.grenze3': [150000, 400000], 'est.alleinerziehend': [1000, 10000], 'est.alleinerziehendJeKind': [0, 2000],
+  'rente.regelalter': [65, 72], 'rente.kindererziehung': [0.05, 0.12], 'reform.abschlagLang35': [0.001, 0.01], 'reform.monateJeJahrgang': [0, 3],
   'rente.besteuerungsanteil': [0.5, 1], 'avd.zulage1': [0, 2], 'avd.zulage1Bis': [0, 2000], 'avd.zulage2': [0, 2], 'avd.foerderBis': [500, 10_000],
   'avd.mindestbeitrag': [0, 1000], 'avd.kinderzulage': [0, 2000], 'avd.hoechstbeitrag': [1000, 30_000], 'avd.auszahlungAb': [60, 70],
   'avd.auszahlungBis': [65, 75], 'avd.planMindestens': [75, 100], 'avd.teilauszahlung': [0, 1], 'avd.kostenStandard': [0, 0.03],
@@ -22,7 +26,7 @@ export function pruefeWert(w: Wert): string[] {
   if (!['geltend', 'beschlossen', 'entwurf', 'annahme'].includes(w.status)) f.push(`${n}: unbekannter Status`);
   let host = '';
   try { const u = new URL(w.quelle); host = u.protocol === 'https:' ? u.host : ''; } catch { /* unten gemeldet */ }
-  if (!AMTLICHE_HOSTS.includes(host)) f.push(`${n}: keine amtliche Quelle`);
+  if (!AMTLICHE_HOSTS.includes(host) && !(w.status === 'entwurf' && ENTWURF_HOSTS.includes(host))) f.push(`${n}: keine amtliche Quelle`);
   if (!w.zitat?.trim()) f.push(`${n}: Zitat fehlt`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(w.geprueftAm)) f.push(`${n}: Prüfdatum fehlt`);
   if (!w.erklaerung?.trim()) f.push(`${n}: Erklärung fehlt`);
