@@ -21,7 +21,7 @@ jobs:
       - run: node tests/referenz-pruefen.mjs
       - run: node beispiele/jahresschleife.mjs
       - run: npm test
-      - run: npm run build
+      - run: npm run build && node tools/pruefe-web.mjs dist
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
