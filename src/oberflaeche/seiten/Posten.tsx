@@ -5,6 +5,7 @@ import type { Plan, Welt } from '../../daten/modell';
 import { InfoKnopf, Mehr } from '../bausteine/Basis';
 import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
 import { STAND } from '../felder';
+import { reformAn } from '../gesetze';
 import { e10, eur, jm, monatName, nf, tag, zahl } from '../format';
 import { beitragVon } from '../namen';
 import { lies, setze } from '../pfade';
@@ -44,27 +45,34 @@ function Rentenbeginn({ z, v }: { z: string; v: Extract<Vorsorge, { art: 'gesetz
   if (!R) return <Feld pfad={`${pre}.beginn`} />;
   const G = R.grenzen, geb = lies(plan, `${z}.ich.geburtsdatum`) as string;
   if (R.art === 'laeuft') return <Feld pfad={`${pre}.beginn`} hinweis="Die Rente läuft schon. Der Betrag oben ist deine heutige Rente vor Abzügen." />;
-  const text = !R.geht ? `Mit ${nf(R.versicherungsjahre)} Versicherungsjahren geht das nicht. Wir rechnen ab ${nf(R.ab, 1)}.` : R.prozent < -0.01 ? `${nf(-R.prozent, 1)} % Abschlag, für immer` : R.prozent > 0.01 ? `${nf(R.prozent, 1)} % Zuschlag, für immer` : R.art === 'lang45' ? 'ohne Abschlag dank 45 Jahren' : 'ohne Abschlag';
+  const text = !R.geht ? `Mit ${nf(R.versicherungsjahre)} Versicherungsjahren geht das nicht. Wir rechnen ab ${jm(R.ab)}.` : R.prozent < -0.01 ? `${nf(-R.prozent, 1)} % Abschlag, für immer` : R.prozent > 0.01 ? `${nf(R.prozent, 1)} % Zuschlag, für immer` : R.art === 'lang45' ? 'ohne Abschlag dank 45 Jahren' : 'ohne Abschlag';
   const moeglichkeiten = () => {
-    const ce = (x: number) => Math.ceil(x - 1e-9);
+    const voll = (x: number) => Math.round(x * 12) / 12;
     const liste: { alter: number; titel: string; unten: (p: number) => string }[] = [];
     const prozent = (q: number) => (q < -0.01 ? `${nf(-q, 1)} % weniger, für immer` : q > 0.01 ? `${nf(q, 1)} % mehr, für immer` : 'ohne Abschlag');
-    liste.push({ alter: ce(G.regel), titel: `Mit ${jm(G.regel)}, ganz regulär`, unten: () => `volle Rente, ab ${monatName(beginnMonat(geb, G.regel))}` });
-    if (ce(G.lang45) < ce(G.regel)) liste.push({ alter: ce(G.lang45), titel: `Mit ${jm(G.lang45)} nach 45 Versicherungsjahren`, unten: () => 'ohne Abschlag' });
-    liste.push({ alter: ce(G.lang35), titel: `Mit ${jm(G.lang35)} nach 35 Versicherungsjahren`, unten: prozent });
-    if (v.schwerbehindert) liste.push({ alter: ce(G.sb), titel: `Mit ${jm(G.sb)} bei Schwerbehinderung`, unten: prozent });
+    liste.push({ alter: voll(G.regel), titel: `Mit ${jm(G.regel)}, ganz regulär`, unten: p => `${p < -0.01 ? prozent(p) : 'volle Rente'}, ab ${monatName(beginnMonat(geb, G.regel))}` });
+    if (G.lang45 < G.regel) liste.push({ alter: voll(G.lang45), titel: `Mit ${jm(G.lang45)} nach 45 Versicherungsjahren`, unten: () => 'ohne Abschlag' });
+    liste.push({ alter: voll(G.lang35), titel: `Mit ${jm(G.lang35)} nach 35 Versicherungsjahren`, unten: prozent });
+    if (v.schwerbehindert) liste.push({ alter: voll(G.sb), titel: `Mit ${jm(G.sb)} bei Schwerbehinderung`, unten: prozent });
     liste.push({ alter: 70, titel: 'Mit 70, also später', unten: prozent });
     return <>
       <div className="op">{liste.filter(o => o.alter >= e.alterHeute).map(o => {
         const probe = structuredClone(plan); setze(probe, `${pre}.beginn`, o.alter);
         const k = ergebnisVonProbe(probe, z, heute), ok = k.rente!.geht, x = k.posten.find(p => p.id === v.id)!.netto;
-        return <button type="button" key={o.titel} aria-pressed={v.beginn === o.alter} disabled={!ok} onClick={() => aendere(p => setze(p, `${pre}.beginn`, o.alter))}>
+        return <button type="button" key={o.titel} aria-pressed={Math.abs(v.beginn - o.alter) < 0.01} disabled={!ok} onClick={() => aendere(p => setze(p, `${pre}.beginn`, o.alter))}>
           <span><b>{o.titel}</b><br /><span className="s">{ok ? o.unten(k.rente!.prozent) : 'Dafür fehlen dir Versicherungsjahre'}</span></span><b>{ok ? e10(kk(x, k.preisindex)) : '–'}</b></button>;
       })}</div>
-      <p className="s">Beträge netto im Monat.{+geb.slice(0, 4) >= 1968 && <> Für deinen Jahrgang sind höhere Altersgrenzen geplant, aber noch nicht beschlossen. <button type="button" className="kln" style={{ padding: 0, minHeight: 0, fontSize: 13, textDecoration: 'underline' }} onClick={() => zeige(u => ({ stack: [...u.stack, { p: 'neu' }] }))}>Ansehen</button></>}</p>
+      <p className="s">Beträge netto im Monat.{+geb.slice(0, 4) >= 1968 && !reformAn(plan) && <> Für deinen Jahrgang sind höhere Altersgrenzen geplant, aber noch nicht beschlossen. <button type="button" className="kln" style={{ padding: 0, minHeight: 0, fontSize: 13, textDecoration: 'underline' }} onClick={() => zeige(u => ({ stack: [...u.stack, { p: 'neu' }] }))}>Ansehen</button></>}</p>
     </>;
   };
   return <><Feld pfad={`${pre}.beginn`} hinweis={text} /><Mehr k={(z === 'H' ? 'mo' : 'smo') + v.id} titel="Welche Möglichkeiten habe ich?">{moeglichkeiten}</Mehr></>;
+}
+
+// Bisherige Rendite aus Beginn, Beiträgen und letztem Stand. Steht neben der Annahme, wird aber nie übernommen.
+function Bisher({ v }: { v: Vorsorge }) {
+  const s = v.staende.at(-1), seit = 'seit' in v ? v.seit : null, r = s && seit ? bisherigeRendite(beitragVon(v), monateZwischen(seit, s.am), s.betrag) : null;
+  if (r == null) return null;
+  return <p className="kl">Bisher rund <b>{nf(r * 100, 1)} % im Jahr</b>. <span className="s">Geschätzt aus gleichmäßigen Beiträgen seit {tag(seit!)}, Kosten schon abgezogen. Keine Prognose.</span></p>;
 }
 
 const ergebnisVonProbe = (p: Plan, z: string, heute: string) => rechne(p, z === 'H' ? 'aktuell' : (z as Welt), 1, heute);
@@ -73,20 +81,21 @@ export function Felder({ z, v }: { z: string; v: Vorsorge }) {
   const { plan } = useApp(), ergebnis = useErgebnisse();
   const pre = `${z}.post.${v.id}`, H = z === 'H';
   const F = (...namen: string[]) => namen.map(f => <Feld key={f} pfad={`${pre}.${f}`} />);
+  const kind = (lies(plan, `${z}.ich.kinder`) as number) > 0;
   let oben: React.ReactNode, unten: React.ReactNode = null, n = 0;
   if (v.art === 'gesetzlich') {
     oben = <>{F('rente')}<Rentenbeginn z={z} v={v} /></>;
-    unten = <>{F('versicherungsjahre', 'rentenPlus')}<Pause pre={pre} v={v} /><Schalter pfad={`${pre}.schwerbehindert`} label="Schwerbehinderung (Grad 50 oder mehr)" />{H && F('briefJahr')}</>; n = H ? 5 : 4;
+    unten = <>{F('versicherungsjahre', 'rentenPlus')}<Pause pre={pre} v={v} /><Schalter pfad={`${pre}.schwerbehindert`} label="Schwerbehinderung (Grad 50 oder mehr)" />{H && F('briefJahr')}{kind && <Wahl pfad={`${pre}.erziehungszeiten`} label="Kindererziehungszeiten" info="kez" liste={[['anderer', 'beim anderen Elternteil'], ['ich', 'bei mir']]} />}</>; n = (H ? 5 : 4) + (kind ? 1 : 0);
   } else if (v.art === 'betrieblich') {
     oben = <><StandZeile z={z} v={v} />{F('eigen', 'zuschuss')}<p className="kl">Zusammen fließen <b>{eur(v.eigen + v.zuschuss)}</b> im Monat in den Vertrag.</p>{F('beginn')}</>;
-    unten = <><Wahl pfad={`${pre}.auszahlung`} label="Auszahlung als" liste={[['rente', 'Rente'], ['kapital', 'Einmalbetrag']]} />{F('rentenfaktor', 'rentenfaktorGarantiert', 'garantie', 'fondsanteil', 'renditeFonds', 'renditeRest', 'kosten', 'dynamik')}<Pause pre={pre} v={v} />{H && <Datum pfad={`${pre}.seit`} label="Vertrag läuft seit" />}</>; n = H ? 11 : 10;
+    unten = <><Wahl pfad={`${pre}.auszahlung`} label="Auszahlung als" liste={[['rente', 'Rente'], ['kapital', 'Einmalbetrag']]} />{F('rentenfaktor', 'rentenfaktorGarantiert', 'garantie', 'fondsanteil', 'renditeFonds', 'renditeRest', 'kosten')}{H && <Bisher v={v} />}{F('dynamik')}<Pause pre={pre} v={v} />{H && <Datum pfad={`${pre}.seit`} label="Vertrag läuft seit" />}</>; n = H ? 11 : 10;
   } else if (v.art === 'depot') {
     oben = <><StandZeile z={z} v={v} />{F('sparrate', 'beginn')}</>;
-    unten = <>{F('dynamik', 'rendite', 'kosten')}{H && <Sparplaene v={v} />}{F('einstand', 'sparBis', 'einmalig')}<Pause pre={pre} v={v} />{F('freistellung', 'schwankung')}<Schalter pfad={`${pre}.aktienfonds`} label="Aktienfonds" /><Schalter pfad={`${pre}.ausschuettend`} label="Ausschüttend" />{H && <Datum pfad={`${pre}.seit`} label="Gespart seit" />}</>; n = H ? 12 : 10;
+    unten = <>{F('dynamik', 'rendite', 'kosten')}{H && <Bisher v={v} />}{H && <Sparplaene v={v} />}{F('einstand', 'sparBis', 'einmalig')}<Pause pre={pre} v={v} />{F('freistellung', 'schwankung')}<Schalter pfad={`${pre}.aktienfonds`} label="Aktienfonds" /><Schalter pfad={`${pre}.ausschuettend`} label="Ausschüttend" />{H && <Datum pfad={`${pre}.seit`} label="Gespart seit" />}</>; n = H ? 12 : 10;
   } else if (v.art === 'avd') {
     const e = ergebnis(z), zulage = e.jahre.find(j => j.posten.some(p => p.id === v.id && p.zulage > 0))?.posten.find(p => p.id === v.id)?.zulage ?? 0;
     oben = <><StandZeile z={z} v={v} />{F('beitrag')}<p className="kl">Dazu kommen <b>{eur(zulage / 12)}</b> Zulage vom Staat im Monat.</p>{F('beginn')}</>;
-    unten = <><Wahl pfad={`${pre}.auszahlung`} label="Auszahlung als" liste={[['plan', 'Auszahlplan'], ['rente', 'Rente']]} />{F(v.auszahlung === 'plan' ? 'planBis' : 'rentenfaktor', 'teil', 'rendite', 'kosten')}<Wahl pfad={`${pre}.garantie`} label="Garantierte Beiträge" info="garantie" liste={[['0', '0 %'], ['80', '80 %'], ['100', '100 %']]} />{F('dynamik')}<Wahl pfad={`${pre}.erstattung`} label="Steuererstattung" liste={[['depot', 'ins Depot legen'], ['ausgeben', 'ausgeben']]} />{plan.ich.kinder > 0 && <Wahl pfad={`${pre}.kinderzulage`} label="Kinderzulage geht an" liste={[['ich', 'mich'], ['anderer', 'anderen Elternteil']]} />}<Pause pre={pre} v={v} /></>; n = plan.ich.kinder > 0 ? 10 : 9;
+    unten = <><Wahl pfad={`${pre}.auszahlung`} label="Auszahlung als" liste={[['plan', 'Auszahlplan'], ['rente', 'Rente']]} />{F(v.auszahlung === 'plan' ? 'planBis' : 'rentenfaktor', 'teil', 'rendite', 'kosten')}<Wahl pfad={`${pre}.garantie`} label="Garantierte Beiträge" info="garantie" liste={[['0', '0 %'], ['80', '80 %'], ['100', '100 %']]} />{F('dynamik')}<Wahl pfad={`${pre}.erstattung`} label="Steuererstattung" liste={[['depot', 'ins Depot legen'], ['ausgeben', 'ausgeben']]} />{kind && <Wahl pfad={`${pre}.kinderzulage`} label="Kinderzulage geht an" liste={[['ich', 'mich'], ['anderer', 'anderen Elternteil']]} />}<Pause pre={pre} v={v} /></>; n = kind ? 10 : 9;
   } else if (v.art === 'riester') {
     const r = v as Riester;
     oben = <><StandZeile z={z} v={v} /><Wahl pfad={`${pre}.verwendung`} label="Was damit passieren soll" liste={[['behalten', 'weiter einzahlen'], ['ruhen', 'ruhen lassen'], ['uebertragen', 'ins AVD übertragen']]} />

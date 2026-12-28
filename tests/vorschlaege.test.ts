@@ -28,7 +28,7 @@ describe('Beste Aufteilung', () => {
 
 describe('Netto heute', () => {
   it('liegt für 4.200 € brutto plausibel zwischen 2.500 und 3.000 €', () => {
-    const n = nettoHeute(neuesIch({ brutto: 4200 }), { gesetz: { ...KEINE_WAHL, protokoll: [], suche: 'aus', zuletztGesucht: null } });
+    const n = nettoHeute(neuesIch({ brutto: 4200 }), { gesetz: { ...KEINE_WAHL, protokoll: [], suche: 'aus', zuletztGesucht: null } }, 0, 2027);
     expect(n).toBeGreaterThan(2500); expect(n).toBeLessThan(3000);
   });
 });

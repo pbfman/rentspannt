@@ -9,7 +9,7 @@ import { grenzen, rentenart, type Grenzen, type Reform } from './rente';
 import { alterAm, beginnMonat, monateZwischen, monatVon, teile } from './zeit';
 import type { Einmalig, Jahr, PostenJahr, Rente } from './ergebnis';
 
-export interface Welt0 { K: Kern; A: Record<string, unknown> & { inflation: number }; werte: Map<string, Wert> }
+export interface Welt0 { K: Kern; A: Record<string, unknown> & { inflation: number }; werte: Map<string, Wert>; amtlich: Map<string, Wert> }
 
 const P = (prozent: number) => prozent / 100;
 export const LETZTES_JAHR = 2140;
@@ -22,7 +22,8 @@ export function weltAufbauen(ich: Ich, wahl: Wahl, originalRenten = false): Welt
     const letztes = Math.max(...Object.keys(K.SV.rw).map(Number));
     for (let j = letztes + 1; j <= LETZTES_JAHR; j++) K.SV.rw[j] = K.SV.rw[j - 1] * (1 + P(ich.rentenPlus ?? (j <= 2040 ? 2.8 : 2.6)));
   }
-  return { K, A, werte };
+  // Was wirklich galt, auch wenn jemand einen Wert abgelehnt hat: Mit diesem Rentenwert ist der Rentenbrief geschrieben
+  return { K, A, werte, amtlich: wahl.abgelehnt.length ? gueltigeWerte({ ...wahl, abgelehnt: [] }) : werte };
 }
 
 // Altersgrenzen nach geltendem Recht oder, wenn zugeschaltet, nach dem Entwurf der Rentenreform
@@ -46,7 +47,7 @@ export interface PostenDetail {
 
 export interface Lauf {
   jahre: Jahr[]; einmalig: Einmalig[]; rente: Rente | null; detail: Map<string, PostenDetail>;
-  vollIndex: number; arbeitBis: number; alterHeute: number; hinweise: string[];
+  avdAb: number | null; vollIndex: number; arbeitBis: number; alterHeute: number; hinweise: string[];
   entnahme: { aufEinmal: { brutto: number; steuer: number; netto: number }; ab: number; kapital: number; preisindex: number; leerAlter: number | null; bis: number; verlauf: { alter: number; stand: number; preisindex: number }[] } | null;
   steuerVoll: { zvE: number; steuer: number; kassenbeitragRente: number };
 }
@@ -57,7 +58,7 @@ const leereZeile = (id: string): PostenJahr => ({ id, einzahlung: 0, zulage: 0, 
 const leeresDetail = (): PostenDetail => ({ stand0: 0, beginnPreis: 0, garantiertKapital: 0, einzahlungen: 0, zulagen: 0, kapitalBeginn: 0, rentenfaktor: 0, garantiert: 0, vollBrutto: 0, vollMonate: 0, steuerpflichtig: 0, punkteBrief: 0, punkteDelta: 0, rentenwert: 0 });
 
 export function laufe(a: Auftrag): Lauf {
-  const { ich, vorsorgen, entnahme: E, heute, welt: { K, A, werte } } = a;
+  const { ich, vorsorgen, entnahme: E, heute, welt: { K, A, werte, amtlich } } = a;
   const h = teile(heute), basisJahr = h.jahr, start = monatVon(heute) + 1, startJahr = Math.floor(start / 12);
   const geb = teile(ich.geburtsdatum), alterHeute = alterAm(ich.geburtsdatum, heute), ab = (alter: number) => beginnMonat(ich.geburtsdatum, alter);
   const inf = A.inflation, preisVon = (j: number) => Math.pow(1 + inf, j - basisJahr);
@@ -100,9 +101,12 @@ export function laufe(a: Auftrag): Lauf {
     rente = { ...r, ab: alter, wunsch, versicherungsjahre: jahreBis(alter), punkte: 0, grenzen: g0 };
   }
   const grvAb = rente ? ab(rente.ab) : Infinity;
+  // Das AVD zahlt frühestens mit 65 aus, früher nur zusammen mit der gesetzlichen Rente (§ 1 Abs. 1 Nr. 2 AltZertG)
+  const avdAlter = (beginn: number) => Math.max(beginn, alterHeute, Math.min(K.AVD.payMin, rente?.ab ?? K.AVD.payMin));
+  if (avdP && avdAlter(avdP.beginn) > Math.max(avdP.beginn, alterHeute)) hinweise.push(`Das Altersvorsorgedepot zahlt frühestens ab ${altersText(avdAlter(avdP.beginn))} aus. So ist es gerechnet.`);
 
   // ── Beginn je Vorsorge und Ende der Arbeit ──
-  const beginnVon = (v: Vorsorge) => (v.art === 'gesetzlich' ? grvAb : v.art === 'depot' ? ab(Math.max(E.ab ?? v.beginn, alterHeute)) : ab(Math.max(v.beginn, alterHeute)));
+  const beginnVon = (v: Vorsorge) => (v.art === 'gesetzlich' ? grvAb : v.art === 'avd' ? ab(avdAlter(v.beginn)) : v.art === 'depot' ? ab(Math.max(E.ab ?? v.beginn, alterHeute)) : ab(Math.max(v.beginn, alterHeute)));
   const ersterBeginn = vorsorgen.length ? Math.min(...vorsorgen.map(beginnVon)) : ab(67);
   const arbeitEnde = ich.arbeitBis != null ? ab(ich.arbeitBis) : Number.isFinite(grvAb) ? grvAb : ersterBeginn;
 
@@ -126,7 +130,7 @@ export function laufe(a: Auftrag): Lauf {
     for (const r of uebertrag) { const v = Math.max(0, riesterStand(r) - r.wechselkosten); avd.fv += v; avdGezahlt += v; }
     D(avdPosten.id).stand0 = avd.fv;
   }
-  const avdAb = avdPosten ? ab(Math.max(avdPosten.beginn, alterHeute)) : Infinity;
+  const avdAb = avdPosten ? ab(avdAlter(avdPosten.beginn)) : Infinity;
   const ries = riester.filter(r => r.verwendung !== 'uebertragen').map(p => { const k = riesterStand(p); D(p.id).stand0 = k; return { p, abm: beginnVon(p), k, gezahlt: Math.max(k, p.eingezahlt), rente: 0 }; });
 
   const dep: DepotZustand[] = depots.map(p => {
@@ -160,7 +164,7 @@ export function laufe(a: Auftrag): Lauf {
   const eigenSumme = bavs.reduce((s, p) => s + p.eigen, 0);
   const refPunkte = punkteJeMonat(a.referenz.brutto, a.referenz.gehaelter, a.referenz.eigen);
   // Der Brief nennt Beträge mit dem Rentenwert seiner Zeit. Angenommene künftige Rentenwerte zählen hier nie.
-  const punkteBrief = grv ? grv.rente / wertFuer(werte, 'rentenwert', laeuftSchon ? basisJahr : Math.min(grv.briefJahr, basisJahr)) : 0;
+  const punkteBrief = grv ? grv.rente / wertFuer(amtlich, 'rentenwert', laeuftSchon ? basisJahr : Math.min(grv.briefJahr, basisJahr)) : 0;
   let punkteDelta = 0;
   const zfRente = rente ? 1 + rente.prozent / 100 : 1;
   // Der Rentenfreibetrag steht seit dem Jahr nach dem Beginn fest. Bei laufender Rente kennen wir nur den heutigen Betrag.
@@ -309,7 +313,7 @@ export function laufe(a: Auftrag): Lauf {
         if (p.auszahlung === 'rente') {
           const rest = K.avdValue(avd);
           avdRenteAnteil = rest ? (avd.fv + Math.max(0, avd.uv - avd.uCost)) / rest : 1;
-          avdRente = rest / 1e4 * p.rentenfaktor * (1 + 0.03 * (Math.max(p.beginn, alterHeute) - 67));
+          avdRente = rest / 1e4 * p.rentenfaktor * (1 + 0.03 * (avdAlter(p.beginn) - 67));
           D(id).rentenfaktor = p.rentenfaktor; Z.auszahlung += rest; avd.fv = 0; avd.uv = 0; avd.uCost = 0;
         }
       }
@@ -558,7 +562,7 @@ export function laufe(a: Auftrag): Lauf {
   if (avdP && avdP.erstattung === 'depot' && avdP.beitrag > 0 && !depots.length) hinweise.push('Der Steuervorteil aus dem Altersvorsorgedepot zählt nicht mit, weil du kein Depot eingetragen hast.');
   if (ich.status === 'selbst' && grv && !laeuftSchon) hinweise.push('Als selbstständig gerechnet: Es kommen keine Rentenpunkte mehr dazu.');
   return {
-    jahre, einmalig, rente, detail, alterHeute, hinweise, steuerVoll,
+    avdAb: avdPosten ? avdAlter(avdPosten.beginn) : null, jahre, einmalig, rente, detail, alterHeute, hinweise, steuerVoll,
     vollIndex: Math.max(0, jahre.findIndex(x => x.jahr === vollJahr)),
     arbeitBis: ich.arbeitBis ?? (rente ? rente.ab : Math.floor((arbeitEnde - monatVon(ich.geburtsdatum)) / 12)),
     entnahme: dep.length ? { aufEinmal: { brutto: einmalBrutto, steuer: einmalSteuer, netto: einmalBrutto - einmalSteuer }, ab: entAbAlter, kapital: entKapital, preisindex: entPreis, leerAlter: entLeer, bis: E.bis, verlauf } : null,

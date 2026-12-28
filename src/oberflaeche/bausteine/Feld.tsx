@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { alterAm } from '../../rechnung';
-import { FELDER, type Meta } from '../felder';
-import { nf, zahl } from '../format';
+import type { Plan } from '../../daten/modell';
+import { alterAm, wertHeute } from '../../rechnung';
+import { FELDER, JAHRESZAHL, NULLBAR, startwert, type Meta } from '../felder';
+import { dauer, nf, zahl } from '../format';
 import { lies, setze } from '../pfade';
 import { useApp, useErgebnisse } from '../zustand';
 import { Eingabe, InfoKnopf } from './Basis';
@@ -28,12 +29,17 @@ function useFeld(pfad: string) {
     else if (z === 'P' && feld === 'ab') { wert = ergebnis('H', +t[1]!).entnahme?.ab ?? 67; auto = 'wie beim Depot'; }
     else if (z === 'P' && feld === 'rendite') { wert = (plan.vorsorgen.find(v => v.art === 'depot') as { rendite?: number } | undefined)?.rendite ?? 6; auto = 'wie beim Depot'; }
     else if (feld === 'bis') { wert = 95; auto = 'lebenslang'; }
+    else if (feld === 'zusatzbeitrag') { wert = Math.round(wertHeute('kv.zusatz', plan, heute) * 1e4) / 100; auto = 'Durchschnitt aller Kassen'; }
+    else if (feld === 'avdFoerderungBis') { wert = +heute.slice(0, 4) + 30; auto = 'bleibt wie im Gesetz'; }
     else if (feld === 'kapSteuerAb') { wert = 2027; auto = 'nicht geändert'; }
     else wert = 0;
   }
   let [min, max] = [meta[3], meta[4]];
   const alter = alterAm(plan.ich.geburtsdatum, heute);
   if (feld === 'briefJahr') max = +heute.slice(0, 4);
+  else if (feld === 'freistellung') max = plan.ich.verheiratet ? 2000 : 1000;
+  // Das AVD beginnt mit 65, früher nur zusammen mit der gesetzlichen Rente
+  else if (art === 'avd' && feld === 'beginn') { min = Math.max(alter, Math.min(meta[3], Math.ceil(ergebnis(z).rente?.ab ?? meta[3]))); max = Math.max(max, min); }
   // Eine gesetzliche Rente kann schon laufen, ihr Beginn darf deshalb in der Vergangenheit liegen
   else if (art === 'gesetzlich' && feld === 'beginn') min = meta[3];
   else if (['beginn', 'pause.ab', 'arbeitBis', 'sparBis'].includes(feld) || (z === 'P' && feld === 'ab')) { min = Math.max(min, Math.min(alter, 90)); max = Math.max(max, min); }
@@ -42,20 +48,23 @@ function useFeld(pfad: string) {
     // Eine neue Pause beginnt nie in der Vergangenheit
     if (feld === 'pause.jahre' && w) { const ab = pfad.replace(/jahre$/, 'ab'), x = lies(p, ab) as number | undefined; if (x == null || x < alter) setze(p, ab, Math.max(alter + 1, x ?? 40)); }
   });
-  const stufe = (d: number) => setzen(Math.min(max, Math.max(min, Math.round(((wert ?? 0) + meta[2] * d) * 1000) / 1000)));
+  // Ein krummes Alter (66 Jahre und 10 Monate) springt zuerst auf das nächste volle Jahr
+  const naechster = (d: number) => (einheitJahre && !Number.isInteger(wert) ? (d > 0 ? Math.ceil(wert!) : Math.floor(wert!)) : (wert ?? 0) + meta[2] * d);
+  const einheitJahre = meta[1] === 'J.', stufe = (d: number) => setzen(Math.min(max, Math.max(min, Math.round(naechster(d) * 1000) / 1000)));
   return { z, art, feld, meta, wert: wert as number, auto, min, max, setzen, stufe };
 }
 
 export function Feld({ pfad, hinweis, label }: { pfad: string; hinweis?: ReactNode; label?: string }) {
   const { plan } = useApp();
-  const { z, feld, meta, wert, auto, min, max, setzen, stufe } = useFeld(pfad);
+  const { z, art, feld, meta, wert, auto, min, max, setzen, stufe } = useFeld(pfad);
   const [la, einheit, , , , info] = meta, text = label ?? la, id = idVon(pfad);
-  const nullbar = ['arbeitBis', 'sparBis', 'rentenPlus', 'kapSteuerAb'].includes(feld) || (z === 'P' && (feld === 'ab' || feld === 'rendite'));
+  const nullbar = NULLBAR.includes(feld) || (z === 'P' && (feld === 'ab' || feld === 'rendite'));
   const roh = lies(plan, pfad);
   const aktuell = z !== 'H' && z !== 'P' ? lies(plan, `H${pfad.slice(z.length)}`) : undefined;
   const neu = z !== 'H' && z !== 'P' && JSON.stringify(aktuell ?? null) !== JSON.stringify(roh ?? null);
   const t = pfad.split('.');
   const geschaetzt = z === 'H' && t[1] === 'post' && plan.vorsorgen.find(v => v.id === t[2])?.geschaetzt.includes(t[3]!);
+  const standard = z === 'H' || z === 'P' ? startwert(art, feld) : undefined, krumm = einheit === 'J.' && !Number.isInteger(wert);
   return (
     <div className={`fe${neu ? ' neu' : ''}`}>
       <span className="la">
@@ -63,10 +72,12 @@ export function Feld({ pfad, hinweis, label }: { pfad: string; hinweis?: ReactNo
         {geschaetzt && <span className="tag">geschätzt</span>}
         {neu && <small className="neu">Aktuell {aktuell == null ? 'automatisch' : `${nf(aktuell as number, 2)} ${einheit}`}</small>}
         {nullbar && roh != null ? <small><button type="button" onClick={() => setzen(null)}>wieder automatisch</button></small> : (auto || hinweis) && <small>{auto || hinweis}</small>}
+        {krumm && <small>das sind {dauer(wert)}</small>}
+        {standard != null && !geschaetzt && (wert !== standard ? <small><button type="button" aria-label={`${text} zurück auf ${nf(standard, 2)} ${einheit}`} onClick={() => setzen(standard)}>zurück auf {nf(standard, 2)} {einheit}</button></small> : plan.einstellungen.experte && <small>Startwert</small>)}
       </span>
       <span className="st">
         <button type="button" onClick={() => stufe(-1)} aria-label={`${text} weniger`}>−</button>
-        <Eingabe id={id} aria-label={text} inputMode="decimal" autoComplete="off" wert={feld === 'briefJahr' || feld === 'kapSteuerAb' ? String(wert) : nf(wert, 2).replace('−', '-')} fertig={s => { const x = zahl(s, min, max); if (x != null) setzen(x); }} />
+        <Eingabe id={id} aria-label={text} inputMode="decimal" autoComplete="off" wert={JAHRESZAHL.includes(feld) ? String(wert) : nf(wert, 2).replace('−', '-')} fertig={s => { const x = zahl(s, min, max); if (x != null) setzen(x); }} />
         <em>{einheit}</em>
         <button type="button" onClick={() => stufe(1)} aria-label={`${text} mehr`}>+</button>
       </span>
@@ -87,12 +98,12 @@ export function Wahl({ pfad, label, liste, info }: { pfad: string; label: string
   );
 }
 
-export function Schalter({ pfad, label, info }: { pfad: string; label: string; info?: string }) {
+export function Schalter({ pfad, label, info, dabei }: { pfad: string; label: string; info?: string; dabei?: (p: Plan, an: boolean) => void }) {
   const { plan, aendere } = useApp(), an = !!lies(plan, pfad);
   return (
     <div className="fe">
       <span className="la"><span>{label}</span><InfoKnopf k={info} /></span>
-      <button type="button" className="sc2" role="switch" aria-checked={an} aria-label={label} onClick={() => aendere(p => setze(p, pfad, !an))} />
+      <button type="button" className="sc2" role="switch" aria-checked={an} aria-label={label} onClick={() => aendere(p => { setze(p, pfad, !an); dabei?.(p, !an); })} />
     </div>
   );
 }

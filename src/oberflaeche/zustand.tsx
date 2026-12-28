@@ -5,8 +5,8 @@ import { ablage, ladePlan } from '../daten/speicher';
 import { ANDROID } from './umgebung';
 import { migriere } from '../daten/migration';
 import { heuteIso, rechne, type Ergebnis, type Spanne } from '../rechnung';
-import { besteImHintergrund, verlaeufe, vorschlaegeImHintergrund } from '../rechnung/hintergrund';
-import type { BesteAufteilung, Vorschlag } from '../rechnung';
+import { besteImHintergrund, lohntImHintergrund, verlaeufe, vorschlaegeImHintergrund } from '../rechnung/hintergrund';
+import type { BesteAufteilung, Lohnt, Vorschlag } from '../rechnung';
 
 export type Tab = 'ov' | 'sim' | 'ent' | 'vor' | 'mehr';
 export interface Seite { p: string; x?: string }
@@ -110,6 +110,7 @@ export function useSpannen(welten: string[], entnahme: number): Record<string, S
   return useLangsam(async () => Object.fromEntries(await Promise.all(welten.map(async z => [z, await verlaeufe(plan, z === 'H' ? 'aktuell' : (z as Welt), entnahme, heute)] as const))), [plan, heute, welten.join(), entnahme]) ?? {};
 }
 export const useVorschlaege = (): Vorschlag[] | null => { const { plan, heute, ui } = useApp(); return useLangsam(() => vorschlaegeImHintergrund(plan, ui.entnahme, heute), [plan, heute, ui.entnahme]); };
+export const useLohnt = (id: string): Lohnt | null => { const { plan, heute, ui } = useApp(); return useLangsam(() => lohntImHintergrund(plan, id, ui.entnahme, heute), [plan, heute, id, ui.entnahme]); };
 export const useBeste = (): BesteAufteilung | null => { const { plan, heute, ui } = useApp(); return useLangsam(() => besteImHintergrund(plan, ui.entnahme, heute), [plan, heute, ui.entnahme]); };
 
 // Betrag in der gewählten Sicht: heutige Kaufkraft oder wie später auf dem Konto

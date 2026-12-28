@@ -84,9 +84,11 @@ select,input[type=date]{width:100%;min-height:46px;border:1.5px solid var(--edge
 #root{height:100%}
 a{color:var(--link)}
 .fe input[type=text],.te select{width:168px;min-height:46px;border:1.5px solid var(--edge);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px}
-.rw td:last-child{text-align:left;padding-left:12px;color:var(--soft)}.rw td:nth-child(2){white-space:nowrap}
+.rw th:last-child{text-align:left;padding-left:12px}.rw td:last-child{text-align:left;padding-left:12px;color:var(--soft)}.rw td:nth-child(2){white-space:nowrap}.rw input{width:84px;min-height:44px;border:1.5px solid var(--edge);border-radius:9px;background:var(--bg);padding:0 8px;font-size:16px;font-weight:600;text-align:right}.rw .tx{min-height:44px}
 .tag a{color:inherit}
 .text{display:grid;gap:10px}.text h3{margin-top:6px}
 .nurlesen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 input[type=file]{display:none}
 .warn{border-left:4px solid var(--ab);padding:8px 12px;background:var(--abf);border-radius:8px}
+
+.alt{padding:48px 24px;opacity:0;animation:alt 0s 4s forwards}@keyframes alt{to{opacity:1}}

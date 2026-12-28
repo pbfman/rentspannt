@@ -60,6 +60,21 @@ describe('Jahr für Jahr', () => {
   });
 });
 
+describe('Nachvollziehbar', () => {
+  const p = planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1670 }), neueBetriebliche({ id: 'b', staende: stand(9000), auszahlung: 'kapital' }), neuesDepot({ id: 'd', sparrate: 300, staende: stand(20000), einstand: 15000 }), neuesAvd({ id: 'a' })] });
+  it('die Summe im Rechenweg geht auf den Euro auf', () => {
+    const w = r({ ...p, einstellungen: { ...p.einstellungen, kaufkraft: false } }).rechenweg;
+    for (const id of ['b', 'd', 'a']) {
+      const f = w[id]!.find(z => z.label.endsWith('zum Beginn') && z.formel.includes('Stand'))!.formel, [links, rechts] = f.split(' = ') as [string, string], z = (t: string) => Number(t.replace(/\./g, '').match(/\d+(?= €)/)![0]);
+      const summe = links.split(/ (?=[+−] )/).reduce((s, t) => s + (t.startsWith('−') ? -1 : 1) * z(t), 0); expect(Math.abs(summe - z(rechts))).toBeLessThanOrEqual(2);
+    }
+  });
+  it('ein abgelehnter Rentenwert macht den Rentenbrief nicht mehr wert', () => {
+    const ohne = { ...p, gesetz: { ...p.gesetz, abgelehnt: ['rentenwert@2026'] } };
+    expect(r(ohne).rente!.punkte).toBeCloseTo(r(p).rente!.punkte, 6); expect(r(ohne).nettoImMonat).toBeLessThan(r(p).nettoImMonat);
+  });
+});
+
 describe('Entscheidungshilfen', () => {
   const p = planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1670 }), neueBetriebliche({ id: 'b', eigen: 160, zuschuss: 40, staende: stand(9000) }), neuesDepot({ id: 'd', sparrate: 300, staende: stand(25000), einstand: 19000 }), neuesAvd({ id: 'a', beitrag: 100 })] });
   it('AVD oder Depot: mit der höchsten Zulage lohnt sich der erste Euro', () => {

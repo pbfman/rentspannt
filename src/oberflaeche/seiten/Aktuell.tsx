@@ -1,12 +1,15 @@
 import type { Ereignis, Vorsorge } from '../../daten/modell';
-import { grenzen, beginnMonat, alterAm, type Schritt } from '../../rechnung';
+import { auszahlwege, grenzenVon, beginnMonat, alterAm, nettoHeute, wirkungBav, type Auszahlweg, type Ergebnis, type Schritt, type Spanne } from '../../rechnung';
 import { Abschnitt, InfoKnopf, Mehr } from '../bausteine/Basis';
 import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
+import { Eingabe } from '../bausteine/Basis';
+import { lies, setze } from '../pfade';
+import { tabelle, gueltigeWerte } from '../../gesetz';
 import { BUNDESLAENDER, neueId } from '../../daten/modell';
 import { FARBE, FELDER, KURZ, STAND, STATUS } from '../felder';
-import { e10, eur, jm, monatName, nf } from '../format';
+import { e10, e1k, eur, jm, monatName, nf, zahl } from '../format';
 import { beitragVon } from '../namen';
-import { useApp, useErgebnisse, useKk, ergebnisVon, useSpannen } from '../zustand';
+import { useApp, useErgebnisse, useKk, ergebnisVon, useLohnt, useSpannen } from '../zustand';
 import { Felder, hochgerechnetVon } from './Posten';
 import { Leer } from './Leer';
 import { herunterladen } from '../datei';
@@ -20,7 +23,7 @@ export function ListeAktuell({ aktiv }: { aktiv?: string }) {
     {!plan.vorsorgen.length && <Leer />}
     <div>{plan.vorsorgen.map(v => <button type="button" className="po" key={v.id} aria-current={aktiv === v.id || undefined} onClick={() => gehe('detail', v.id)}>
       <i style={{ background: `var(${FARBE[v.art]})` }} />
-      <span><b style={{ textAlign: 'left' }}>{v.name}</b><span className="s">{v.art === 'gesetzlich' ? `laut Rentenbrief, ab ${v.beginn}` : `${eur(beitragVon(v))} im Monat, ab ${v.beginn}`}</span></span>
+      <span><b style={{ textAlign: 'left' }}>{v.name}</b><span className="s">{v.art === 'gesetzlich' ? `laut Rentenbrief, ab ${jm(v.beginn)}` : `${eur(beitragVon(v))} im Monat, ab ${jm(v.beginn)}`}</span></span>
       <b>{v.art === 'gesetzlich' ? eur(v.rente) : v.art === 'einnahme' ? eur(v.betrag) : eur(hochgerechnetVon(v, heute))}</b>
     </button>)}</div>
     {!!plan.vorsorgen.length && <button type="button" className="bt v d" onClick={() => setBlatt({ t: 'posten', k: 'H' })}>+ Vorsorge hinzufügen</button>}
@@ -36,46 +39,103 @@ export function ListeAktuell({ aktiv }: { aktiv?: string }) {
 const HERKUNFT = { eingabe: 'von dir', geschaetzt: 'geschätzt', gesetz: 'Gesetz', annahme: 'Annahme', gerechnet: 'gerechnet' } as const;
 
 function Rechenweg({ id }: { id: string }) {
-  const { plan } = useApp(), e = useErgebnisse()('H'), kk = useKk();
+  const { plan, aendere, setBlatt } = useApp(), e = useErgebnisse()('H'), kk = useKk();
   const zeilen: Schritt[] = e.rechenweg[id] ?? [], v = plan.vorsorgen.find(x => x.id === id)!;
   const jahre = e.jahre.map(j => ({ j, p: j.posten.find(p => p.id === id)! })).filter(x => x.p && (x.p.einzahlung > 0 || x.p.stand > 0 || x.p.brutto > 0));
-  const avd = v.art === 'avd', f = (x: number, i: number) => nf(Math.round(kk(x, i)));
+  const topf = v.art !== 'gesetzlich' && v.art !== 'einnahme', f = (x: number, i: number) => nf(Math.round(kk(x, i)));
+  type P = (typeof jahre)[number]['p'];
+  const spalten: [string, string, (p: P) => number][] = topf ? [
+    ['Einzahlung', 'Einzahlung im Jahr', p => p.einzahlung], ...(v.art === 'avd' ? [['Zulagen', 'Zulagen im Jahr', p => p.zulage] as [string, string, (p: P) => number]] : []), ...(v.art === 'depot' ? [['Zufluss', 'Zufluss aus anderer Vorsorge im Jahr', p => p.zufluss] as [string, string, (p: P) => number]] : []),
+    ['Rendite', 'Rendite im Jahr', p => p.rendite], ['Kosten', 'Kosten im Jahr', p => -p.kosten], ['Auszahlung', 'Auszahlung im Jahr', p => -p.auszahlung], ['Steuern', 'Steuern im Jahr', p => -p.steuerJahr], ['Stand', 'Stand am Jahresende', p => p.stand], ['Netto/Monat', 'Netto im Monat', p => p.netto],
+  ] : [['Brutto/Monat', 'Brutto im Monat', p => p.brutto], ['Kasse', 'Kranken- und Pflegekasse im Monat', p => -p.krankenkasse], ['Steuer', 'Steuer im Monat', p => -p.steuer], ['Netto/Monat', 'Netto im Monat', p => p.netto]];
+  const zelle = (s: string) => (/[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const wegCsv = () => herunterladen(`rentspannt-${KURZ[v.art]}-rechenweg.csv`, 'text/csv', '\ufeff' + [['Schritt', 'Wert', 'So gerechnet', 'Herkunft', 'Quelle'], ...zeilen.map(r => [r.label, r.wert, r.formel, HERKUNFT[r.herkunft], r.quelle ?? ''])].map(z => z.map(zelle).join(';')).join('\r\n'));
+  // Eigene Angaben lassen sich gleich hier ändern
+  const wert = (r: Schritt) => {
+    if (r.feld === 'stand') return <button type="button" className="tx" onClick={() => setBlatt({ t: 'stand', k: id })}>{r.wert}</button>;
+    const m = r.feld ? FELDER[`${v.art}.${r.feld}`] : undefined, pfad = `H.post.${id}.${r.feld}`, x = m ? lies(plan, pfad) : null;
+    if (!m || typeof x !== 'number') return r.wert;
+    return <span className="nw"><Eingabe aria-label={r.label} inputMode="decimal" autoComplete="off" wert={nf(x, 2).replace('−', '-')} fertig={s => { const n = zahl(s, m[3], m[4]); if (n != null) aendere(p => setze(p, pfad, n)); }} /> {m[1]}</span>;
+  };
   const csv = () => herunterladen(`rentspannt-${KURZ[v.art]}-jahre.csv`, 'text/csv', '﻿' + [
-    ['Alter', 'Jahr', 'Einzahlung im Jahr', 'Zulagen im Jahr', 'Stand am Jahresende', 'Brutto im Monat', 'Steuer im Monat', 'Kasse im Monat', 'Netto im Monat'].join(';'),
-    ...jahre.map(({ j, p }) => [j.alter, j.jahr, ...[p.einzahlung, p.zulage, p.stand, p.brutto, p.steuer, p.krankenkasse, p.netto].map(x => kk(x, j.preisindex).toFixed(2).replace('.', ','))].join(';'))].join('\r\n'));
+    ['Alter', 'Jahr', ...spalten.map(s => s[1])].join(';'),
+    ...jahre.map(({ j, p }) => [j.alter, j.jahr, ...spalten.map(s => s[2](p)).map(x => kk(x, j.preisindex).toFixed(2).replace('.', ','))].join(';'))].join('\r\n'));
   return <>
     <div className="sc"><table className="rw"><thead><tr><th>Schritt</th><th>Wert</th><th>So gerechnet</th></tr></thead><tbody>
-      {zeilen.map(r => <tr key={r.label} className={r.summe ? 'su' : ''}><td>{r.label}</td><td>{r.wert}</td><td>{r.formel} <span className="tag">{r.quelle ? <a href={r.quelle} target="_blank" rel="noopener noreferrer">{HERKUNFT[r.herkunft]}</a> : HERKUNFT[r.herkunft]}</span></td></tr>)}
+      {zeilen.map(r => <tr key={r.label} className={r.summe ? 'su' : ''}><td>{r.label}</td><td>{wert(r)}</td><td>{r.formel} <span className="tag">{r.quelle ? <a href={r.quelle} target="_blank" rel="noopener noreferrer">{HERKUNFT[r.herkunft]}</a> : HERKUNFT[r.herkunft]}</span></td></tr>)}
     </tbody></table></div>
+    <button type="button" className="tx" onClick={wegCsv}>Rechenweg als CSV speichern</button>
     {!!jahre.length && <Mehr k={`jj${id}`} titel="Jahr für Jahr">{() => <>
-      <div className="sc"><table><thead><tr><th>Alter</th><th>Einzahlung</th>{avd && <th>Zulagen</th>}<th>Stand</th><th>Netto/Monat</th></tr></thead><tbody>
-        {jahre.map(({ j, p }) => <tr key={j.jahr}><td>{j.alter}</td><td>{f(p.einzahlung, j.preisindex)}</td>{avd && <td>{f(p.zulage, j.preisindex)}</td>}<td>{f(p.stand, j.preisindex)}</td><td>{f(p.netto, j.preisindex)}</td></tr>)}
+      <div className="sc"><table><thead><tr><th>Alter</th>{spalten.map(s => <th key={s[0]}>{s[0]}</th>)}</tr></thead><tbody>
+        {jahre.map(({ j, p }) => <tr key={j.jahr}><td>{j.alter}</td>{spalten.map(s => <td key={s[0]}>{f(s[2](p), j.preisindex)}</td>)}</tr>)}
       </tbody></table></div>
-      <button type="button" className="tx" onClick={csv}>Als CSV speichern</button>
+      <p className="s">In €. {topf ? 'Stand am Jahresende. ' : ''}{plan.einstellungen.kaufkraft ? 'Alle Beträge in heutiger Kaufkraft, deshalb wächst der Stand langsamer als die Rendite.' : 'Beträge, wie sie dann auf dem Konto stehen.'}</p>
+      <button type="button" className="tx" onClick={csv}>Jahre als CSV speichern</button>
     </>}</Mehr>}
   </>;
 }
 
 export function Detail({ id }: { id: string }) {
-  const { plan } = useApp(), e = useErgebnisse()('H'), kk = useKk(), v = plan.vorsorgen.find(x => x.id === id);
-  const spanne = useSpannen(v?.art === 'betrieblich' ? ['H'] : [], 1).H;
+  const { plan, ui } = useApp(), e = useErgebnisse()('H'), kk = useKk(), v = plan.vorsorgen.find(x => x.id === id);
+  const topf = v?.art === 'betrieblich' || v?.art === 'avd', spanne = useSpannen(topf ? ['H'] : [], ui.entnahme).H;
   if (!v) return null;
   const x = e.posten.find(p => p.id === id), einmal = e.einmalig.filter(l => l.id === id);
-  const garantiert = v.art === 'betrieblich' && x && v.auszahlung === 'rente' && x.netto > 0 ? x.brutto * x.sicher / x.netto : 0;
+  const spart = topf && e.alterHeute < Math.min(e.posten.find(p => p.id === id)?.beginn ?? 0, e.arbeitBis);
   return <>
-    {x && <div className="row" style={{ alignItems: 'flex-end' }}><div><p>Bringt dir netto im Monat</p><p className="big">{e10(kk(x.netto, e.preisindex))}<InfoKnopf k="betrag" /></p></div><span className="tag">ab {nf(x.beginn, 1)}</span></div>}
-    {v.art === 'betrieblich' && v.auszahlung === 'rente' && x && <div className="sp"><p className="s">Monatsrente vor Abzügen</p><div className="g3">
-      <div><span className="s">Garantiert</span><b>{eur(kk(garantiert, e.preisindex))}</b></div>
-      <div><span className="s">Schlecht</span><b>{spanne ? eur(kk(spanne.bruttoSchlecht[id] ?? 0, e.preisindex)) : '…'}</b></div>
-      <div><span className="s">Erwartet</span><b>{eur(kk(x.brutto, e.preisindex))}</b></div></div></div>}
+    {x && <div className="row" style={{ alignItems: 'flex-end' }}><div><p>Bringt dir netto im Monat</p><p className="big">{e10(kk(x.netto, e.preisindex))}<InfoKnopf k="betrag" /></p></div><span className="tag">ab {jm(x.beginn)}</span></div>}
+    {topf && x && x.kapital > 0 && <Dreifach e={e} x={x} spanne={spanne} />}
     {einmal.map(l => <p className="kl" key={l.alter}>Einmalig {eur(Math.round(kk(l.netto, l.preisindex) / 1000) * 1000)} nach Abzügen mit {l.alter}{l.insDepot ? '. Wir rechnen das Geld in deinem Depot weiter.' : '.'}</p>)}
     <Abschnitt titel="Angaben">{!!v.geschaetzt.length && <p className="s">„geschätzt“ hat die App angenommen. Trägst du deinen Wert ein, verschwindet der Hinweis.</p>}<div><Felder z="H" v={v} /></div></Abschnitt>
+    {v.art === 'betrieblich' && spart && <Wirkung id={id} />}
+    {topf && <section className="ab">{spart && <Mehr k={`lo${id}`} titel={v.art === 'avd' ? 'Hier oder ins Depot?' : 'Mehr oder weniger einzahlen?'} linie={false}>{() => <LohntSich id={id} bav={v.art === 'betrieblich'} />}</Mehr>}<Mehr k={`em${id}`} titel="Einmal oder monatlich?" linie={spart}>{() => <Auszahlwege id={id} bav={v.art === 'betrieblich'} />}</Mehr></section>}
     <section className="ab"><Mehr k={`rw${id}`} titel="So gerechnet" linie={false}>{() => <Rechenweg id={id} />}</Mehr></section>
   </>;
 }
 
+// Guthaben und Monatsrente: zugesagt, bei schlechter Börse, erwartet
+function Dreifach({ e, x, spanne }: { e: Ergebnis; x: Ergebnis['posten'][number]; spanne: Spanne | undefined }) {
+  const { plan } = useApp(), kk = useKk(), real = plan.einstellungen.kaufkraft;
+  return <div className="sc"><table><thead><tr><th>Zum Beginn</th><th>Garantiert</th><th>Schlecht</th><th>Erwartet</th></tr></thead><tbody>
+    <tr><td>Guthaben</td><td>{e1k(kk(x.kapitalGarantiert, x.kapitalIndex))}</td><td>{spanne ? e1k((spanne.kapitalSchlecht[x.id] ?? 0) * (real ? 1 : x.kapitalIndex)) : '…'}</td><td><b>{e1k(kk(x.kapital, x.kapitalIndex))}</b></td></tr>
+    {x.brutto > 0 && <tr><td>Im Monat, vor Abzügen</td><td>{eur(kk(x.garantiert, e.preisindex))}</td><td>{spanne ? eur(kk(spanne.bruttoSchlecht[x.id] ?? 0, e.preisindex)) : '…'}</td><td><b>{eur(kk(x.brutto, e.preisindex))}</b></td></tr>}
+  </tbody></table></div>;
+}
+
+function Wirkung({ id }: { id: string }) {
+  const { plan, heute } = useApp(), w = wirkungBav(plan, id, heute);
+  return w && <p className="kl">Deine {eur(w.eigen)} kosten dich heute nur etwa <b>{eur(w.kostetNetto)} netto</b>. Dafür sinkt deine gesetzliche Rente um etwa <b>{eur(w.renteWeniger)}</b> im Monat. <InfoKnopf k="wirkung" /></p>;
+}
+
+function LohntSich({ id, bav }: { id: string; bav: boolean }) {
+  const l = useLohnt(id);
+  if (!l) return <p className="s" role="status">Beiträge werden verglichen …</p>;
+  const letzte = l.zeilen.at(-1)!.beitrag;
+  return <>
+    <p>{l.bis == null ? 'Derselbe Nettobetrag bringt im Depot von Anfang an mehr.' : l.bis === letzte ? `Bis ${eur(l.bis)} im Monat bringt jeder Euro hier mehr als im Depot.` : `Bis etwa ${eur(l.bis)} im Monat bringt jeder Euro hier mehr als im Depot, darüber ist das Depot besser.`} <InfoKnopf k="lohnt" /></p>
+    <div className="sc"><table><thead><tr><th>{bav ? 'Dein Anteil' : 'Dein Beitrag'}</th>{bav && <th>Kostet netto</th>}<th>Bringt hier</th><th>Im Depot</th></tr></thead><tbody>
+      {l.zeilen.map(z => <tr key={z.beitrag}><td>{eur(z.beitrag)}</td>{bav && <td>{eur(z.kostet)}</td>}<td>{z.imVertrag >= z.imDepot ? <b>{eur(z.imVertrag)}</b> : eur(z.imVertrag)}</td><td>{z.imVertrag < z.imDepot ? <b>{eur(z.imDepot)}</b> : eur(z.imDepot)}</td></tr>)}
+    </tbody></table></div>
+    <p className="s">Netto mehr im Monat, gleichmäßig auf die Rente bis 95 verteilt, in heutiger Kaufkraft. An Geld im Depot kommst du jederzeit heran.</p>
+  </>;
+}
+
+function Auszahlwege({ id, bav }: { id: string; bav: boolean }) {
+  const { plan, heute } = useApp(), w = auszahlwege(plan, id, plan.entnahmen[0]!.id, heute);
+  if (!w) return null;
+  const zeile = (t: string, f: (x: Auszahlweg) => string) => <tr><td>{t}</td><td>{f(w.rente)}</td><td>{f(w.einmal)}</td></tr>;
+  return <>
+    <div className="sc"><table><thead><tr><th /><th>{bav ? 'Als Rente' : 'Alles in Raten'}</th><th>{bav ? 'Auf einmal' : `${nf(w.teil)} % sofort`}</th></tr></thead><tbody>
+      {zeile('Netto im Monat', x => (x.monatlich ? eur(x.monatlich) : '–'))}
+      {zeile('Einmalig vor Abzügen', x => (x.einmalBrutto ? e1k(x.einmalBrutto) : '–'))}
+      {zeile('Einmalig nach Abzügen', x => (x.einmalNetto ? e1k(x.einmalNetto) : '–'))}
+    </tbody></table></div>
+    <p className="s">{bav ? 'Die ganze Summe wird in einem Jahr versteuert, das treibt den Steuersatz hoch. ' : ''}In heutiger Kaufkraft. Umstellen kannst du das oben unter „Weitere Angaben“.</p>
+  </>;
+}
+
 export function Ich() {
-  const { plan, heute, aendere } = useApp(), m = plan.ich, G = grenzen(+m.geburtsdatum.slice(0, 4));
+  const { plan, heute, aendere } = useApp(), m = plan.ich, G = grenzenVon(m.geburtsdatum, plan);
+  const bav = plan.vorsorgen.reduce((s, v) => s + (v.art === 'betrieblich' && !v.aus ? v.eigen : 0), 0), verdient = m.status === 'angestellt' || m.status === 'selbst';
   const grv = plan.vorsorgen.find(v => v.art === 'gesetzlich'), pa = m.status === 'alg' || m.status === 'ohne';
   return <>
     <div><Datum pfad="H.ich.geburtsdatum" label="Geburtsdatum" hinweis={`${alterAm(m.geburtsdatum, heute)} Jahre alt. Reguläre Rente mit ${jm(G.regel)}, ab ${monatName(beginnMonat(m.geburtsdatum, G.regel))}.`} /></div>
@@ -91,10 +151,12 @@ export function Ich() {
       <div><Feld pfad="H.ich.brutto" hinweis={pa ? 'dein Gehalt davor oder danach' : m.status === 'selbst' ? 'dein Gewinn vor Steuern' : ''} />
         {pa && grv && <Feld pfad={`H.post.${grv.id}.pause.jahre`} hinweis={m.status === 'alg' ? '80 % der Rentenbeiträge laufen weiter' : 'in dieser Zeit fließen keine Rentenbeiträge'} />}
         <Feld pfad="H.ich.arbeitBis" /><Feld pfad="H.ich.gehaelter" /><Feld pfad="H.ich.arbeitszeit" /></div>
+      {verdient && m.brutto > 0 && <p className="kl">Netto bleiben dir heute etwa <b>{e10(nettoHeute(m, plan, bav, +heute.slice(0, 4)))}</b> im Monat{m.gehaelter > 12 ? ', übers Jahr verteilt' : ''}. <InfoKnopf k="nettoHeute" /></p>}
     </Abschnitt>
     <Abschnitt titel="Familie und Abzüge"><div>
       <Feld pfad="H.ich.kinder" />{m.kinder > 0 && <Feld pfad="H.ich.alterJuengstes" />}
-      <Schalter pfad="H.ich.verheiratet" label="Verheiratet" />
+      <Schalter pfad="H.ich.verheiratet" label="Verheiratet" dabei={(p, an) => { if (an && p.ich.steuerklasse === 1) p.ich.steuerklasse = 4; else if (!an && p.ich.steuerklasse > 2 && p.ich.steuerklasse < 6) p.ich.steuerklasse = 1; }} />
+      {m.verheiratet && <p className="s">Die Steuer im Alter rechnen wir wie für Alleinstehende, also eher vorsichtig. Zusammen zahlt ihr nie mehr.</p>}
       <Wahl pfad="H.ich.kvAlter" label="Krankenkasse im Alter" liste={[['gesetzlich', 'gesetzlich'], ['privat', 'privat']]} />{m.kvAlter === 'privat' && <Feld pfad="H.ich.pkvBeitrag" />}
       <Schalter pfad="H.ich.kirche" label="Kirchensteuer" />
       <Wahl pfad="H.ich.bundesland" label="Bundesland" liste={[['', 'keine Angabe'], ...BUNDESLAENDER.map(b => [b, b] as const)]} />
@@ -134,7 +196,8 @@ function Ereignisse() {
 export function Annahmen() {
   const { plan } = useApp();
   const paket = <Pakete />;
-  const rest = <><Feld pfad="H.ich.gehaltPlus" /><Feld pfad="H.ich.lohnPlus" /><Feld pfad="H.ich.rentenPlus" /><Schalter pfad="H.ich.steuergrenzenWachsen" label="Steuergrenzen wachsen mit der Inflation" /><Feld pfad="H.ich.kapSteuerAb" />{plan.ich.kapSteuerAb != null && <Feld pfad="H.ich.kapSteuerSatz" />}</>;
+  const satz = tabelle(gueltigeWerte(plan.gesetz), 'rv.beitragssatz'), saetze = Object.entries(satz).filter(([, x], i, a) => i === 0 || a[i - 1]![1] !== x).map(([j, x]) => `${nf(x * 100, 1)} % ab ${j}`).join(', ');
+  const rest = <><Feld pfad="H.ich.gehaltPlus" /><Feld pfad="H.ich.lohnPlus" /><Feld pfad="H.ich.rentenPlus" /><Schalter pfad="H.ich.steuergrenzenWachsen" label="Steuergrenzen wachsen mit der Inflation" />{plan.ich.kvAlter === 'gesetzlich' && <Feld pfad="H.ich.zusatzbeitrag" />}<p className="s">Rentenbeitrag laut Vorausberechnung: {saetze}.</p><Feld pfad="H.ich.avdFoerderungBis" /><Feld pfad="H.ich.kapSteuerAb" />{plan.ich.kapSteuerAb != null && <Feld pfad="H.ich.kapSteuerSatz" />}</>;
   return <>
     <div><Feld pfad="H.ich.wunsch" /><Feld pfad="H.ich.wunschAlter" /><Feld pfad="H.ich.inflation" /></div>
     {paket}

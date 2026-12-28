@@ -17,8 +17,14 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
 
   for (const p of e.posten) {
     const v = a.vorsorgen.find(x => x.id === p.id)!, d = r.detail.get(p.id)!, z: Schritt[] = [];
-    const eingabe = (label: string, wert: string, feld: string, formel = 'deine Angabe'): void => { z.push({ label, wert, formel, herkunft: v.geschaetzt.includes(feld) ? 'geschaetzt' : 'eingabe', feld }); };
+    const eingabe = (label: string, wert: string, feld: string, formel = 'deine Angabe', herkunft: Herkunft = 'eingabe'): void => { z.push({ label, wert, formel, herkunft: v.geschaetzt.includes(feld) ? 'geschaetzt' : herkunft, feld }); };
     const plus = (label: string, wert: string, formel: string, herkunft: Herkunft = 'gerechnet', extra: Partial<Schritt> = {}) => z.push({ label, wert, formel, herkunft, ...extra });
+
+    // In den Beträgen, die wirklich fließen; die Umrechnung in heutige Kaufkraft kommt zum Schluss
+    const herkunftKapital = (k: number, name: string, kosten: number) => {
+      const zufluss = r.jahre.reduce((s, j) => s + (j.jahr <= jahr ? j.posten.find(x => x.id === p.id)?.zufluss ?? 0 : 0), 0), rest = k - d.stand0 - d.einzahlungen - d.zulagen;
+      return [`${roh(d.stand0, 0)} Stand`, `${roh(d.einzahlungen, 0)} ${name}`, ...(d.zulagen ? [`${roh(d.zulagen, 0)} Zulagen`] : [])].join(' + ') + ` ${rest < 0 ? '−' : '+'} ${roh(Math.abs(rest), 0)} Rendite${zufluss > 1 ? ', Zuflüsse' : ''} nach ${de(kosten, 2)} % Kosten${v.art === 'depot' ? ' und Steuern' : ''} = ${roh(k, 0)}${teiler === 1 ? '' : ', umgerechnet in heutige Kaufkraft'}`;
+    };
 
     if (v.art === 'gesetzlich' && r.rente) {
       const R = r.rente;
@@ -30,25 +36,31 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
       plus('Rente brutto', g(p.brutto), `(${de(d.punkteBrief, 2)} + ${de(d.punkteDelta, 2)}) Punkte × ${de(1 + R.prozent / 100, 3)} × ${g(d.rentenwert)}`);
     } else if (v.art === 'betrieblich') {
       eingabe('Vertragsguthaben', roh(v.staende.at(-1)?.betrag ?? 0, 0), 'stand');
-      eingabe('Beitrag im Monat', roh(v.eigen + v.zuschuss, 0), 'eigen', `${roh(v.eigen, 0)} von dir + ${roh(v.zuschuss, 0)} vom Arbeitgeber`);
-      plus('Guthaben zum Beginn', g(d.kapitalBeginn, 0), `${g(d.stand0, 0)} Stand + ${g(d.einzahlungen, 0)} Beiträge + Rendite nach ${de(v.kosten, 1)} % Kosten`);
+      eingabe('Dein Anteil im Monat', roh(v.eigen, 0), 'eigen');
+      eingabe('Zuschuss vom Arbeitgeber', roh(v.zuschuss, 0), 'zuschuss', `deine Angabe, zusammen ${roh(v.eigen + v.zuschuss, 0)} im Monat`);
+      eingabe('Rendite der Fonds', `${de(v.renditeFonds, 1)} %`, 'renditeFonds', `Annahme für ${de(v.fondsanteil)} % des Guthabens, der Rest mit ${de(v.renditeRest, 1)} %`, 'annahme');
+      plus('Guthaben zum Beginn', g(d.kapitalBeginn, 0), herkunftKapital(d.kapitalBeginn, 'Beiträge', v.kosten));
       if (v.auszahlung === 'rente') {
-        eingabe('Rentenfaktor', roh(d.rentenfaktor), 'rentenfaktor', `${roh(v.rentenfaktor)} mit 67, je Jahr früher oder später 3 %`);
+        eingabe('Rentenfaktor mit 67', roh(v.rentenfaktor), 'rentenfaktor', 'Monatsrente je 10.000 € Guthaben');
+        if (Math.abs(d.rentenfaktor - v.rentenfaktor) > 0.005) plus(`Rentenfaktor mit ${altersText(p.beginn)}`, roh(d.rentenfaktor), 'je Jahr früher oder später 3 % weniger oder mehr', 'annahme');
         plus('Rente brutto', g(p.brutto), `${g(d.kapitalBeginn, 0)} ÷ 10.000 × ${de(d.rentenfaktor, 2)}`);
       }
     } else if (v.art === 'avd') {
       eingabe('Eigener Beitrag im Monat', roh(v.beitrag, 0), 'beitrag');
-      plus('Zulagen bis zum Beginn', g(d.zulagen, 0), `${prozent(wertFuer(a.welt.werte, 'avd.zulage1', jahr), 0)} auf die ersten ${roh(wertFuer(a.welt.werte, 'avd.zulage1Bis', jahr), 0)}, ${prozent(wertFuer(a.welt.werte, 'avd.zulage2', jahr), 0)} bis ${roh(wertFuer(a.welt.werte, 'avd.foerderBis', jahr), 0)} im Jahr, je Kind bis ${roh(wertFuer(a.welt.werte, 'avd.kinderzulage', jahr), 0)}`, 'gesetz', { quelle: gesetz('avd.zulage1').quelle });
-      plus('Guthaben zum Beginn', g(d.kapitalBeginn, 0), `${g(d.stand0, 0)} Stand + ${g(d.einzahlungen, 0)} Beiträge + Zulagen + Rendite nach ${de(v.kosten, 1)} % Kosten`);
+      eingabe('Rendite im Jahr', `${de(v.rendite, 1)} %`, 'rendite', `Annahme vor ${de(v.kosten, 2)} % Kosten`, 'annahme');
+      plus('Zulagen bis zum Beginn', roh(d.zulagen, 0), `${prozent(wertFuer(a.welt.werte, 'avd.zulage1', jahr), 0)} auf die ersten ${roh(wertFuer(a.welt.werte, 'avd.zulage1Bis', jahr), 0)}, ${prozent(wertFuer(a.welt.werte, 'avd.zulage2', jahr), 0)} bis ${roh(wertFuer(a.welt.werte, 'avd.foerderBis', jahr), 0)} im Jahr, je Kind bis ${roh(wertFuer(a.welt.werte, 'avd.kinderzulage', jahr), 0)}`, 'gesetz', { quelle: gesetz('avd.zulage1').quelle });
+      plus('Guthaben zum Beginn', g(d.kapitalBeginn, 0), herkunftKapital(d.kapitalBeginn, 'Beiträge', v.kosten));
       plus('Rate brutto', g(p.brutto), v.auszahlung === 'plan' ? `Auszahlplan bis ${v.planBis}: Guthaben geteilt durch die restlichen Monate` : `${g(d.kapitalBeginn, 0)} ÷ 10.000 × ${de(d.rentenfaktor, 2)}`);
     } else if (v.art === 'depot') {
       eingabe('Depotwert', roh(v.staende.at(-1)?.betrag ?? 0, 0), 'stand');
       eingabe('Sparrate im Monat', roh(v.sparrate, 0), 'sparrate');
-      plus('Depot zum Beginn', g(p.kapital * e.preisindex / p.kapitalIndex, 0), `${g(d.stand0, 0)} Stand + ${g(d.einzahlungen, 0)} Sparraten + Rendite nach ${de(v.kosten, 2)} % Kosten`);
+      eingabe('Rendite im Jahr', `${de(v.rendite, 1)} %`, 'rendite', `Annahme vor ${de(v.kosten, 2)} % Kosten`, 'annahme');
+      plus('Depot zum Beginn', g(p.kapital * e.preisindex / p.kapitalIndex, 0), herkunftKapital(d.kapitalBeginn, 'Sparraten', v.kosten));
       plus('Rate brutto', g(p.brutto), beschreibeEntnahme(a));
     } else if (v.art === 'riester') {
       eingabe('Riester-Guthaben', roh(v.staende.at(-1)?.betrag ?? 0, 0), 'stand');
-      plus('Guthaben zum Beginn', g(d.kapitalBeginn, 0), `${g(d.stand0, 0)} Stand + Beiträge + Rendite`);
+      eingabe('Rendite im Jahr', `${de(v.rendite, 1)} %`, 'rendite', `Annahme vor ${de(v.kosten, 2)} % Kosten`, 'annahme');
+      plus('Guthaben zum Beginn', g(d.kapitalBeginn, 0), herkunftKapital(d.kapitalBeginn, 'Beiträge und Zulagen', v.kosten));
       plus('Rente brutto', g(p.brutto), v.verwendung === 'uebertragen' ? 'Ins Altersvorsorgedepot übertragen: Auszahlplan bis 95, Guthaben geteilt durch die restlichen Monate' : `${g(d.kapitalBeginn, 0)} ÷ 10.000 × ${de(d.rentenfaktor, 2)}`);
     } else if (v.art === 'einnahme') {
       eingabe('Betrag heute', roh(v.betrag, 0), 'betrag');
@@ -60,7 +72,7 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
       else {
         const L = a.welt.K.lawYear(jahr, a.welt.A), kv = a.welt.K.SV.kvGen + L.zus, pv = L.pv + (a.ich.kinder ? 0 : a.welt.K.SV.pvKinderlos), kinderlos = a.ich.kinder ? '' : ', mit Zuschlag für Kinderlose';
         if (v.art === 'gesetzlich') plus('Krankenkasse', g(p.pflege - p.krankenkasse), `${g(p.brutto)} × ${prozent(kv / 2, 2)}, der halbe Beitrag`, 'gesetz', G('kv.allgemein'));
-        else plus('Krankenkasse', g(p.pflege - p.krankenkasse), `Teil über ${g(L.bez / 240)} Freibetrag × ${prozent(kv, 2)}`, 'gesetz', G('bav.freibetrag'));
+        else plus('Krankenkasse', g(p.pflege - p.krankenkasse), `${e.posten.filter(x => x.art === 'betrieblich' && x.brutto > 0).length > 1 ? 'anteilig: ' : ''}Teil über ${g(L.bez / 240)} Freibetrag × ${prozent(kv, 2)}`, 'gesetz', G('bav.freibetrag'));
         plus('Pflegeversicherung', g(-p.pflege), `${g(p.brutto)} × ${prozent(pv, 2)}${kinderlos}`, 'gesetz', G('pv.beitragssatz'));
       }
     } else if (v.art === 'betrieblich' && p.brutto > 0 && a.ich.kvAlter !== 'privat') plus('Kranken- und Pflegekasse', g(0), 'unter dem Freibetrag', 'gesetz', G('bav.freibetrag'));

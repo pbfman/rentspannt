@@ -1,7 +1,7 @@
 {
  "format": 1,
  "paket": "werte-2027-01",
- "stand": "2026-12-27",
+ "stand": "2026-12-28",
  "abAppVersion": "1.0",
  "werte": [
   {
@@ -837,7 +837,7 @@
    "einheit": "EUR/Jahr",
    "status": "geltend",
    "quelle": "https://www.gesetze-im-internet.de/estg/__24b.html",
-   "zitat": "4 260 Euro",
+   "zitat": "beträgt der Entlastungsbetrag im Kalenderjahr 4 260 Euro",
    "geprueftAm": "2026-12-28",
    "erklaerung": "Dieser Betrag bleibt bei Alleinerziehenden steuerfrei (Steuerklasse II).",
    "erklaerungVon": "ki"
@@ -849,7 +849,7 @@
    "einheit": "EUR/Jahr",
    "status": "geltend",
    "quelle": "https://www.gesetze-im-internet.de/estg/__24b.html",
-   "zitat": "240 Euro",
+   "zitat": "erhöht sich der Betrag nach Satz 1 um 240 Euro je weiterem Kind",
    "geprueftAm": "2026-12-28",
    "erklaerung": "Zuschlag für jedes weitere Kind.",
    "erklaerungVon": "ki"

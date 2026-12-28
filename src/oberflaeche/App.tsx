@@ -5,6 +5,8 @@ import { etwasOffen, Sperre } from './sperre';
 import { Icon, PlusMarke } from './bausteine/Basis';
 import { e10, eur, pm, r10 } from './format';
 import { platzFuerSim } from './aktionen';
+import { sollSuchen, suche } from './gesetze';
+import { WERTE_QUELLE } from './umgebung';
 import { Annahmen, Detail, Geschaetzt, Ich, ListeAktuell } from './seiten/Aktuell';
 import { Assistent } from './seiten/Assistent';
 import { EntEinstellen, EntVergleich, Entnahme, KeinDepot, useEntnahmeBasis } from './seiten/Entnahme';
@@ -118,7 +120,7 @@ function Breit({ fenster }: { fenster: number }) {
 }
 
 function Geruest() {
-  const { ui, meldung, plan, zeige, blatt, setBlatt } = useApp(), seite = useSeite(), fenster = useFenster();
+  const { ui, meldung, plan, heute, aendere, melde, zeige, blatt, setBlatt } = useApp(), seite = useSeite(), fenster = useFenster();
   const breit = fenster >= 820 && !ui.start, schmal = fenster < 1180;
   const oben: Seite = (!breit && ui.stack.at(-1)) || { p: ui.tab };
   const unter = !breit && ui.stack.length > 0;
@@ -153,6 +155,14 @@ function Geruest() {
     window.addEventListener('popstate', f);
     return () => window.removeEventListener('popstate', f);
   }, []);
+
+  // Automatische Suche nach neuen Werten, nur wenn eingestellt. Klappt sie nicht, bleibt alles, wie es ist.
+  const gesucht = useRef(false);
+  useEffect(() => {
+    if (gesucht.current || !WERTE_QUELLE || !sollSuchen(plan.gesetz, heute)) return;
+    gesucht.current = true;
+    void suche(plan, heute).then(({ neu, trage }) => { aendere(trage); if (neu) melde('Es gibt neue Gesetzeswerte.', 'Ansehen', () => zeige({ start: null, tab: 'mehr', stack: [{ p: 'neu' }] })); }).catch(() => undefined);
+  });
 
   useEffect(() => { document.title = ui.start ? 'Rentspannt – dein Rentenplaner' : `${seite(oben).titel} · Rentspannt`; });
 

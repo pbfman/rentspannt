@@ -7,6 +7,9 @@ import { Blatt, Icon, Muster, PlusMarke } from './bausteine/Basis';
 import { e10, nf } from './format';
 import { entnahmeName, simName, stilP, stilS } from './namen';
 import { INFO } from './texte';
+import { ANDROID } from './umgebung';
+import { uebernehmeFunde } from '../daten/rentenuebersicht';
+import { CsvImport, fundText } from './seiten/CsvImport';
 import { useApp, useErgebnisse, useKk } from './zustand';
 import { StandBlatt } from './seiten/Posten';
 import { allesLoeschen } from './seiten/Mehr';
@@ -62,6 +65,7 @@ function Inhalt({ zu }: { zu: () => void }) {
     };
     const liste: [Art, string, boolean][] = [['gesetzlich', 'Gesetzliche Rente', hat('gesetzlich')], ['betrieblich', 'Betriebliche Altersvorsorge', false], ['avd', 'Altersvorsorgedepot (AVD)', hat('avd')], ['depot', hat('depot') ? 'Weiteres Depot' : 'Depot', false], ['riester', 'Riester-Vertrag', false], ['einnahme', 'Weitere Einnahme', false]];
     return <Blatt titel="Was kommt dazu?" zu={zu}><p className="s">{z === 'H' ? 'Nur eintragen, was du wirklich hast.' : 'Nur für die Simulation.'}</p>
+      {z === 'H' && <CsvImport geburtsdatum={plan.ich.geburtsdatum} titel="Aus rentenuebersicht.de übernehmen" fertig={f => { const alt = plan; aendere(p => uebernehmeFunde(p, f.posten)); zu(); melde([fundText(f), ...f.hinweise].join(' '), 'Rückgängig', () => ersetze(alt)); }} />}
       {liste.map(([a, t, x]) => <button type="button" className="lk" key={a} disabled={x} onClick={() => waehle(a)}>{t}{x ? ', schon da' : ''}</button>)}
       <p className="s">Rürup, private Rentenversicherungen und andere folgen in einer späteren Version.</p></Blatt>;
   }
@@ -73,18 +77,18 @@ function Inhalt({ zu }: { zu: () => void }) {
   if (b.t === 'alles') return <Blatt titel="Alle Daten löschen?" zu={zu}><p>Alle Eingaben, Simulationen und Szenarien auf diesem Gerät verschwinden. Ohne Sicherung lässt sich das nicht zurückholen.</p>
     <button type="button" className="bt w v" onClick={() => void allesLoeschen().then(p => { ersetze(p); zeige({ start: 'welcome', tab: 'ov', stack: [], sim: 'A', entnahme: 1, zeigS: [], zeigP: [1], offen: {} }); zu(); })}>Endgültig löschen</button></Blatt>;
   if (b.t === 'simneu') {
-    const e = ergebnis('H'), d = plan.vorsorgen.find(v => v.art === 'depot'), ab = Math.floor(e.vollAlter);
+    const e = ergebnis('H'), d = plan.vorsorgen.find(v => v.art === 'depot'), ab = e.vollAlter;
     const leer: Aenderung = { ich: {}, vorsorgen: {}, dazu: [] };
     const opt: [string, () => void][] = [['Leer beginnen, wie aktuell', () => simAnlegen(leer)]];
     const s = plan.simulationen.find(x => x.id === ui.sim)!;
     if (plan.einstellungen.plus && !istLeer(s)) opt.push([`Kopie von ${s.id}`, () => simAnlegen({ ...s, name: undefined })]);
     if (d?.art === 'depot') {
       opt.push(['Depot: 110 € mehr im Monat', () => simAnlegen({ ...leer, vorsorgen: { [d.id]: { sparrate: d.sparrate + 110 } } })]);
-      const spaet = Math.min(75, Math.floor(e.entnahme?.ab ?? d.beginn) + 3);
-      opt.push([`Depot erst ab ${spaet} nutzen`, () => simAnlegen({ ...leer, vorsorgen: { [d.id]: { beginn: spaet } } })]);
+      const spaet = Math.min(90, Math.floor(e.entnahme?.ab ?? d.beginn) + 3);
+      if (spaet > e.alterHeute) opt.push([`Depot erst ab ${spaet} nutzen`, () => simAnlegen({ ...leer, vorsorgen: { [d.id]: { beginn: spaet } } })]);
       opt.push(['Depot: 5 Jahre Sparpause', () => simAnlegen({ ...leer, vorsorgen: { [d.id]: { pause: { ab: e.alterHeute + 1, jahre: 5, beitrag: 0 } } } })]);
     }
-    for (const a of [Math.min(70, ab + 3), Math.max(63, ab - 4)]) if (a !== ab) opt.push([`Alles ${a > ab ? 'erst' : 'schon'} ab ${a}`, () => simAnlegen({ ...leer, vorsorgen: mitBeginn(plan.vorsorgen, a) })]);
+    for (const a of new Set([Math.min(70, ab + 3), Math.max(63, ab - 4)])) if (a !== ab && a > e.alterHeute) opt.push([`Alles ${a > ab ? 'erst' : 'schon'} ab ${a}`, () => simAnlegen({ ...leer, vorsorgen: mitBeginn(plan.vorsorgen, a) })]);
     return <Blatt titel="Neue Simulation" zu={zu}>{opt.map(([t, f]) => <button type="button" className="lk" key={t} onClick={f}>{t}</button>)}</Blatt>;
   }
   if (b.t === 'planneu') {
@@ -131,7 +135,8 @@ function Inhalt({ zu }: { zu: () => void }) {
   if (b.t === 'belegt') {
     const s = plan.simulationen[0]!, neu = b.neu as Aenderung;
     return <Blatt titel="Daneben anlegen?" zu={zu}><p>Du hast schon Simulation {s.id}: „{simName(plan, s)}“. Mehrere nebeneinander gibt es mit Plus.</p>
-      <button type="button" className="bt h v" onClick={() => { const probe = structuredClone(plan); probe.einstellungen.plus = true; const id = legeSimAn(probe, neu)!; aendere(p => { p.einstellungen.plus = true; p.simulationen = probe.simulationen; }); zeige({ tab: 'sim', stack: [], sim: id, simT: 'v', zeigS: merkeZeig(merkeZeig(ui.zeigS, s.id), id) }); zu(); }}>Mit Plus zusätzlich anlegen</button>
+      {/* Im Play Store lässt sich Plus nur kaufen, nie nebenbei einschalten */}
+      {ANDROID && !plan.einstellungen.plus ? <button type="button" className="bt h v" onClick={() => { zu(); zeige({ tab: 'mehr', stack: [{ p: 'plus' }] }); }}>Was ist Plus?</button> : <button type="button" className="bt h v" onClick={() => { const probe = structuredClone(plan); probe.einstellungen.plus = true; const id = legeSimAn(probe, neu)!; aendere(p => { p.einstellungen.plus = true; p.simulationen = probe.simulationen; }); zeige({ tab: 'sim', stack: [], sim: id, simT: 'v', zeigS: merkeZeig(merkeZeig(ui.zeigS, s.id), id) }); zu(); }}>Mit Plus zusätzlich anlegen</button>}
       <button type="button" className="bt v" onClick={() => { const alt = plan; aendere(p => { p.simulationen = [leereSimulation(s.id)]; legeSimAn(p, neu); }); zeige({ tab: 'sim', stack: [], sim: s.id, simT: 'v', zeigS: [s.id] }); zu(); melde(`Simulation ${s.id} ersetzt.`, 'Rückgängig', () => ersetze(alt)); }}>Simulation {s.id} ersetzen</button>
     </Blatt>;
   }

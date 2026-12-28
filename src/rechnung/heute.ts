@@ -10,7 +10,7 @@ export interface Aufteilung { depot: number; avd: number; bavEigen: number; bavG
 export interface BesteAufteilung { budget: number; anzahl: number; jetzt: Aufteilung; beste: Aufteilung; nurDepot: Aufteilung; aenderung: Aenderung }
 
 // Netto vom Gehalt heute, im Monatsmittel eines Jahres
-export function nettoHeute(ich: Ich, plan: Pick<Plan, 'gesetz'>, bavEigen = 0, jahr = 2027): number {
+export function nettoHeute(ich: Ich, plan: Pick<Plan, 'gesetz'>, bavEigen: number, jahr: number): number {
   const { K, A, werte } = weltAufbauen(ich, plan.gesetz), L = K.lawYear(jahr, A), voll = ich.brutto * ich.gehaelter;
   // Entgeltumwandlung: bis 4 % der Beitragsgrenze ohne Sozialabgaben, bis 8 % ohne Steuer
   const eigen = Math.min(voll, bavEigen * 12), svFrei = Math.min(eigen, L.bbgRV * wertFuer(werte, 'bav.svfrei', jahr)), stFrei = Math.min(eigen, L.bbgRV * wertFuer(werte, 'bav.steuerfrei', jahr));
@@ -19,13 +19,13 @@ export function nettoHeute(ich: Ich, plan: Pick<Plan, 'gesetz'>, bavEigen = 0, j
 }
 
 // Was kostet ein Euro Entgeltumwandlung netto?
-export function nettoKostenBav(plan: Plan, eigen: number, jahr = 2027): number {
+export function nettoKostenBav(plan: Plan, eigen: number, jahr: number): number {
   const x = eigen > 0 ? eigen : 100;
   return Math.min(1, Math.max(0.3, (nettoHeute(plan.ich, plan, 0, jahr) - nettoHeute(plan.ich, plan, x, jahr)) / x));
 }
 
 export const mitBeginn = (vorsorgen: Vorsorge[], alter: number): Aenderung['vorsorgen'] => Object.fromEntries(vorsorgen.map(v => [v.id, {
-  beginn: v.art === 'avd' ? Math.min(70, Math.max(65, alter)) : v.art === 'betrieblich' ? Math.min(75, Math.max(62, alter)) : alter,
+  beginn: v.art === 'avd' ? Math.min(70, vorsorgen.some(g => g.art === 'gesetzlich') ? alter : Math.max(65, alter)) : v.art === 'betrieblich' ? Math.min(75, Math.max(62, alter)) : alter,
 }]));
 
 export const simulationAus = (a: Aenderung): Simulation => ({ ...leereSimulation('J'), ...a });

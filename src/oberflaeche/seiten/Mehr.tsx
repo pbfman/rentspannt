@@ -7,8 +7,10 @@ import outfitLizenz from '../../../node_modules/@fontsource/outfit/LICENSE?raw';
 import { brauchtPasswort, exportiere, importiere } from '../../daten/austausch';
 import { MAX_PLAENE, MAX_ZEIGEN, neuerPlan, type Plan } from '../../daten/modell';
 import { ablage } from '../../daten/speicher';
-import { MITGELIEFERT, schluessel, sucheWerte, type Wert, type Wertedatei } from '../../gesetz';
-import { Abschnitt, Mehr as Aufklappen, PlusMarke, Segment } from '../bausteine/Basis';
+import { MITGELIEFERT, neuerungen, type Wert } from '../../gesetz';
+import { grenzenVon } from '../../rechnung';
+import { RENTENREFORM, schalteEntwurf, STEUERREFORM, suche } from '../gesetze';
+import { Abschnitt, InfoKnopf, Mehr as Aufklappen, PlusMarke, Segment } from '../bausteine/Basis';
 import { herunterladen } from '../datei';
 import { lies, merke, SCHUTZ, SPERRE } from '../sperre';
 import { eur, nf, pm, r10, tag } from '../format';
@@ -16,21 +18,11 @@ import { ergebnisVon, useApp, useBeste } from '../zustand';
 import { ANDROID, WEBSITE, WERTE_QUELLE } from '../umgebung';
 import { useSimAnlegen } from './gemeinsam';
 
-// Werte, die sich gegenüber dem Vorjahr ändern
-function neueWerte(dateien: Wertedatei[]) {
-  const alle = new Map<string, Wert>();
-  for (const d of [MITGELIEFERT, ...dateien]) for (const w of d.werte) alle.set(schluessel(w), w);
-  return [...alle.values()].filter(w => {
-    if (w.status === 'entwurf' || w.status === 'annahme' || typeof w.wert !== 'number') return false;
-    const vor = alle.get(`${w.id}@${w.jahr - 1}`);
-    return !!vor && vor.wert !== w.wert;
-  });
-}
 const NAMEN: Record<string, string> = {
   'rv.beitragsgrenze': 'Beitragsgrenze Rente', 'rv.beitragsgrenze.knappschaft': 'Beitragsgrenze Knappschaft', 'kv.beitragsgrenze': 'Beitragsgrenze Krankenkasse', 'entgelt.durchschnitt': 'Durchschnittsgehalt',
-  bezugsgroesse: 'Bezugsgröße', 'bav.freibetrag': 'Freibetrag betriebliche Altersvorsorge', 'rente.besteuerungsanteil': 'Steuerpflichtiger Teil neuer Renten', rentenwert: 'Rentenwert',
+  bezugsgroesse: 'Bezugsgröße', 'bav.freibetrag': 'Freibetrag betriebliche Altersvorsorge', 'rente.besteuerungsanteil': 'Steuerpflichtiger Teil neuer Renten', rentenwert: 'Rentenwert', 'est.tarif': 'Einkommensteuer', 'kv.zusatz': 'Zusatzbeitrag Krankenkasse', 'kv.allgemein': 'Beitrag Krankenkasse', 'pv.beitragssatz': 'Beitrag Pflegeversicherung', 'rv.beitragssatz': 'Rentenbeitrag', 'alv.beitragssatz': 'Beitrag Arbeitslosenversicherung', basiszins: 'Basiszins für Fonds', 'sparer.pauschbetrag': 'Freibetrag für Kapitalerträge', 'rente.regelalter': 'Reguläres Rentenalter',
 };
-const zeigeWert = (w: Wert) => (w.einheit === 'Anteil' ? `${nf((w.wert as number) * 100, 2)} %` : `${nf(w.wert as number, 2)} ${w.einheit.replace('EUR', '€').replace('/Jahr', ' im Jahr').replace('/Monat', ' im Monat')}`);
+const zeigeWert = (w: Wert) => (typeof w.wert === 'object' ? `Grundfreibetrag ${eur(w.wert.gfb ?? 0)}` : w.einheit === 'Anteil' ? `${nf((w.wert as number) * 100, 2)} %` : `${Number.isInteger(w.wert) ? nf(w.wert) : (w.wert as number).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${w.einheit.replace('EUR', '€').replace('/Jahr', ' im Jahr').replace('/Monat', ' im Monat')}`);
 
 function wirkung(plan: Plan, heute: string, aenderung: (p: Plan) => void) {
   const q = structuredClone(plan); aenderung(q);
@@ -38,10 +30,39 @@ function wirkung(plan: Plan, heute: string, aenderung: (p: Plan) => void) {
   return r10(a.nettoImMonat / a.preisindex) - r10(b.nettoImMonat / b.preisindex);
 }
 
+const kurzAlter = (x: number) => { const m = Math.round(x * 12); return `${Math.floor(m / 12)}${m % 12 ? ` J. ${m % 12} M.` : ''}`; };
+
+// Entwurf mit Schalter und Wirkung auf das eigene Ergebnis
+function Entwurf({ titel, schluessel: k, text, children, quelle }: { titel: string; schluessel: string[]; text: string; children?: React.ReactNode; quelle: [string, string] }) {
+  const { plan, heute, aendere } = useApp(), an = k.every(x => plan.gesetz.entwuerfe.includes(x));
+  const d = plan.vorsorgen.length ? wirkung(plan, heute, p => schalteEntwurf(p, k, !an)) * (an ? 1 : -1) : 0;
+  return <div className="ka" style={{ padding: '12px 13px', display: 'grid', gap: 8 }}>
+    <div className="row"><b>{titel}</b><button type="button" className="sc2" role="switch" aria-checked={an} aria-label={titel} onClick={() => aendere(p => schalteEntwurf(p, k, !an))} /></div>
+    <p className="s">{text}</p>
+    {children}
+    {plan.vorsorgen.length > 0 && <p><b>Bei dir:</b> {d ? `etwa ${pm(d)} im Monat` : 'keine Änderung'}{k === RENTENREFORM ? ', wenn du deinen Rentenbeginn nicht verschiebst.' : ''}</p>}
+    <a href={quelle[0]} target="_blank" rel="noopener noreferrer">{quelle[1]}</a>
+  </div>;
+}
+
+function Rentenreform() {
+  const { plan } = useApp(), geb = plan.ich.geburtsdatum, G = (an: boolean) => { const p = structuredClone(plan); schalteEntwurf(p, RENTENREFORM, an); return grenzenVon(geb, p); };
+  const a = G(false), b = G(true), zeilen: [string, number, number, (x: number) => string, string][] = [
+    ['Reguläre Rente', a.regel, b.regel, kurzAlter, 'ca. '], ['Nach 45 Jahren', a.lang45, b.lang45, kurzAlter, 'ca. '], ['Nach 35 Jahren', a.lang35, b.lang35, kurzAlter, 'ca. '], ['Abschlag je Monat', a.abschlagLang35, b.abschlagLang35, x => `${nf(x, 1)} %`, ''],
+  ];
+  const betroffen = zeilen.some(z => Math.abs(z[1] - z[2]) > 1e-6);
+  return <Entwurf titel="Rentenreform mitrechnen" schluessel={RENTENREFORM} text="Entwurf vom 27. November 2026. Das Kabinett hat noch nicht entschieden, Einzelheiten können sich ändern."
+    quelle={['https://www.portal-sozialpolitik.de/uploads/sopo/pdf/2026/2026-11-27_RefE_Erstes_ASK_Umsetzungsgesetz.pdf', 'Entwurf ansehen (Kopie des Ministeriumstexts)']}>
+    {betroffen ? <><div className="sc"><table><thead><tr><th>Jahrgang {geb.slice(0, 4)}</th><th>geltend</th><th>geplant</th></tr></thead><tbody>
+      {zeilen.map(([t, x, y, f, ca]) => <tr key={t}><td>{t}</td><td>{f(x)}</td><td><b>{Math.abs(x - y) > 1e-6 ? ca + f(y) : f(y)}</b></td></tr>)}
+    </tbody></table></div>
+    <p><b>Warum?</b> Das Rentenalter soll ab 2032 mit der Lebenserwartung steigen, etwa ein halbes Jahr in zehn Jahren. Wer nach 35 Jahren früher geht, soll mehr Abschlag zahlen.</p></> : <p>Dein Jahrgang ist davon nicht betroffen.</p>}
+  </Entwurf>;
+}
+
 export function GesetzeSeite() {
   const { plan, heute, aendere, melde } = useApp();
-  const [sucht, setSucht] = useState(false);
-  const liste = neueWerte(plan.gesetz.nachgeladen), entwurf = 'est.tarif@2027', an = plan.gesetz.entwuerfe.includes(entwurf);
+  const [sucht, setSucht] = useState(false), liste = neuerungen(plan.gesetz), offen = liste.filter(x => !x.an);
   const uebernehmen = (ids: string[], annehmen: boolean) => {
     const vorher = structuredClone(plan.gesetz);
     aendere(p => {
@@ -51,45 +72,36 @@ export function GesetzeSeite() {
     melde(annehmen ? 'Werte übernommen.' : 'Gerechnet wird wieder mit altem Recht.', 'Rückgängig', () => aendere(p => { p.gesetz = vorher; }));
   };
   const suchen = async () => {
-    if (!WERTE_QUELLE) return melde('Die Suche ist noch nicht eingerichtet. Neue Werte kommen mit einem App-Update.');
     setSucht(true);
     try {
-      const d = await sucheWerte(WERTE_QUELLE);
-      const neu = ![MITGELIEFERT, ...plan.gesetz.nachgeladen].some(x => x.paket === d.paket);
-      // Neue Werte werden geladen, aber erst nach deinem Haken übernommen
-      aendere(p => { p.gesetz.zuletztGesucht = heute; if (neu) { p.gesetz.nachgeladen.push(d); p.gesetz.abgelehnt.push(...d.werte.map(schluessel).filter(k => !MITGELIEFERT.werte.some(w => schluessel(w) === k))); } });
+      const { neu, trage } = await suche(plan, heute);
+      aendere(trage);
       melde(neu ? 'Neue Werte gefunden. Wähle aus, was du übernehmen möchtest.' : 'Du hast schon die neuesten Werte.');
     } catch (e) { melde(e instanceof Error ? e.message : 'Die Suche hat nicht geklappt.'); } finally { setSucht(false); }
   };
   return <>
-    {plan.gesetz.abgelehnt.length > 0 && <p className="warn">Dein Ergebnis rechnet mit altem Recht: {plan.gesetz.abgelehnt.length} Werte sind nicht übernommen.</p>}
+    {offen.length > 0 && <p className="warn">Dein Ergebnis rechnet mit altem Recht: {offen.length === 1 ? 'Ein Wert ist' : `${offen.length} Werte sind`} nicht übernommen.</p>}
     <h2>Beschlossen, mit Wirkung auf die Rechnung</h2>
     <p className="s">Stand der mitgelieferten Werte: {tag(MITGELIEFERT.stand)}. Jeder Haken lässt sich jederzeit zurücknehmen.</p>
-    {plan.gesetz.abgelehnt.length > 0 && <button type="button" className="bt h v" onClick={() => uebernehmen([...plan.gesetz.abgelehnt], true)}>Alle übernehmen</button>}
-    {liste.map(w => {
-      const k = schluessel(w), angenommen = !plan.gesetz.abgelehnt.includes(k), vor = [MITGELIEFERT, ...plan.gesetz.nachgeladen].flatMap(d => d.werte).find(x => x.id === w.id && x.jahr === w.jahr - 1)!;
-      const d = plan.vorsorgen.length ? wirkung(plan, heute, p => { p.gesetz.abgelehnt = angenommen ? [...p.gesetz.abgelehnt, k] : p.gesetz.abgelehnt.filter(x => x !== k); }) * (angenommen ? 1 : -1) : 0;
+    {offen.length > 1 && <button type="button" className="bt h v" onClick={() => uebernehmen(offen.map(x => x.k), true)}>Alle übernehmen</button>}
+    {liste.map(({ w, k, an, vor }) => {
+      const d = plan.vorsorgen.length ? wirkung(plan, heute, p => { p.gesetz.abgelehnt = an ? [...p.gesetz.abgelehnt, k] : p.gesetz.abgelehnt.filter(x => x !== k); }) * (an ? 1 : -1) : 0;
       return <div className="ka" key={k} style={{ padding: '12px 13px', display: 'grid', gap: 6 }}>
-        <label className="row" style={{ justifyContent: 'flex-start', fontWeight: 600 }}><input type="checkbox" checked={angenommen} onChange={e => uebernehmen([k], e.target.checked)} />{NAMEN[w.id] ?? w.id} {w.jahr}</label>
+        <label className="row" style={{ justifyContent: 'flex-start', fontWeight: 600 }}><input type="checkbox" checked={an} onChange={e => uebernehmen([k], e.target.checked)} />{NAMEN[w.id] ?? w.id} {w.jahr}</label>
         <p>{zeigeWert(vor)} → <b>{zeigeWert(w)}</b></p><p className="s">{w.erklaerung}{w.erklaerungVon === 'ki' && ' (Erklärung von einer KI geschrieben)'}</p>
-        <p><b>Bei dir:</b> {d ? `etwa ${pm(d)} im Monat` : 'keine Änderung'}</p>
+        {plan.vorsorgen.length > 0 && <p><b>Bei dir:</b> {d ? `etwa ${pm(d)} im Monat` : 'keine Änderung'}</p>}
         <a href={w.quelle} target="_blank" rel="noopener noreferrer">Amtliche Quelle ansehen</a>
       </div>;
     })}
-    <button type="button" className="bt v" onClick={suchen} disabled={sucht}>{sucht ? 'Suche läuft …' : 'Nach neuen Werten suchen'}</button>
-    {plan.gesetz.zuletztGesucht && <p className="s">Zuletzt gesucht am {tag(plan.gesetz.zuletztGesucht)}.</p>}
+    {WERTE_QUELLE ? <section className="ab"><h2>Nach neuen Werten suchen</h2>
+      <Segment label="Nach neuen Werten suchen" liste={[['aus', 'Aus'], ['manuell', 'Manuell'], ['automatisch', 'Automatisch']] as const} wert={plan.gesetz.suche} wahl={k => aendere(p => { p.gesetz.suche = k; })} />
+      <p className="s">{{ aus: 'Neue Werte kommen nur mit einem App-Update.', manuell: 'Die App sucht nur, wenn du auf den Knopf tippst.', automatisch: 'Die App sieht beim Öffnen nach, höchstens einmal in der Woche. Übernommen wird nie etwas von allein.' }[plan.gesetz.suche]}</p>
+      {plan.gesetz.suche !== 'aus' && <button type="button" className="bt v" onClick={suchen} disabled={sucht}>{sucht ? 'Suche läuft …' : 'Jetzt suchen'}</button>}
+      {plan.gesetz.zuletztGesucht && <p className="s">Zuletzt gesucht am {tag(plan.gesetz.zuletztGesucht)}.</p>}
+    </section> : <p className="s">Neue Werte kommen zurzeit mit einem App-Update.</p>}
     <section className="ab"><h2>Geplant, noch kein Gesetz</h2>
-      <div className="ka" style={{ padding: '12px 13px', display: 'grid', gap: 8 }}>
-        <div className="row"><b>Steuerreform 2027 mitrechnen</b><button type="button" className="sc2" role="switch" aria-checked={an} aria-label="Steuerreform 2027 mitrechnen" onClick={() => aendere(p => { p.gesetz.entwuerfe = an ? p.gesetz.entwuerfe.filter(x => x !== entwurf) : [...p.gesetz.entwuerfe, entwurf]; })} /></div>
-        <p className="s">Gesetzentwurf der Bundesregierung mit höherem Grundfreibetrag und neuem Tarif. Noch nicht beschlossen.</p>
-        {plan.vorsorgen.length > 0 && <p><b>Bei dir:</b> {(() => { const d = wirkung(plan, heute, p => { p.gesetz.entwuerfe = an ? [] : [entwurf]; }) * (an ? 1 : -1); return d ? `etwa ${pm(d)} im Monat` : 'keine Änderung'; })()}</p>}
-        <a href="https://dserver.bundestag.de/btd/21/082/2108235.pdf" target="_blank" rel="noopener noreferrer">Entwurf ansehen (Bundestag)</a>
-      </div>
-      <div className="ka" style={{ padding: '12px 13px', display: 'grid', gap: 8 }}>
-        <b>Rentenreform</b>
-        <p className="s">Geplant sind unter anderem ein späteres Rentenalter für jüngere Jahrgänge. Der Entwurf ist noch nicht beschlossen und wird hier nicht eingerechnet, weil die genauen Zahlen noch nicht amtlich belegt vorliegen.</p>
-        <a href="https://www.deutsche-rentenversicherung.de/DRV/DE/Ueber-uns-und-Presse/Presse/Meldungen/2026/261127-stellungnahme_referentenentwurf.html" target="_blank" rel="noopener noreferrer">Stellungnahme der Rentenversicherung</a>
-      </div>
+      <Rentenreform />
+      <Entwurf titel="Steuerreform 2027 mitrechnen" schluessel={STEUERREFORM} text="Gesetzentwurf der Bundesregierung mit höherem Grundfreibetrag und neuem Tarif. Noch nicht beschlossen." quelle={['https://dserver.bundestag.de/btd/21/082/2108235.pdf', 'Entwurf ansehen (Bundestag)']} />
     </section>
     {plan.gesetz.protokoll.length > 0 && <Aufklappen k="protokoll" titel={`Verlauf (${plan.gesetz.protokoll.length})`}>{() => <ul>{[...plan.gesetz.protokoll].reverse().map((u, i) => <li key={i}>{tag(u.am)}: {u.ids.length} {u.ids.length === 1 ? 'Wert' : 'Werte'} {u.paket}</li>)}</ul>}</Aufklappen>}
   </>;
@@ -108,13 +120,16 @@ export function PlusSeite() {
 }
 
 export function BesteSeite() {
-  const b = useBeste(), anlegen = useSimAnlegen();
-  if (b === null) return <p role="status">Aufteilungen werden durchprobiert … Ohne Depot gibt es nichts zu verteilen.</p>;
+  const { plan } = useApp(), b = useBeste(), anlegen = useSimAnlegen();
+  if (!plan.vorsorgen.some(v => v.art === 'depot' && !v.aus)) return <p>Dafür brauchst du mindestens ein Depot.</p>;
+  if (b === null) return <p role="status">Aufteilungen werden durchprobiert …</p>;
+  const mehr = r10(b.beste.netto) - r10(b.jetzt.netto);
   const zeile = (t: string, x: typeof b.jetzt) => <tr><td>{t}</td><td>{eur(x.depot)}</td><td>{eur(x.avd)}</td><td>{eur(x.bavGesamt)}</td><td><b>{eur(r10(x.netto))}</b></td></tr>;
   return <>
-    <p>Bei gleichem Aufwand von <b>{eur(b.budget)} netto</b> im Monat, {b.anzahl} Aufteilungen probiert.</p>
-    <div className="kl"><p>Am meisten bringt</p><p className="big">{eur(r10(b.beste.netto))}</p><p><b className="or">{pm(r10(b.beste.netto) - r10(b.jetzt.netto))}</b> netto im Monat gegenüber aktuell, in heutiger Kaufkraft</p></div>
-    <div className="sc"><table><thead><tr><th>Im Monat</th><th>Depot</th><th>AVD</th><th>bAV</th><th>Rente</th></tr></thead><tbody>{zeile('Aktuell', b.jetzt)}{zeile('Beste', b.beste)}{zeile('Nur Depot', b.nurDepot)}</tbody></table></div>
+    <div className="ti"><p>Bei gleichem Aufwand von <b>{eur(b.budget)} netto</b> im Monat, {b.anzahl} Aufteilungen probiert.</p><InfoKnopf k="best" /></div>
+    <div className="kl"><p>Am meisten bringt</p><p className="big">{eur(r10(b.beste.netto))}</p><p>{mehr > 0 ? <><b className="or">{pm(mehr)}</b> netto im Monat gegenüber aktuell</> : 'Deine Aufteilung ist schon so gut wie die beste.'}</p></div>
+    <div className="sc"><table><thead><tr><th>Im Monat</th><th>Depot</th><th>AVD</th><th>bAV</th><th>Im Alter</th></tr></thead><tbody>{zeile('Aktuell', b.jetzt)}{zeile('Beste', b.beste)}{zeile('Nur Depot', b.nurDepot)}</tbody></table></div>
+    <p className="s">Netto im Monat, gleichmäßig auf die Rente bis 95 verteilt, in heutiger Kaufkraft. Der Auszahlplan des AVD beginnt niedriger und steigt jedes Jahr, deshalb kann die Übersicht am Anfang weniger zeigen.</p>
     <p className="s">Der Betrag für die betriebliche Altersvorsorge (bAV) enthält den Zuschuss vom Arbeitgeber. Bestehende Verträge lassen sich nicht immer frei ändern. An Geld im AVD kommst du vor 65 nur mit Nachteilen heran.</p>
     <button type="button" className="bt o v" onClick={() => anlegen(b.aenderung)}>Als Simulation anlegen</button>
   </>;
@@ -148,7 +163,7 @@ export function Ueber() {
     <p><b>Rentspannt – dein Rentenplaner.</b> Open Source, ohne Konto, ohne Werbung.</p>
     <p>Rentspannt ist keine Finanz-, Steuer- oder Rechtsberatung. Alle Ergebnisse sind Schätzungen ohne Gewähr. Die App empfiehlt keine einzelnen Produkte oder Anbieter.</p>
     <h3>Deine Daten</h3>
-    <p>Alle Eingaben bleiben in diesem Browser. Es gibt kein Konto, keine Messung deines Verhaltens und keine Werbung. {WERTE_QUELLE ? 'Nur wenn du nach neuen Werten suchst, ruft die App die Wertedatei ab. Dabei sieht der Server deine IP-Adresse.' : 'Die App ruft im Betrieb nichts aus dem Internet ab.'}</p>
+    <p>Alle Eingaben bleiben {ANDROID ? 'verschlüsselt auf diesem Gerät' : 'in diesem Browser'}. Es gibt kein Konto, keine Messung deines Verhaltens und keine Werbung. {WERTE_QUELLE ? 'Nur bei der Suche nach neuen Werten ruft die App die Wertedatei ab, automatisch nur, wenn du das einstellst. Dabei sieht der Server deine IP-Adresse.' : 'Die App ruft im Betrieb nichts aus dem Internet ab.'}</p>
     {WEBSITE && <p><a href={`${WEBSITE}/impressum`} target="_blank" rel="noopener">Impressum</a> · <a href={`${WEBSITE}/datenschutz-app`} target="_blank" rel="noopener">Datenschutz</a></p>}
     <p><a href="https://github.com/pbfman/rentspannt" target="_blank" rel="noopener noreferrer">Quelltext auf GitHub</a></p>
     <h3>Lizenzen</h3>
@@ -171,14 +186,14 @@ function Geraet() {
 export function MehrSeite() {
   const { plan, aendere, zeige, setBlatt, speicherFehler } = useApp();
   const push = (p: string) => zeige(u => ({ stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p }] }));
-  const E = plan.einstellungen;
+  const E = plan.einstellungen, wartet = neuerungen(plan.gesetz).filter(x => !x.an).length;
   return <>
     {speicherFehler && <p className="warn">{speicherFehler}</p>}
     <section className="sp"><h2>Erklärungen und Felder</h2><Segment label="Erklärungen und Felder" liste={[['0', 'Einfach'], ['1', 'Experte']] as const} wert={E.experte ? '1' : '0'} wahl={k => aendere(p => { p.einstellungen.experte = k === '1'; })} /><p className="s">Experte zeigt Fachbegriffe und alle Felder sofort.</p></section>
     <Abschnitt titel="Beträge zeigen"><Segment label="Beträge zeigen" liste={[['1', 'in heutiger Kaufkraft'], ['0', 'wie später auf dem Konto']] as const} wert={E.kaufkraft ? '1' : '0'} wahl={k => aendere(p => { p.einstellungen.kaufkraft = k === '1'; })} />
       <p className="s">{E.kaufkraft ? 'Alle Beträge sind so umgerechnet, als würdest du heute damit einkaufen.' : 'Alle Beträge enthalten die Inflation bis dahin. Sie sind höher, kaufen aber nicht mehr.'}</p></Abschnitt>
     <section className="ab">
-      <button type="button" className="lk" onClick={() => push('neu')}><span>Gesetze und neue Werte</span></button>
+      <button type="button" className="lk" onClick={() => push('neu')}><span>Gesetze und neue Werte {wartet > 0 && <span className="pl">{wartet} neu</span>}</span></button>
       <button type="button" className="lk" onClick={() => push('plus')}><span>Plus {E.plus ? <span className="tag">eingeschaltet</span> : <PlusMarke />}</span></button>
       <button type="button" className="lk" onClick={() => setBlatt({ t: 'wizfrage' })}>Assistent noch einmal starten</button>
       <button type="button" className="lk" onClick={() => push('ueber')}>Über die App</button>

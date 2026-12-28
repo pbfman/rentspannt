@@ -6,7 +6,7 @@ import type { Ergebnis, Posten, Spanne } from './ergebnis';
 import { quantil, zufallsreihen } from './finanz';
 import { rechenweg } from './rechenweg';
 import { grenzenFuer, laufe, type Auftrag, type Lauf } from './schleife';
-import { gueltigeWerte } from '../gesetz';
+import { gueltigeWerte, wertFuer } from '../gesetz';
 import { isoDatum } from './zeit';
 
 export * from './ergebnis';
@@ -22,6 +22,9 @@ export { lohntSich, auszahlwege, wirkungBav, type Lohnt, type Auszahlweg } from 
 // Altersgrenzen einer Person, mit den gültigen Gesetzeswerten und zugeschalteten Entwürfen
 export const grenzenVon = (geburt: string, plan: Pick<Plan, 'gesetz'>) => grenzenFuer(geburt, gueltigeWerte(plan.gesetz));
 
+// Gesetzeswert, der heute gilt, für Anzeige und Startwerte
+export const wertHeute = (id: string, plan: Pick<Plan, 'gesetz'>, heute: string) => wertFuer(gueltigeWerte(plan.gesetz), id, Number(heute.slice(0, 4)));
+
 export const ANZAHL_VERLAEUFE = 500;
 export const heuteIso = () => isoDatum(new Date());
 
@@ -35,7 +38,7 @@ function ergebnis(plan: Plan, a: Auftrag, r: Lauf, mitRechenweg: boolean): Ergeb
     if (v.art === 'gesetzlich') sicher = z.netto;
     else if (v.art === 'betrieblich' && z.brutto > 0) sicher = z.netto * Math.min(1, d.garantiert / z.brutto);
     else if (v.art === 'einnahme') sicher = z.netto;
-    const beginn = v.art === 'gesetzlich' && r.rente ? r.rente.ab : v.art === 'depot' ? (a.entnahme.ab ?? v.beginn) : v.beginn;
+    const beginn = v.art === 'gesetzlich' && r.rente ? r.rente.ab : v.art === 'depot' ? (a.entnahme.ab ?? v.beginn) : v.art === 'avd' ? r.avdAb! : v.beginn;
     return { id: v.id, art: v.art, name: v.name, beginn: v.art === 'gesetzlich' ? beginn : Math.max(beginn, r.alterHeute), brutto: z.brutto, krankenkasse: z.krankenkasse, pflege: z.pflege, steuer: z.steuer, netto: z.netto, sicher, kapital: d.kapitalBeginn, kapitalIndex: d.beginnPreis || preis, kapitalGarantiert: d.garantiertKapital, garantiert: v.art === 'betrieblich' || v.art === 'riester' ? d.garantiert : d.kapitalBeginn ? z.brutto * d.garantiertKapital / d.kapitalBeginn : 0 };
   });
   // Angezeigt wird das Alter des letzten Beginns; die Beträge stammen aus dem ersten vollen Jahr danach.

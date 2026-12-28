@@ -27,6 +27,14 @@ adb('logcat', '-c');
 
 // 1 Erster Start
 starte();
+const web = Number(/Current WebView package.*?, (\d+)\./.exec(adb('shell', 'dumpsys', 'webviewupdate'))?.[1] ?? 0);
+console.log(`WebView ${web}`);
+if (web && web < 111) {
+  // Zu alt für die App: Statt einer leeren Seite erscheint die Bitte um ein Update
+  const alt = await seite(); await warte(3000);
+  ok('alte WebView: Hinweis statt leerer Seite', (await alt.locator('body').textContent()).includes('Bitte aktualisiere dein Gerät'));
+  foto('alte-webview'); await geraet.close(); process.exit();
+}
 let p = await seite();
 const fehler = []; const horche = q => q.on('pageerror', e => fehler.push(e.message));
 horche(p);
