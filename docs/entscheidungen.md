@@ -31,6 +31,7 @@ Was Bauplan und Konzept nicht regeln, ist hier festgehalten.
 - **Rentenreform-Entwurf:** zuschaltbar. Der Abschlag stammt aus dem Referentenentwurf vom 27.11.2026, das Rentenalter aus dem Bericht der Rentenkommission. Für Entwürfe ist auch portal-sozialpolitik.de als Quelle erlaubt, für geltendes Recht nie.
 - **Geladene Werte** gelten erst nach dem Haken, auch wenn sie einen bekannten Wert nur ändern. Ein abgelehnter Rentenwert ändert nichts am Rentenbrief, denn der ist mit dem echten geschrieben.
 - **Veröffentlichen prüft sich selbst:** Der Ordner für das Webhosting muss dem Bau Datei für Datei gleichen, und jede Datei aus dem Vorrat des Service Workers muss da sein. Fehlt eine, läuft die App nicht ohne Netz.
+- **Live-Prüfung läuft auf GitHub** und ruft jede Datei nur einmal ab. Die Browsertests laufen nie gegen den echten Server: Er sperrt Anschlüsse, von denen zu viele Abrufe kommen.
 - **Automatik:** Bestätigt die KI-Gegenprobe einen Wert und bestehen alle Tests, trägt die Aktion ihn ein und baut die Webversion neu. Alles andere wird als Issue gemeldet.
 - **Steuerentwurf 2027:** zuschaltbar (BT-Drs. 21/8235).
 
