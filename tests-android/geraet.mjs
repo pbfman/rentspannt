@@ -89,10 +89,20 @@ ok('Ansicht umstellen, Statusleiste zieht mit', hell.join() === 'light,true' && 
 let gehalten = 0;
 for (let i = 0; i < 5; i++) {
   stoppe(); await warte(200 + i * 300); starte();
-  p = await seite(); horche(p); await p.getByText('Woher das Geld kommt').waitFor(); await warte(1500);
-  if (await hintergrund() === 'dark' && !dunkleSymbole()) gehalten++;
+  const pid = prozess();
+  // Reißt nur die Verbindung zum Fenster ab, wird neu verbunden. Stirbt dabei die App, ändert sich ihr Prozess, und das ist ein Fehler.
+  for (let versuch = 1; ; versuch++) {
+    try { p = await seite(); horche(p); await p.getByText('Woher das Geld kommt').waitFor(); await warte(1500); await hintergrund(); break; }
+    catch (e) {
+      console.log(`  Neustart ${i + 1}, Verbindung ${versuch} verloren: ${String(e.message).split('\n')[0]}; Prozess beim Start ${pid}, jetzt ${prozess()}`);
+      console.log(adb('logcat', '-d', '-t', '4000').split('\n').filter(z => /rentspannt|chromium|cr_|WebView|devtools|lowmemory|am_proc|libc|DEBUG/i.test(z)).slice(-40).map(z => `    ${z.slice(0, 220)}`).join('\n'));
+      if (versuch === 4) throw e;
+      await warte(1000);
+    }
+  }
+  if (await hintergrund() === 'dark' && !dunkleSymbole() && prozess() === pid) gehalten++; else console.log(`  Neustart ${i + 1}: ${await hintergrund()}, dunkle Symbole ${dunkleSymbole()}, Prozess ${pid} → ${prozess()}`);
 }
-ok('Ansicht übersteht den Neustart, 5-mal', gehalten === 5 && !adb('logcat', '-d', '-b', 'crash').includes(PAKET), `${gehalten} von 5`);
+ok('Ansicht übersteht den Neustart, 5-mal, und die App stirbt dabei nie', gehalten === 5 && !adb('logcat', '-d', '-b', 'crash').includes(PAKET), `${gehalten} von 5`);
 await waehle('Automatisch');
 
 // 3 Datenbank ist wirklich verschlüsselt

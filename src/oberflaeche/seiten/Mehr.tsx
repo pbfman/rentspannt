@@ -145,8 +145,9 @@ export function Ueber() {
     {WEBSITE && <p><a href={`${WEBSITE}/impressum`} target="_blank" rel="noopener">Impressum</a> · <a href={`${WEBSITE}/datenschutz-app`} target="_blank" rel="noopener">Datenschutz</a></p>}
     <p><a href="https://github.com/pbfman/rentspannt" target="_blank" rel="noopener noreferrer">Quelltext auf GitHub</a></p>
     <h3>Lizenzen</h3>
+    <p>Rentspannt, Copyright (C) 2026 Patrick Brösamle, ist freie Software unter der GNU AGPL 3.0 oder neuer, ohne jede Gewährleistung. Du darfst sie nutzen, verändern und weitergeben. Wer eine veränderte Fassung anbietet, muss deren Quelltext offenlegen. Name und Logo sind ausgenommen.</p>
     <p>Der Rechenkern stammt aus Vorsorgeplan, Copyright (c) 2026 Stephan Ohm, MIT-Lizenz.</p>
-    {([['Rentspannt', rentspanntLizenz], ['Vorsorgeplan', kernLizenz], ['React', reactLizenz], ['Schrift Inter', interLizenz], ['Schrift Outfit', outfitLizenz]] as const).map(([n, t]) => <details key={n}><summary>{n}</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{t}</pre></details>)}
+    {([['Rentspannt (GNU AGPL 3.0)', rentspanntLizenz], ['Vorsorgeplan', kernLizenz], ['React', reactLizenz], ['Schrift Inter', interLizenz], ['Schrift Outfit', outfitLizenz]] as const).map(([n, t]) => <details key={n}><summary>{n}</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>{t}</pre></details>)}
   </div>;
 }
 
