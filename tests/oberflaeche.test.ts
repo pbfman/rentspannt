@@ -158,6 +158,10 @@ describe('Anlegen', () => {
     expect(neuerPosten('avd', p, HEUTE, 67).beginn).toBe(70);
     expect(neuerPosten('betrieblich', p, HEUTE, 67).beginn).toBe(75);
   });
+  it('die Rentenauskunft stammt aus dem laufenden Halbjahr', () => {
+    expect(neuerPosten('gesetzlich', plan(), '2027-06-30')).toMatchObject({ briefJahr: 2027, briefHalbjahr: 1 });
+    expect(neuerPosten('gesetzlich', plan(), '2027-07-01')).toMatchObject({ briefJahr: 2027, briefHalbjahr: 2 });
+  });
   it('weitere Verträge bekommen eine Nummer', () => {
     const p = plan();
     expect(neuerPosten('depot', p, HEUTE).name).toBe('Depot 2');

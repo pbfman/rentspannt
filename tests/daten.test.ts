@@ -57,73 +57,19 @@ describe('Sicherung', () => {
 });
 
 describe('Ältere Version', () => {
-  it('wird aus dem Stand des Klick-Prototyps umgebaut', () => {
-    const p = migriere({
-      heute: {
-        me: {
-          geb: '1992-03-14',
-          status: 'angestellt',
-          brutto: 4200,
-          kids: 1,
-          kidAge: 2,
-          kv: 'gkv',
-          pkv: 600,
-          kist: false,
-          ende: null,
-          inf: 2,
-          wunsch: 3000,
-        },
-        posts: [
-          { id: 'g', typ: 'grv', name: 'Gesetzliche Rente', rente: 1670, ab: 67, vj: 14, pauseJ: 0, est: {} },
-          {
-            id: 'd',
-            typ: 'dep',
-            name: 'Depot',
-            stand: 25000,
-            am: '2026-12-01',
-            einstand: 19000,
-            beitrag: 300,
-            dyn: 1,
-            ab: 67,
-            r: 6,
-            c: 0.2,
-            fsa: 1000,
-            extra: 0,
-            est: { einstand: 1 },
-          },
-        ],
-      },
-      plans: [
-        {
-          id: 1,
-          art: 'aufbrauchen',
-          ab: null,
-          bis: 95,
-          einmal: 0,
-          betrag: 1000,
-          prozent: 4,
-          r: null,
-          boerse: 'mittel',
-          crash: 40,
-          crashAlter: 68,
-          schwachJahre: 10,
-          schwachR: 1,
-        },
-      ],
-      real: true,
-      expert: true,
-      plus: false,
-    });
-    expect(p.version).toBe(1);
-    expect(p.ich).toMatchObject({ brutto: 4200, kinder: 1, wunsch: 3000 });
-    expect(p.vorsorgen[1]).toMatchObject({
-      art: 'depot',
-      sparrate: 300,
-      geschaetzt: ['einstand'],
-      staende: [{ betrag: 25000, am: '2026-12-01' }],
-    });
-    expect(p.entnahmen[0]!.boerse).toBe('normal');
-    expect(p.einstellungen.experte).toBe(true);
+  it('Felder, die es damals noch nicht gab, bekommen ihren Startwert', () => {
+    const alt = structuredClone(voll()) as unknown as Record<string, Record<string, unknown>>;
+    delete alt.ich!.erwachseneKinder;
+    delete alt.einstellungen!.szenario;
+    const p = migriere(alt);
+    expect(p.ich.erwachseneKinder).toBe(false);
+    expect(p.einstellungen.szenario).toBe(1);
+    expect(p.ich.brutto).toBe(voll().ich.brutto);
+  });
+  it('eine neuere Version oder etwas ganz anderes wird nicht angefasst', () => {
+    expect(() => migriere({ ...voll(), version: 2 })).toThrow('neueren Version');
+    for (const x of [null, undefined, 7, 'text', [], {}, { version: '1' }])
+      expect(() => migriere(x)).toThrow('keine Sicherung');
   });
 });
 

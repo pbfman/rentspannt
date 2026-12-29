@@ -3,7 +3,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import ts from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist/', 'kern/', 'prototyp/', 'android/', 'test-results/', 'suche/']),
+  globalIgnores(['dist/', 'kern/', 'android/', 'test-results/', 'suche/']),
   ts.configs.recommended,
   {
     files: ['src/**/*.{ts,tsx}'],

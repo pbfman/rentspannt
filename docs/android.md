@@ -1,27 +1,33 @@
 # Android
 
-Die App ist mit Capacitor verpackt. Die CI baut bei jedem Pull Request eine Debug-APK (Artefakt `rentspannt-debug-apk`).
+Die App ist dieselbe Oberfläche wie im Browser, verpackt mit [Capacitor](https://capacitorjs.com), dazu Schutz auf dem Gerät.
+
+## Selbst bauen
+
+Du brauchst Node.js ab Version 22, Java 21 und das Android-SDK (am einfachsten mit [Android Studio](https://developer.android.com/studio)).
 
 ```bash
-npm run build:android          # baut die Weboberfläche und überträgt sie nach android/
-cd android && ./gradlew assembleDebug     # braucht Java 21 und das Android-SDK
+npm ci
+npm run build:android         # baut die Oberfläche und überträgt sie nach android/
+cd android
+./gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Was eingebaut ist
+Wer nicht bauen möchte: Zu jedem [Testlauf auf main](https://github.com/pbfman/rentspannt/actions/workflows/tests.yml?query=branch%3Amain) liegt unter „Artifacts“ eine Testfassung (`rentspannt-debug-apk`). Zum Herunterladen brauchst du ein GitHub-Konto.
+
+Voraussetzung auf dem Handy: Android 8 oder neuer und Android System WebView ab Version 111.
+
+## Was anders ist als im Browser
 
 - **Speicher:** SQLCipher (AES-256). Der Schlüssel entsteht zufällig auf dem Gerät und liegt mit dem Android Keystore verschlüsselt ab.
 - **App-Sperre:** Fingerabdruck, Gesicht oder Geräte-PIN, beim Öffnen und nach einstellbarer Zeit.
 - **Vorschau und Screenshots:** ausgeblendet, abschaltbar.
 - **Keine Cloud-Sicherung** des App-Speichers (`allowBackup="false"`). Gesichert wird bewusst als Datei.
 
-## Noch nicht erledigt
+## Prüfen
 
-- [ ] **Test auf einem echten Gerät.** Im Emulator (Android 14 und 16) bedient ein Skript die App bei jeder Änderung am Android-Teil: Start, Speicher, Neustart, Zurück-Taste, Sperre mit PIN, Bildschirmschutz und Teilen (`tests-android/geraet.mjs`). Fingerabdruck und Gesicht gehen dort nicht. Unter Android 11 mit alter WebView prüft es nur den Hinweis auf das Update.
-- [ ] Paketname `dev.broesamle.rentspannt` bestätigen. Nach der Veröffentlichung lässt er sich nicht mehr ändern.
-- [ ] Icon und Startbild (aus `public/icon.svg`) auf dem Gerät ansehen.
-- [ ] In den Play Store laden, siehe [play-store.md](play-store.md).
+Im Emulator (Android 14 und 16) bedient ein Skript die App: Start, Speicher, Neustart, Zurück-Taste, Sperre mit PIN, Bildschirmschutz und Teilen (`tests-android/geraet.mjs`). `verkauf.mjs` bedient die verkleinerte Verkaufsfassung nur über den Bildschirm. Unter Android 11 mit alter WebView wird der Hinweis auf das Update geprüft. Fingerabdruck und Gesicht gehen im Emulator nicht.
 
 ## Verkaufsfassung
 
-1. Auf GitHub die Aktion [Android-Verkaufsfassung](https://github.com/pbfman/rentspannt/actions/workflows/android-verkauf.yml) starten. Sie baut `app-release.aab` mit einer neuen Nummer, noch ohne Unterschrift.
-2. Mit `tools/unterschreiben.sh` unterschreiben. Der Hochlade-Schlüssel liegt außerhalb des Repositorys. Geht er verloren, lässt er sich bei Google zurücksetzen, denn den eigentlichen App-Schlüssel verwahrt Google.
+Die Aktion „Android-Verkaufsfassung“ baut `app-release.aab` mit einer neuen Nummer, noch ohne Unterschrift. Unterschrieben wird mit `tools/unterschreiben.sh` und einem eigenen Schlüssel. Texte und Bilder für den Play Store liegen in `play-store/`, `node tools/store-bilder.mjs` erzeugt die Bilder neu. Wer eine veränderte Fassung veröffentlicht, braucht einen eigenen Namen, ein eigenes Logo und einen eigenen Paketnamen, siehe [Lizenzhinweise](../LIZENZHINWEISE.md).

@@ -1,4 +1,4 @@
-// Regeln aus Konzept und Bauplan, die bisher fehlten.
+// Weitere Regeln aus docs/rechnung.md: Kindererziehung, Steuer im AVD, Leitplanken und mehr
 import { describe, expect, it } from 'vitest';
 import {
   leereSimulation,

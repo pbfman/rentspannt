@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { gueltigeWerte, MITGELIEFERT, pruefeDatei, schluessel, tabelle, uebertrage, KEINE_WAHL } from '../src/gesetz';
 import { neuerKern } from '../src/rechnung/kern';
 
-// docs/werte-und-tests.md, Tabelle „Gesetzliche Werte“: [id, 2026, 2027]
+// Unabhängig von der Wertedatei zusammengetragen: [id, 2026, 2027]
 const SOLL: [string, number, number][] = [
   ['rv.beitragsgrenze', 101400, 106200],
   ['kv.beitragsgrenze', 69750, 76500],

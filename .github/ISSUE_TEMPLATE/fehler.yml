@@ -1,0 +1,35 @@
+name: Fehler melden
+description: Etwas geht nicht oder ein Betrag stimmt nicht
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Meldung! **Issues sind öffentlich.** Bitte keine echten persönlichen Zahlen und keine Sicherungsdatei hochladen, sondern Beträge und Geburtsdatum abändern.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert, und was hast du erwartet?
+      description: Bei falschen Beträgen gern mit Quelle oder Rechenweg.
+    validations:
+      required: true
+  - type: textarea
+    id: wie
+    attributes:
+      label: Wie lässt es sich nachstellen?
+      description: Welche Seite, was angetippt, welche (geänderten) Eingaben?
+      placeholder: |
+        1. Mit Beispieldaten starten
+        2. …
+  - type: dropdown
+    id: wo
+    attributes:
+      label: Wo benutzt du Rentspannt?
+      options: [Im Browser am Handy, Im Browser am Computer, Android-App, Selbst betrieben]
+    validations:
+      required: true
+  - type: input
+    id: womit
+    attributes:
+      label: Browser oder Android-Version
+      placeholder: z. B. Firefox 146, Android 16

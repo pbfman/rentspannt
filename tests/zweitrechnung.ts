@@ -1,4 +1,4 @@
-// Zweite, unabhängige Rechnung: aus Gesetz und Bauplan neu geschrieben, Monat für Monat und ohne Rechenkern und ohne src/rechnung.
+// Zweite, unabhängige Rechnung: aus Gesetz und Rechenregeln neu geschrieben, Monat für Monat und ohne Rechenkern und ohne src/rechnung.
 // Sie teilt mit der App nur die Wertedatei und das Datenmodell. Weichen beide ab, steckt in einer ein Fehler.
 import datei from '../werte/2027-01.json';
 import type { Avd, Betrieblich, Depot, Einnahme, Ereignis, Gesetzlich, Plan, Riester } from '../src/daten/modell';

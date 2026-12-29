@@ -1,4 +1,4 @@
-// Erfundene Beispieldaten, wie im Prototyp.
+// Erfundene Beispieldaten zum Ausprobieren
 import { neueBetriebliche, neueGesetzliche, neuerPlan, neuesDepot, neuesIch, type Plan } from './modell';
 
 export function beispielPlan(heute: string): Plan {

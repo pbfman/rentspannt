@@ -1,4 +1,4 @@
-// Jede Rechenregel aus docs/umsetzung.md mit bekanntem Ergebnis bzw. bekannter Richtung.
+// Jede Rechenregel aus docs/rechnung.md mit bekanntem Ergebnis bzw. bekannter Richtung.
 import { describe, expect, it } from 'vitest';
 import {
   leereSimulation,

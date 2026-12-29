@@ -1,4 +1,4 @@
-// Was Konzept und Prototyp zeigen: Detailseiten, Rechenweg, Import, Reform, Szenarien
+// Die wichtigsten Wege durch die App: Detailseiten, Rechenweg, Import, Reform, Szenarien
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';

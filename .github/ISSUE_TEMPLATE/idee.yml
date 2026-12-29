@@ -1,0 +1,14 @@
+name: Idee
+description: Etwas fehlt oder ginge einfacher
+labels: [enhancement]
+body:
+  - type: textarea
+    id: frage
+    attributes:
+      label: Welche Frage zu deiner Rente kann dir die App noch nicht beantworten?
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Wie stellst du es dir vor?

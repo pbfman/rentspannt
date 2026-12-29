@@ -104,6 +104,7 @@ export function Ich() {
           <Wahl
             pfad="aktuell.ich.kvAlter"
             label="Krankenkasse im Alter"
+            info="kvAlter"
             liste={[
               ['gesetzlich', 'gesetzlich'],
               ['privat', 'privat'],

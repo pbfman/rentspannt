@@ -1,6 +1,5 @@
-# Fremder Code, Prototyp und signierte Daten bleiben, wie sie sind
+# Fremder Code und signierte Daten bleiben, wie sie sind
 kern/
-prototyp/
 werte/
 android/
 dist/

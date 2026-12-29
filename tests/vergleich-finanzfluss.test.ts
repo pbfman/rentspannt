@@ -1,4 +1,4 @@
-// Vergleich mit den Rechnern von Finanzfluss. Grenzen aus docs/werte-und-tests.md, Erklärungen in docs/vergleich.md.
+// Vergleich mit den Rechnern von Finanzfluss. Grenzen und Erklärungen in docs/vergleich.md.
 import { describe, expect, it } from 'vitest';
 import F from './finanzfluss.json';
 import { neueEinnahme, neueGesetzliche, neuerPlan, neuesAvd, neuesDepot, neuesIch } from '../src/daten/modell';

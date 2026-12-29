@@ -1,4 +1,4 @@
-// Erklärungen zu jedem Fachbegriff in zwei Fassungen, übernommen aus dem Prototyp (INFO).
+// Erklärungen zu jedem Fachbegriff: Überschrift, einfache und genaue Fassung
 export const INFO: Record<string, [titel: string, einfach: string, experte: string]> = {
   herkunft: [
     'Woher das Geld kommt',
@@ -39,6 +39,11 @@ export const INFO: Record<string, [titel: string, einfach: string, experte: stri
     'Wann du in Rente gehen kannst',
     'Früher in Rente heißt weniger Geld, und zwar für immer. Später heißt mehr.',
     'Regelaltersgrenze 67 ab Jahrgang 1964. Nach 35 Versicherungsjahren ab 63 mit 0,3 % Abschlag je Monat, höchstens 14,4 %. Nach 45 Jahren ab 65 ohne Abschlag. Mit Schwerbehinderung ab 65 ohne, ab 62 mit höchstens 10,8 % Abschlag. Jeder Monat später bringt 0,5 %. Dazu kommen weniger oder mehr Rentenpunkte.',
+  ],
+  kvAlter: [
+    'Krankenkasse im Alter',
+    'Wer lange gesetzlich versichert war, ist es auch als Rentner und zahlt nur auf Rente und betriebliche Altersvorsorge Beiträge. So rechnet die App. Warst du lange privat versichert, frag deine Krankenkasse, was für dich gilt.',
+    '„Gesetzlich“ meint die Krankenversicherung der Rentner. Sie verlangt, dass du in der zweiten Hälfte deines Arbeitslebens zu 90 % gesetzlich versichert warst (§ 5 Abs. 1 Nr. 11 SGB V). Freiwillig Versicherte zahlen auch auf Depot, AVD und andere Einkünfte, das rechnet die App nicht.',
   ],
   eltern: [
     'Erwachsene Kinder',

@@ -1,4 +1,4 @@
-// Eigene SVG-Diagramme nach dem Vorbild des Prototyps. Jedes hat eine Textfassung.
+// Eigene SVG-Diagramme. Jedes hat eine Textfassung für Screenreader.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { e10, e1k, eur, nf } from '../format';
 
