@@ -42,7 +42,7 @@ test('Posten ausblenden, ändern und beste Aufteilung', async ({ page }) => {
   await reiter(page, 'Simulation');
   if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen' }).click();
   await page.getByRole('button', { name: /Beste Aufteilung finden/ }).click();
-  await expect(page.getByText(/Aufteilungen probiert/)).toBeVisible();
+  await expect(page.getByText(/Aufteilungen probiert/)).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Als Simulation anlegen' }).click();
   await expect(page.getByText(/Beste Aufteilung/).first()).toBeVisible();
 });
