@@ -1,0 +1,34 @@
+Was habe ich im Alter wirklich zum Leben? Rentspannt zählt deine Renten zusammen und zeigt dir das Netto im Monat, nach Steuern und Krankenkasse und in heutiger Kaufkraft.
+
+ALLES AUF EINER SEITE
+• Gesetzliche Rente, betriebliche Altersvorsorge, Altersvorsorgedepot, eigenes Depot, Riester und weitere Einnahmen
+• Fünf Minuten für das erste Ergebnis, fehlende Werte schätzt die App und sagt es dir
+• Übernimmt die CSV-Datei der Digitalen Rentenübersicht
+
+AUSPROBIEREN, OHNE ETWAS KAPUTT ZU MACHEN
+• Früher in Rente, Teilzeit, mehr sparen: Simulationen liegen neben deinen echten Zahlen
+• Fünf Wege, im Alter vom Depot zu leben, auch mit Börsencrash gleich zu Beginn
+• 500 Börsenverläufe zeigen, wie weit es nach oben und unten gehen kann
+
+FÜR ECHTE ENTSCHEIDUNGEN
+• Mehr in den Vertrag oder lieber ins Depot?
+• Rente oder alles auf einmal, und ab wie vielen Jahren sich was lohnt
+• Mit dem Jahresbrief deiner betrieblichen Altersvorsorge abgleichen
+• Geplante Reformen lassen sich zuschalten
+
+NACHVOLLZIEHBAR
+• Jede Zahl lässt sich Schritt für Schritt nachrechnen
+• Gesetzeswerte mit Link zur amtlichen Quelle
+• Erklärungen in einfacher Sprache oder für Fortgeschrittene
+
+DEINE ZAHLEN BLEIBEN AUF DEINEM HANDY
+• Kein Konto, keine Werbung, kein Tracking
+• Verschlüsselt gespeichert, auf Wunsch gesperrt mit Fingerabdruck, Gesicht oder PIN
+• Vorschau und Screenshots lassen sich ausblenden
+• Rechnet ohne Internet. Nur wenn du nach neuen Gesetzeswerten suchst, lädt die App eine Datei von unserem Server
+• Sicherung als Datei, auf Wunsch mit Passwort
+
+EINMAL KAUFEN, ALLES DRIN
+Kein Abo, keine weiteren Käufe. Rentspannt ist Open Source. Im Browser kannst du es vorher in Ruhe ausprobieren: rentspannt.pbfman.de. Mit dem Kauf der App bekommst du den zusätzlichen Schutz auf dem Handy und unterstützt die Weiterentwicklung.
+
+Rentspannt ist keine Finanz-, Steuer- oder Rechtsberatung. Alle Ergebnisse sind Schätzungen ohne Gewähr. Die App empfiehlt keine Produkte oder Anbieter und gehört nicht zur Deutschen Rentenversicherung oder einer Behörde.

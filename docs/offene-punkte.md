@@ -5,7 +5,7 @@ Stand 29. Dezember 2026. Alles, was ohne Zugänge, Freigaben oder ein echtes Han
 ## Was nur du tun kannst
 
 1. **App auf dem Handy ansehen.** Die APK liegt beim neuesten [Testlauf auf main](https://github.com/pbfman/rentspannt/actions/workflows/tests.yml?query=branch%3Amain) unter „Artifacts“, `rentspannt-debug-apk`.
-2. **Play Store:** Entwicklerkonto anlegen und das Produkt „Plus“ für 6,99 €. Danach lässt sich der Kauf einbauen.
+2. **Android-App in den Play Store laden** (Bezahl-App, 6,99 €). Alles dafür steht in [play-store.md](play-store.md).
 
 Freiwillig: das Geheimnis `ANTHROPIC_API_KEY` für die KI-Gegenprobe. Ohne sie meldet die Wertesuche Funde nur als Issue, mit ihr trägt sie bestätigte Werte selbst ein.
 

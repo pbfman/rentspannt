@@ -116,7 +116,7 @@ interface Plan {
   simulationen: Simulation[];       // höchstens 10
   entnahmen: Entnahme[];            // höchstens 10
   gesetz: GesetzStand;              // übernommene Werte und zugeschaltete Entwürfe
-  einstellungen: { experte: boolean; kaufkraft: boolean; plus: boolean };
+  einstellungen: { experte: boolean; kaufkraft: boolean; szenario: number };
 }
 
 interface Simulation {              // speichert nur Abweichungen von „Aktuell“

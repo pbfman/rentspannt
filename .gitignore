@@ -11,3 +11,4 @@ suche/
 *.apk
 *.jks
 *.keystore
+*.tsbuildinfo
