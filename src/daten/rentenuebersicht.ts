@@ -10,6 +10,7 @@ import {
   type Vorsorge,
 } from './modell';
 import { istDatum } from './angleichen';
+import { raeumeSimulationen } from './ereignisse';
 
 export interface Fund {
   posten: Vorsorge[];
@@ -22,7 +23,7 @@ export function zeilenAus(text: string): string[][] {
   let feld = '';
   let zeile: string[] = [];
   let inQuote = false;
-  const t = text.replace(/^﻿/, '');
+  const t = text.replace(/^\uFEFF/, '');
   for (let i = 0; i < t.length; i++) {
     const c = t[i]!;
     if (inQuote) {
@@ -208,6 +209,7 @@ export function uebernehmeFunde(plan: Plan, posten: Vorsorge[]): void {
       da.geschaetzt = da.geschaetzt.filter(g => g !== 'stand');
     }
   }
+  raeumeSimulationen(plan);
 }
 
 // Die Datei kommt laut Beschreibung in UTF-8. Ältere oder in Excel gespeicherte Dateien nutzen den Windows-Zeichensatz.

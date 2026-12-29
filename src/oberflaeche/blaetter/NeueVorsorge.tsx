@@ -1,4 +1,4 @@
-import { raeumeEreignisse } from '../../daten/ereignisse';
+import { raeumeSimulationen } from '../../daten/ereignisse';
 import type { Art, Welt } from '../../daten/modell';
 import { uebernehmeFunde, type Fund } from '../../daten/rentenuebersicht';
 import { merkeZeig, neuerPosten } from '../aktionen';
@@ -18,11 +18,7 @@ export function NeueVorsorgeBlatt({ b, zu }: BlattProps) {
     if (z === 'aktuell') {
       aendere(p => {
         p.vorsorgen.push(neu);
-        // Ein AVD gibt es nur einmal: Das echte ersetzt die nur simulierten
-        if (art === 'avd') {
-          for (const s of p.simulationen) s.dazu = s.dazu.filter(x => x.art !== 'avd');
-          raeumeEreignisse(p);
-        }
+        raeumeSimulationen(p);
       });
       zeige(u => ({ tab: 'vor', stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p: 'detail', x: neu.id }] }));
     } else {

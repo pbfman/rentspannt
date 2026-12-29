@@ -8,7 +8,7 @@ import { NeueSimulationBlatt, NeuesSzenarioBlatt } from './blaetter/Neu';
 import { NeueVorsorgeBlatt } from './blaetter/NeueVorsorge';
 import { Blatt } from './bausteine/Basis';
 import { LokalBlatt } from './seiten/Lokal';
-import { StandBlatt } from './seiten/Posten';
+import { StandBlatt } from './seiten/Stand';
 import { PasswortBlatt, Sicherung } from './seiten/Sicherung';
 import { useApp, type Blatt as Offen } from './zustand';
 

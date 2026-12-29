@@ -22,6 +22,13 @@ export const passendeVertraege = (art: Ereignis['art'], vertraege: Vorsorge[]): 
 export const brauchtVertrag = (art: Ereignis['art']) =>
   art === 'sparrate' || art === 'einmalzahlung' || art === 'ruhen';
 
+// Gesetzliche Rente und AVD gibt es nur einmal. Kommt eine davon in „Aktuell“ dazu, ersetzt sie die nur simulierte.
+export function raeumeSimulationen(plan: Plan): void {
+  const einmalig: string[] = plan.vorsorgen.filter(v => v.art === 'gesetzlich' || v.art === 'avd').map(v => v.art);
+  for (const s of plan.simulationen) s.dazu = s.dazu.filter(v => !einmalig.includes(v.art));
+  raeumeEreignisse(plan);
+}
+
 // Entfernt, was auf gelöschte Verträge oder Ereignisse zeigt. Ändert den Entwurf an Ort und Stelle.
 export function raeumeEreignisse(plan: Plan): void {
   const bleibt = (e: Ereignis, ids: Set<string>) =>

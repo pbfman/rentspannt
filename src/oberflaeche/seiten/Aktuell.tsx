@@ -10,7 +10,8 @@ import { Auszahlwege, Dreifach, LohntSich, Wirkung } from './Entscheidung';
 import { useGeschaetzt } from './Geschaetzt';
 import { Leer } from './Leer';
 import { LokalHinweis } from './Lokal';
-import { Felder, useStandJetzt } from './Posten';
+import { Felder } from './Felder';
+import { useStandJetzt } from './Stand';
 import { Rechenweg } from './Rechenweg';
 import { SicherKnopf } from './Sicherung';
 

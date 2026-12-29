@@ -8,7 +8,7 @@ import { beitragVon, entnahmeName, simName, stilS } from '../namen';
 import { alleVon, setze } from '../pfade';
 import { useApp } from '../zustand';
 import { Ereignisse } from './Ereignisse';
-import { Felder } from './Posten';
+import { Felder } from './Felder';
 import { Waehler } from './Waehler';
 import { Vorschlaege } from './gemeinsam';
 

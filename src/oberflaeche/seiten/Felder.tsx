@@ -1,0 +1,366 @@
+// Angaben je Vorsorge, gleich auf der Detailseite und in der Simulation
+import type { ReactNode } from 'react';
+import { gemischteRendite, type Art, type Vorsorge, type Welt } from '../../daten/modell';
+import { bisherigeRendite, monateZwischen } from '../../rechnung';
+import { Auf, Gruppe, Summe, Tipp } from '../bausteine/Basis';
+import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
+import { eur, nf, tag } from '../format';
+import { beitragVon } from '../namen';
+import { alleVon, lies } from '../pfade';
+import { useApp, useErgebnisse } from '../zustand';
+import { Rentenbeginn } from './Rentenbeginn';
+import { Sparplaene } from './Sparplaene';
+import { StandZeile } from './Stand';
+
+function Pause({ pre, v }: { pre: string; v: Vorsorge }) {
+  return (
+    <>
+      <Feld pfad={`${pre}.pause.jahre`} hinweis={v.pause?.jahre ? undefined : 'keine'} />
+      {!!v.pause?.jahre && (
+        <>
+          <Feld pfad={`${pre}.pause.ab`} />
+          {v.art === 'gesetzlich' ? (
+            <Feld pfad={`${pre}.pauseAnteil`} />
+          ) : (
+            v.art !== 'riester' && <Feld pfad={`${pre}.pause.beitrag`} />
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+// Bisherige Rendite aus Beginn, Beiträgen und letztem Stand. Steht neben der Annahme, wird aber nie übernommen.
+function Bisher({ v }: { v: Vorsorge }) {
+  const s = v.staende.at(-1);
+  const seit = 'seit' in v ? v.seit : null;
+  const r = s && seit ? bisherigeRendite(beitragVon(v), monateZwischen(seit, s.am), s.betrag) : null;
+  if (r == null) return null;
+  return (
+    <Tipp>
+      Bisher rund <b>{nf(r * 100, 1)} % im Jahr</b>.{' '}
+      <span className="s">
+        Geschätzt aus gleichmäßigen Beiträgen seit {tag(seit!)}, Kosten schon abgezogen. Keine Prognose.
+      </span>
+    </Tipp>
+  );
+}
+
+// Was oben offen steht und was hinter „Weitere Angaben“ liegt
+interface Teile {
+  oben: ReactNode;
+  weitere: ReactNode;
+  inhalt: string; // Vorschau auf „Weitere Angaben“
+}
+interface Props<V extends Vorsorge> {
+  z: Welt;
+  v: V;
+  pre: string; // Anfang der Pfade, zum Beispiel „aktuell.post.d1“
+  tipp?: ReactNode; // Hinweis zur Einzahlung, steht gleich unter der Summe
+}
+type Fuer<A extends Art> = Props<Extract<Vorsorge, { art: A }>>;
+
+const F = ({ pre, felder }: { pre: string; felder: string[] }) =>
+  felder.map(f => <Feld key={f} pfad={`${pre}.${f}`} />);
+
+const gesetzlich = ({ z, v, pre }: Fuer<'gesetzlich'>, mitKind: boolean): Teile => ({
+  oben: (
+    <>
+      <F pre={pre} felder={['rente']} />
+      <Rentenbeginn z={z} v={v} />
+    </>
+  ),
+  weitere: (
+    <>
+      <Gruppe titel="Rentenbrief">
+        <F pre={pre} felder={['versicherungsjahre']} />
+        {z === 'aktuell' && (
+          <>
+            <F pre={pre} felder={['briefJahr']} />
+            <Wahl
+              pfad={`${pre}.briefHalbjahr`}
+              label="Rentenbrief aus"
+              info="briefdatum"
+              liste={[
+                ['1', '1. Halbjahr'],
+                ['2', '2. Halbjahr'],
+              ]}
+            />
+          </>
+        )}
+      </Gruppe>
+      <Gruppe titel="Was die Rente ändert">
+        <Pause pre={pre} v={v} />
+        <Schalter pfad={`${pre}.schwerbehindert`} label="Schwerbehinderung (Grad 50 oder mehr)" />
+        <F pre={pre} felder={mitKind ? ['erziehungsjahre', 'rentenPlus'] : ['rentenPlus']} />
+      </Gruppe>
+    </>
+  ),
+  inhalt: 'Versicherungsjahre, Pausen, Schwerbehinderung',
+});
+
+const betrieblich = ({ z, v, pre, tipp }: Fuer<'betrieblich'>): Teile => ({
+  oben: (
+    <>
+      <StandZeile z={z} v={v} />
+      <Gruppe titel="Einzahlung im Monat">
+        <F pre={pre} felder={['eigen', 'zuschuss']} />
+        <Summe text="Zusammen" wert={eur(v.eigen + v.zuschuss)} />
+        {tipp}
+      </Gruppe>
+      <Gruppe>
+        <F pre={pre} felder={['beginn']} />
+      </Gruppe>
+    </>
+  ),
+  weitere: (
+    <>
+      <Gruppe titel="Art der Auszahlung">
+        <Wahl
+          pfad={`${pre}.auszahlung`}
+          label="Auszahlung als"
+          liste={[
+            ['rente', 'Rente'],
+            ['kapital', 'Einmalbetrag'],
+          ]}
+        />
+        <F pre={pre} felder={['rentenfaktor']} />
+      </Gruppe>
+      <Gruppe titel="Rendite und Kosten">
+        <Schalter
+          pfad={`${pre}.gesamtrendite`}
+          label="Fondsanteil ändert sich laufend"
+          info="fondsvariabel"
+          wert={v.gesamtrendite != null}
+          setzen={an => (an ? gemischteRendite(v) : null)}
+        />
+        {v.gesamtrendite != null ? (
+          <>
+            <F pre={pre} felder={['gesamtrendite']} />
+            <Feld pfad={`${pre}.fondsanteil`} label="Zurzeit in Fonds" />
+            <F pre={pre} felder={['kosten']} />
+          </>
+        ) : (
+          <F pre={pre} felder={['fondsanteil', 'renditeFonds', 'renditeRest', 'kosten']} />
+        )}
+        {z === 'aktuell' && <Bisher v={v} />}
+      </Gruppe>
+      <Gruppe titel="Was garantiert ist">
+        <F pre={pre} felder={['garantie', 'garantiekapital', 'mindestrente', 'rentenfaktorGarantiert']} />
+      </Gruppe>
+      <Gruppe titel="Beiträge im Lauf der Zeit">
+        <F pre={pre} felder={['dynamik']} />
+        <Pause pre={pre} v={v} />
+        {z === 'aktuell' && <Datum pfad={`${pre}.seit`} label="Vertrag läuft seit" />}
+      </Gruppe>
+    </>
+  ),
+  inhalt: 'Rentenfaktor, Rendite, Kosten, Garantien',
+});
+
+const depot = ({ z, v, pre }: Fuer<'depot'>): Teile => ({
+  oben: (
+    <>
+      <StandZeile z={z} v={v} />
+      <F pre={pre} felder={['sparrate', 'beginn']} />
+    </>
+  ),
+  weitere: (
+    <>
+      <Gruppe titel="Rendite und Kosten">
+        <F pre={pre} felder={['rendite', 'kosten']} />
+        {z === 'aktuell' && <Sparplaene v={v} />}
+        <F pre={pre} felder={['schwankung']} />
+        {z === 'aktuell' && <Bisher v={v} />}
+      </Gruppe>
+      <Gruppe titel="Sparen im Lauf der Zeit">
+        <F pre={pre} felder={['dynamik', 'sparBis', 'einmalig']} />
+        <Pause pre={pre} v={v} />
+        {z === 'aktuell' && <Datum pfad={`${pre}.seit`} label="Gespart seit" />}
+      </Gruppe>
+      <Gruppe titel="Steuern">
+        <F pre={pre} felder={['einstand', 'freistellung']} />
+        <Schalter pfad={`${pre}.aktienfonds`} label="Aktienfonds" />
+        <Schalter pfad={`${pre}.ausschuettend`} label="Ausschüttend" />
+      </Gruppe>
+    </>
+  ),
+  inhalt: 'Rendite, Kosten, Sparpläne, Steuern',
+});
+
+const avd = ({ z, v, pre, tipp }: Fuer<'avd'>, mitKind: boolean, zulageImMonat: number): Teile => ({
+  oben: (
+    <>
+      <StandZeile z={z} v={v} />
+      <Gruppe titel="Einzahlung im Monat">
+        <F pre={pre} felder={['beitrag']} />
+        <div className="fe">
+          <span className="la">Zulage vom Staat</span>
+          <b className="fest">{eur(zulageImMonat)}</b>
+        </div>
+        <Summe text="Zusammen" wert={eur(v.beitrag + Math.round(zulageImMonat))} />
+        {tipp}
+      </Gruppe>
+      <Gruppe>
+        <F pre={pre} felder={['beginn']} />
+      </Gruppe>
+    </>
+  ),
+  weitere: (
+    <>
+      <Gruppe titel="Art der Auszahlung">
+        <Wahl
+          pfad={`${pre}.auszahlung`}
+          label="Auszahlung als"
+          liste={[
+            ['plan', 'Auszahlplan'],
+            ['rente', 'Rente'],
+          ]}
+        />
+        <F pre={pre} felder={[v.auszahlung === 'plan' ? 'planBis' : 'rentenfaktor', 'teil']} />
+      </Gruppe>
+      <Gruppe titel="Rendite und Kosten">
+        <F pre={pre} felder={['rendite', 'kosten']} />
+        <Wahl
+          pfad={`${pre}.garantie`}
+          label="Garantierte Beiträge"
+          info="garantie"
+          liste={[
+            ['0', '0 %'],
+            ['80', '80 %'],
+            ['100', '100 %'],
+          ]}
+        />
+      </Gruppe>
+      <Gruppe titel="Beiträge und Förderung">
+        <F pre={pre} felder={['dynamik']} />
+        <Pause pre={pre} v={v} />
+        <Wahl
+          pfad={`${pre}.erstattung`}
+          label="Steuererstattung"
+          liste={[
+            ['depot', 'ins Depot legen'],
+            ['ausgeben', 'ausgeben'],
+          ]}
+        />
+        {mitKind && (
+          <Wahl
+            pfad={`${pre}.kinderzulage`}
+            label="Welcher Elternteil bekommt die Kinderzulage?"
+            liste={[
+              ['ich', 'ich'],
+              ['anderer', 'der andere'],
+            ]}
+          />
+        )}
+      </Gruppe>
+    </>
+  ),
+  inhalt: 'Auszahlplan, Rendite, Kosten, Förderung',
+});
+
+const riester = ({ z, v, pre }: Fuer<'riester'>, avdDaneben: boolean): Teile => ({
+  oben: (
+    <>
+      <StandZeile z={z} v={v} />
+      <Wahl
+        pfad={`${pre}.verwendung`}
+        label="Was damit passieren soll"
+        liste={[
+          ['behalten', 'weiter einzahlen'],
+          ['ruhen', 'ruhen lassen'],
+          ['uebertragen', 'ins AVD übertragen'],
+        ]}
+      />
+      {v.verwendung === 'behalten' && <F pre={pre} felder={['beitrag', 'zulageImJahr']} />}
+      {v.verwendung === 'uebertragen' && <F pre={pre} felder={['wechselkosten']} />}
+      {/* Im Übertrag gilt der Beginn des AVD, wenn schon eines da ist */}
+      {!(v.verwendung === 'uebertragen' && avdDaneben) && <F pre={pre} felder={['beginn']} />}
+    </>
+  ),
+  weitere: (
+    <>
+      <Gruppe titel="Rendite und Auszahlung">
+        <F pre={pre} felder={['rendite', 'kosten', 'rentenfaktor']} />
+      </Gruppe>
+      <Gruppe titel="Dein Vertrag bisher">
+        <F pre={pre} felder={['eingezahlt']} />
+        {z === 'aktuell' && <Datum pfad={`${pre}.vertragsbeginn`} label="Vertragsbeginn" />}
+      </Gruppe>
+      {v.verwendung === 'behalten' && (
+        <Gruppe titel="Beiträge im Lauf der Zeit">
+          <Pause pre={pre} v={v} />
+        </Gruppe>
+      )}
+    </>
+  ),
+  inhalt: `Rendite, Rentenfaktor, bisher eingezahlt${v.verwendung === 'behalten' ? ', Beitragspause' : ''}`,
+});
+
+const einnahme = ({ pre }: Fuer<'einnahme'>): Teile => ({
+  oben: (
+    <>
+      <F pre={pre} felder={['betrag', 'beginn']} />
+      <Schalter pfad={`${pre}.steuerpflichtig`} label="Muss versteuert werden" />
+    </>
+  ),
+  weitere: (
+    <Gruppe titel="Dauer und Anstieg">
+      <F pre={pre} felder={['bis', 'waechst']} />
+    </Gruppe>
+  ),
+  inhalt: 'Bis wann, jährlicher Anstieg',
+});
+
+// Stehen oben schon offen da und zählen bei „Weitere Angaben“ nicht mit
+const OBEN = ['stand', 'rente', 'eigen', 'zuschuss', 'sparrate', 'beitrag', 'betrag', 'beginn'];
+
+export function Felder({ z, v, tipp }: { z: Welt; v: Vorsorge; tipp?: ReactNode }) {
+  const { plan } = useApp();
+  const ergebnis = useErgebnisse();
+  const pre = `${z}.post.${v.id}`;
+  const mitKind = (lies(plan, `${z}.ich.kinder`) as number) > 0;
+
+  const teile = (): Teile => {
+    switch (v.art) {
+      case 'gesetzlich':
+        return gesetzlich({ z, v, pre }, mitKind);
+      case 'betrieblich':
+        return betrieblich({ z, v, pre, tipp });
+      case 'depot':
+        return depot({ z, v, pre });
+      case 'avd': {
+        const zulagen = ergebnis(z).jahre.map(j => j.posten.find(p => p.id === v.id)?.zulage ?? 0);
+        return avd({ z, v, pre, tipp }, mitKind, (zulagen.find(x => x > 0) ?? 0) / 12);
+      }
+      case 'riester':
+        return riester(
+          { z, v, pre },
+          alleVon(plan, z).some(x => x.art === 'avd' && !x.aus),
+        );
+      case 'einnahme':
+        return einnahme({ z, v, pre });
+    }
+  };
+  const { oben, weitere, inhalt } = teile();
+  const geschaetzt = z === 'aktuell' ? v.geschaetzt.filter(f => !OBEN.includes(f)).length : 0;
+  return (
+    <>
+      {oben}
+      {plan.einstellungen.experte ? (
+        weitere
+      ) : (
+        <Auf
+          k={(z === 'aktuell' ? 'g' : 'sg') + v.id}
+          art="angaben"
+          icon="regler"
+          titel="Weitere Angaben"
+          unter={inhalt}
+          marke={geschaetzt ? `${geschaetzt} geschätzt` : undefined}
+        >
+          {() => weitere}
+        </Auf>
+      )}
+    </>
+  );
+}
