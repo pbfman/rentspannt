@@ -15,7 +15,6 @@ import { useApp, useErgebnisse, useKk } from './zustand';
 import { StandBlatt } from './seiten/Posten';
 import { allesLoeschen } from './seiten/Mehr';
 import { PasswortBlatt, Sicherung } from './seiten/Sicherung';
-import { useEntnahmeBasis } from './seiten/Entnahme';
 
 export function Blaetter() {
   const { blatt, setBlatt } = useApp();
@@ -25,7 +24,7 @@ export function Blaetter() {
 
 function Inhalt({ zu }: { zu: () => void }) {
   const { plan, heute, ui, blatt, aendere, ersetze, zeige, setBlatt, melde } = useApp();
-  const ergebnis = useErgebnisse(), kk = useKk(), basis = useEntnahmeBasis();
+  const ergebnis = useErgebnisse(), kk = useKk(), basis = ui.basis;
   const b = blatt!;
   const [genau, setGenau] = useState<boolean | null>(null);
   const [name, setName] = useState(() => (b.t === 'name' ? (b.k === 'P' ? plan.entnahmen.find(e => e.id === ui.entnahme)!.name : plan.simulationen.find(s => s.id === ui.sim)!.name) ?? '' : ''));
@@ -109,11 +108,11 @@ function Inhalt({ zu }: { zu: () => void }) {
   if (b.t === 'waehlen') {
     const S = b.k === 'S';
     const liste = S ? plan.simulationen.map(s => ({ id: s.id as string | number, st: stilS(s.id), n: simName(plan, s), an: s.id === ui.sim, x: kk(ergebnis(s.id).nettoImMonat, ergebnis(s.id).preisindex) }))
-      : plan.entnahmen.map(p => { const e = ergebnis(basis, p.id).entnahme; return { id: p.id as string | number, st: stilP(p.id), n: entnahmeName(p), an: p.id === ui.entnahme, x: e ? kk(e.monatNetto, e.preisindex) : 0 }; });
+      : plan.entnahmen.map(p => { const e = ergebnis(basis, p.id).entnahme; return { id: p.id as string | number, st: stilP(p.id), n: entnahmeName(p), an: p.id === ui.entnahme, x: e ? kk(e.monatNetto, e.preisindex) : null }; });
     const neu = () => (S ? (platzFuerSim(plan) ? setBlatt({ t: 'simneu' }) : plan.einstellungen.plus ? melde(`Mehr als ${MAX_PLAENE} Simulationen gehen nicht.`) : plusBlatt('Mit Plus legst du mehrere Simulationen nebeneinander an.'))
       : plan.einstellungen.plus ? setBlatt({ t: 'planneu' }) : plusBlatt('Mit Plus legst du mehrere Szenarien an und vergleichst sie.'));
     return <Blatt titel={S ? 'Simulation wählen' : 'Szenario wählen'} zu={zu}>
-      <div className="lg" role="radiogroup">{liste.map(l => <button type="button" className="ra" role="radio" key={l.id} aria-checked={l.an} onClick={() => { zeige(S ? { sim: String(l.id) } : { entnahme: +l.id }); zu(); }}><Muster s={l.st} /><span>{l.id}: {l.n}</span><b>{e10(l.x)}</b></button>)}</div>
+      <div className="lg" role="radiogroup">{liste.map(l => <button type="button" className="ra" role="radio" key={l.id} aria-checked={l.an} onClick={() => { zeige(S ? { sim: String(l.id) } : { entnahme: +l.id }); zu(); }}><Muster s={l.st} /><span>{l.id}: {l.n}</span><b>{l.x == null ? '–' : e10(l.x)}</b></button>)}</div>
       <button type="button" className="bt d v" onClick={neu}>{S ? '+ Neue Simulation' : '+ Neues Szenario'} {!plan.einstellungen.plus && !(S && platzFuerSim(plan)) && <PlusMarke />}</button>
     </Blatt>;
   }

@@ -22,28 +22,42 @@ function BasisWahl() {
     <select id="basis" value={ui.basis} onChange={e => zeige({ basis: e.target.value })}><option value="H">Aktuell</option>{plan.simulationen.map(s => <option key={s.id} value={s.id}>Simulation {s.id}: {simName(plan, s)}</option>)}</select></div>;
 }
 
-// Die Zahlen, auf denen die Entnahme rechnet: die gewählte Welt, sofern sie ein Depot hat
-export function useEntnahmeBasis() {
-  const { ui } = useApp(), ergebnis = useErgebnisse();
-  return ergebnis(ui.basis).entnahme ? ui.basis : 'H';
+// Nirgends auf „Aktuell“ ausweichen: Gerechnet wird immer mit der gewählten Welt. Hat sie kein Depot, steht das da.
+function SimOhneDepot() {
+  const { ui, zeige } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), e = ergebnis(ui.basis);
+  return <>
+    <h2>In Simulation {ui.basis} gibt es kein Depot</h2>
+    <p>Deshalb gibt es hier nichts zu entnehmen. Netto im Monat hättest du dort <b>{e10(kk(e.nettoImMonat, e.preisindex))}</b> ab {e.vollAlter}.</p>
+    <button type="button" className="bt h v" onClick={() => zeige({ tab: 'sim', stack: [], sim: ui.basis, simT: 'e' })}>Simulation {ui.basis} ansehen</button>
+    <button type="button" className="bt v" onClick={() => zeige({ basis: 'H' })}>Zurück zu „Aktuell“</button>
+  </>;
+}
+
+// Sagt, womit gerechnet wird, und warum sich vielleicht nichts ändert
+function Grundlage({ e }: { e: Ergebnis }) {
+  const { plan, ui } = useApp(), ergebnis = useErgebnisse(), s = plan.simulationen.find(x => x.id === ui.basis);
+  if (!s) return null;
+  const a = e.entnahme!, h = ergebnis('H').entnahme, gleich = h && Math.abs(a.kapital - h.kapital) < 0.5 && Math.abs(a.monatNetto - h.monatNetto) < 0.5 && a.ab === h.ab;
+  return <p className="s">Gerechnet mit Simulation {s.id}: {simName(plan, s)}. {gleich && <span>Dein Depot ist dort genau wie aktuell.</span>}</p>;
 }
 
 export function KeinDepot() {
-  const { plan, heute, aendere, zeige } = useApp();
+  const { plan, heute, aendere, zeige } = useApp(), ergebnis = useErgebnisse();
   return <>
     <h2>Hier geht es um dein Depot</h2>
     <p>Eine Entnahme planst du nur für Geld, über das du frei verfügst. Gesetzliche Rente und betriebliche Altersvorsorge laufen von selbst.</p>
     <button type="button" className="bt h v" onClick={() => { const d = neuerPosten('depot', plan, heute); aendere(p => { p.vorsorgen.push(d); }); zeige({ tab: 'vor', stack: [{ p: 'detail', x: d.id }] }); }}>Depot hinzufügen</button>
+    {plan.simulationen.some(s => ergebnis(s.id).entnahme) && <BasisWahl />}
   </>;
 }
 
 export function EntEinstellen({ teil }: { teil?: 'l' | 'r' }) {
-  const { plan, ui, aendere } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), basis = useEntnahmeBasis();
+  const { plan, ui, aendere } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), basis = ui.basis;
   const E = plan.entnahmen.find(x => x.id === ui.entnahme)!, e = ergebnis(basis), P = `P.${E.id}.`;
   const v = useSpannen(teil === 'l' ? [] : [basis], E.id)[basis];
   const kopf = <Waehler k="P" stil={stilP(E.id)} titel={`Szenario ${E.id}`} name={entnahmeName(E)} />;
   const ent = e.entnahme;
-  if (!ent) return teil === 'r' ? null : <>{kopf}<BasisWahl /><p>In dieser Simulation gibt es kein Depot.</p></>;
+  if (!ent) return teil === 'r' ? <section className="ab oz"><SimOhneDepot /></section> : <>{kopf}<BasisWahl />{!teil && <section className="ab"><SimOhneDepot /></section>}</>;
   const ende = E.bis, stuetzen = [ent.ab, ...[65, 70, 75, 80, 85, 90, 95].filter(a => a > ent.ab + 1 && a < ende), ende].map(Math.floor);
   const setzeE = (f: (s: Szenario) => void) => aendere(p => f(p.entnahmen.find(x => x.id === E.id)!));
   const preisBei = (a: number) => e.jahre.find(j => j.alter === a)?.preisindex ?? ent.preisindex;
@@ -65,6 +79,7 @@ export function EntEinstellen({ teil }: { teil?: 'l' | 'r' }) {
   </Klappe>;
   const tragbar = v ? Math.floor(v.tragbar / 10) * 10 : 0;
   const erg = <Klappe k="ee" titel={teil ? `Szenario ${E.id}: ${entnahmeName(E)}` : 'Das kommt heraus'}>
+    <Grundlage e={e} />
     <div className="g3">
       <div><span className="s">Im Monat</span><b>{e10(kk(ent.monatBrutto, ent.preisindex))}</b></div>
       <div><span className="s">Davon netto</span><b>{e10(kk(ent.monatNetto, ent.preisindex))}</b></div>
@@ -83,9 +98,10 @@ export function EntEinstellen({ teil }: { teil?: 'l' | 'r' }) {
 }
 
 export function EntVergleich({ breit }: { breit: boolean }) {
-  const { plan, ui, zeige, setBlatt, melde } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), id = useEntnahmeBasis();
+  const { plan, ui, zeige, setBlatt, melde } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), id = ui.basis;
   const zs = ui.zeigP.filter(i => plan.entnahmen.some(e => e.id === i)).slice(0, MAX_ZEIGEN), L = plan.entnahmen.filter(e => zs.includes(e.id));
   const C = (e: Szenario) => ergebnis(id, e.id), spannen = useVerlaeufeJe(id, L);
+  if (!ergebnis(id).entnahme) return breit ? null : <><BasisWahl /><section className="ab"><SimOhneDepot /></section></>;
   if (!plan.einstellungen.plus && plan.entnahmen.length < 2) return <section className="ab oz"><h2>Mehrere Szenarien nebeneinander</h2><p>Lege zum Beispiel „Aufbrauchen“ neben „Aufbrauchen mit Crash“ und sieh beide im selben Diagramm und in einer Tabelle.</p>
     <button type="button" className="bt h v" onClick={() => setBlatt({ t: 'plus', text: `Kostenlos gibt es ein Entnahme-Szenario. Mit Plus legst du bis zu ${MAX_PLAENE} an und siehst bis zu ${MAX_ZEIGEN} nebeneinander.` })}>Weiteres Szenario anlegen <PlusMarke /></button></section>;
   const umschalten = (i: number) => {
@@ -133,7 +149,7 @@ function useVerlaeufeJe(id: string, L: Szenario[]): Record<number, Spanne | unde
 
 export function Entnahme() {
   const { plan, ui, zeige } = useApp(), ergebnis = useErgebnisse();
-  if (!ergebnis(ui.basis).entnahme && !ergebnis('H').entnahme && !plan.vorsorgen.some(v => v.art === 'depot')) return <KeinDepot />;
+  if (!ergebnis(ui.basis).entnahme && !plan.vorsorgen.some(v => v.art === 'depot')) return <KeinDepot />;
   return <>
     <Segment liste={[['e', 'Einstellen'], ['v', 'Vergleichen']] as const} wert={ui.entT} wahl={k => zeige({ entT: k })} />
     {ui.entT === 'v' ? <EntVergleich breit={false} /> : <EntEinstellen />}
