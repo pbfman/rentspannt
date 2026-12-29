@@ -4,10 +4,23 @@ import { Sperrlogik } from './sperrlogik';
 import { Logo } from './bausteine/Logo';
 import { ANDROID } from './umgebung';
 
-export const lies = (k: string, sonst: string) => { try { return localStorage.getItem(k) ?? sonst; } catch { return sonst; } };
-export const merke = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* dann gilt der Standard */ } };
-export const etwasOffen = { jetzt: false };   // für die Zurück-Taste auf Android
-export const SPERRE = 'rentspannt-sperre', SCHUTZ = 'rentspannt-sichtschutz';   // Einstellungen dieses Geräts, nicht Teil des Plans
+export const lies = (k: string, sonst: string) => {
+  try {
+    return localStorage.getItem(k) ?? sonst;
+  } catch {
+    return sonst;
+  }
+};
+export const merke = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* dann gilt der Standard */
+  }
+};
+export const etwasOffen = { jetzt: false }; // für die Zurück-Taste auf Android
+export const SPERRE = 'rentspannt-sperre';
+export const SCHUTZ = 'rentspannt-sichtschutz'; // Einstellungen dieses Geräts, nicht Teil des Plans
 
 export function Sperre({ children }: { children: ReactNode }) {
   const [zu, setZu] = useState(ANDROID && lies(SPERRE, '0') !== 'aus');
@@ -23,10 +36,25 @@ export function Sperre({ children }: { children: ReactNode }) {
       await g.beiZurueck(() => etwasOffen.jetzt);
     });
   }, []);
-  useEffect(() => { if (zu) void oeffnen(); }, [zu]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (zu) void oeffnen();
+  }, [zu]);
   // Der Inhalt bleibt geladen, ist aber nicht zu sehen und nicht erreichbar
-  return <>
-    <div style={{ display: zu ? 'none' : 'contents' }}>{children}</div>
-    {zu && <div className="start" style={{ margin: 0, minHeight: '100%' }}><p className="mk"><Logo />Rentspannt</p><h1>Gesperrt</h1><button type="button" className="bt h v" onClick={() => void oeffnen()}>Entsperren</button></div>}
-  </>;
+  return (
+    <>
+      <div style={{ display: zu ? 'none' : 'contents' }}>{children}</div>
+      {zu && (
+        <div className="start" style={{ margin: 0, minHeight: '100%' }}>
+          <p className="mk">
+            <Logo />
+            Rentspannt
+          </p>
+          <h1>Gesperrt</h1>
+          <button type="button" className="bt h v" onClick={() => void oeffnen()}>
+            Entsperren
+          </button>
+        </div>
+      )}
+    </>
+  );
 }

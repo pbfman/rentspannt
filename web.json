@@ -1,6 +1,6 @@
 {
- "hinweis": "Adressen der Webversion. Werden nur von der Aktion Veröffentlichen benutzt.",
- "website": "https://rentspannt.pbfman.de",
- "werte": "https://app.rentspannt.pbfman.de/werte/werte.json",
- "schluessel": "IN5UAdNBdgySe7TjmqllCGA+iCkwh6ixJefF2gxSMK4="
+  "hinweis": "Adressen der Webversion. Werden nur von der Aktion Veröffentlichen benutzt.",
+  "website": "https://rentspannt.pbfman.de",
+  "werte": "https://app.rentspannt.pbfman.de/werte/werte.json",
+  "schluessel": "IN5UAdNBdgySe7TjmqllCGA+iCkwh6ixJefF2gxSMK4="
 }

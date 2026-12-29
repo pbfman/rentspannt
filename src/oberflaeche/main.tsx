@@ -9,8 +9,16 @@ import { App } from './App';
 import { starteAnsicht } from './ansicht';
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !import.meta.env.VITE_PLATTFORM) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => { /* ohne Offline-Vorrat geht es auch */ }); });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      /* ohne Offline-Vorrat geht es auch */
+    });
+  });
 }
 
-starteAnsicht();   // vor dem ersten Bild
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+starteAnsicht(); // vor dem ersten Bild
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

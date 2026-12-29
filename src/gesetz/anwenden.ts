@@ -6,48 +6,95 @@ import { schluessel, type Wert, type Wertedatei } from './format';
 
 export const MITGELIEFERT = basis as unknown as Wertedatei;
 
-export interface Wahl { abgelehnt: string[]; entwuerfe: string[]; nachgeladen: Wertedatei[] }
+export interface Wahl {
+  abgelehnt: string[];
+  entwuerfe: string[];
+  nachgeladen: Wertedatei[];
+}
 export const KEINE_WAHL: Wahl = { abgelehnt: [], entwuerfe: [], nachgeladen: [] };
 
 export const dateiId = (d: Wertedatei) => `${d.paket}/${d.stand}`;
 // Neuere Dateien ersetzen ältere. Nach einem App-Update kann die mitgelieferte die neueste sein.
-export const alleDateien = (nachgeladen: Wertedatei[]) => [MITGELIEFERT, ...nachgeladen].map((d, i) => ({ d, i })).sort((a, b) => (a.d.stand < b.d.stand ? -1 : a.d.stand > b.d.stand ? 1 : a.i - b.i)).map(x => x.d);
+export const alleDateien = (nachgeladen: Wertedatei[]) =>
+  [MITGELIEFERT, ...nachgeladen]
+    .map((d, i) => ({ d, i }))
+    .sort((a, b) => (a.d.stand < b.d.stand ? -1 : a.d.stand > b.d.stand ? 1 : a.i - b.i))
+    .map(x => x.d);
 // Schlüssel für „nicht übernommen“: bei geladenen Dateien nur deren Wert, sonst gilt der ältere weiter
-export const wahlSchluessel = (w: Wert, d: Wertedatei) => (d === MITGELIEFERT ? schluessel(w) : `${schluessel(w)}#${dateiId(d)}`);
+export const wahlSchluessel = (w: Wert, d: Wertedatei) =>
+  d === MITGELIEFERT ? schluessel(w) : `${schluessel(w)}#${dateiId(d)}`;
 
 // Trägt eine geladene Datei ein. Alles, was sich dadurch ändern würde, wartet auf den Haken.
 export function nimmAuf(wahl: Wahl, d: Wertedatei): void {
-  const jetzt = gueltigeWerte(wahl), alt = wahl.nachgeladen.filter(x => x.paket === d.paket).map(dateiId);
+  const jetzt = gueltigeWerte(wahl);
+  const alt = wahl.nachgeladen.filter(x => x.paket === d.paket).map(dateiId);
   wahl.nachgeladen = [...wahl.nachgeladen.filter(x => x.paket !== d.paket), d];
-  const offen = d.werte.filter(w => w.status !== 'entwurf' && JSON.stringify(jetzt.get(schluessel(w))?.wert) !== JSON.stringify(w.wert)).map(w => wahlSchluessel(w, d));
+  const offen = d.werte
+    .filter(w => w.status !== 'entwurf' && JSON.stringify(jetzt.get(schluessel(w))?.wert) !== JSON.stringify(w.wert))
+    .map(w => wahlSchluessel(w, d));
   wahl.abgelehnt = [...new Set([...wahl.abgelehnt.filter(k => !alt.some(id => k.endsWith(`#${id}`))), ...offen])];
 }
 
-export interface Neuerung { w: Wert; k: string; an: boolean; vor: Wert }
+export interface Neuerung {
+  w: Wert;
+  k: string;
+  an: boolean;
+  vor: Wert;
+}
 // Werte, die sich gegenüber dem Vorjahr oder durch eine geladene Datei ändern, mit dem Haken dazu
 export function neuerungen(wahl: Wahl): Neuerung[] {
-  const letzte = new Map<string, { w: Wert; k: string; vorher?: Wert }>(), gilt = gueltigeWerte(wahl);
-  for (const d of alleDateien(wahl.nachgeladen)) for (const w of d.werte) letzte.set(schluessel(w), { w, k: wahlSchluessel(w, d), vorher: letzte.get(schluessel(w))?.w });
+  const letzte = new Map<string, { w: Wert; k: string; vorher?: Wert }>();
+  const gilt = gueltigeWerte(wahl);
+  for (const d of alleDateien(wahl.nachgeladen))
+    for (const w of d.werte)
+      letzte.set(schluessel(w), { w, k: wahlSchluessel(w, d), vorher: letzte.get(schluessel(w))?.w });
   return [...letzte.values()].flatMap(({ w, k, vorher }) => {
-    const an = !wahl.abgelehnt.includes(k) && !wahl.abgelehnt.includes(schluessel(w)), gleichesJahr = vorher && vorher.status !== 'entwurf' && JSON.stringify(vorher.wert) !== JSON.stringify(w.wert) ? vorher : undefined;
-    const vor = gleichesJahr ?? [...letzte.values()].filter(x => x.w.id === w.id && (an ? x.w.jahr === w.jahr - 1 : x.w.jahr < w.jahr) && x.w.status !== 'entwurf').sort((a, b) => b.w.jahr - a.w.jahr)[0]?.w ?? (an ? undefined : gilt.get(schluessel(w)));
+    const an = !wahl.abgelehnt.includes(k) && !wahl.abgelehnt.includes(schluessel(w));
+    const gleichesJahr =
+      vorher && vorher.status !== 'entwurf' && JSON.stringify(vorher.wert) !== JSON.stringify(w.wert)
+        ? vorher
+        : undefined;
+    const vor =
+      gleichesJahr ??
+      [...letzte.values()]
+        .filter(x => x.w.id === w.id && (an ? x.w.jahr === w.jahr - 1 : x.w.jahr < w.jahr) && x.w.status !== 'entwurf')
+        .sort((a, b) => b.w.jahr - a.w.jahr)[0]?.w ??
+      (an ? undefined : gilt.get(schluessel(w)));
     // Frühere Jahre dienen nur dem Umrechnen alter Rentenbriefe, neu ist daran nichts
-    if (!vor || (an && w.jahr < Number(MITGELIEFERT.stand.slice(0, 4))) || w.status === 'entwurf' || JSON.stringify(vor.wert) === JSON.stringify(w.wert)) return [];
-    return an && (w.status === 'annahme' || typeof w.wert !== 'number') ? [] : [{ w, k: wahl.abgelehnt.includes(schluessel(w)) ? schluessel(w) : k, an, vor }];
+    if (
+      !vor ||
+      (an && w.jahr < Number(MITGELIEFERT.stand.slice(0, 4))) ||
+      w.status === 'entwurf' ||
+      JSON.stringify(vor.wert) === JSON.stringify(w.wert)
+    )
+      return [];
+    return an && (w.status === 'annahme' || typeof w.wert !== 'number')
+      ? []
+      : [{ w, k: wahl.abgelehnt.includes(schluessel(w)) ? schluessel(w) : k, an, vor }];
   });
 }
 
 // Alle gültigen Werte: neuere Dateien ersetzen ältere, Abgelehntes und nicht zugeschaltete Entwürfe fehlen.
 export function gueltigeWerte(wahl: Wahl = KEINE_WAHL): Map<string, Wert> {
   const m = new Map<string, Wert>();
-  for (const d of alleDateien(wahl.nachgeladen)) for (const w of d.werte) {
-    const k = schluessel(w);
-    if (wahl.abgelehnt.includes(k) || wahl.abgelehnt.includes(wahlSchluessel(w, d)) || (w.status === 'entwurf' && !wahl.entwuerfe.includes(k))) continue;
-    m.set(k, w);
-  }
+  for (const d of alleDateien(wahl.nachgeladen))
+    for (const w of d.werte) {
+      const k = schluessel(w);
+      if (
+        wahl.abgelehnt.includes(k) ||
+        wahl.abgelehnt.includes(wahlSchluessel(w, d)) ||
+        (w.status === 'entwurf' && !wahl.entwuerfe.includes(k))
+      )
+        continue;
+      m.set(k, w);
+    }
   // Ohne jeden Wert lässt sich nicht rechnen: Wurde alles abgelehnt, gilt der älteste mitgelieferte weiter
   const da = new Set([...m.values()].map(w => w.id));
-  for (const w of [...MITGELIEFERT.werte].sort((a, b) => a.jahr - b.jahr)) if (!da.has(w.id) && w.status !== 'entwurf') { da.add(w.id); m.set(schluessel(w), w); }
+  for (const w of [...MITGELIEFERT.werte].sort((a, b) => a.jahr - b.jahr))
+    if (!da.has(w.id) && w.status !== 'entwurf') {
+      da.add(w.id);
+      m.set(schluessel(w), w);
+    }
   return m;
 }
 
@@ -61,39 +108,63 @@ export function tabelle(werte: Map<string, Wert>, id: string): Record<number, nu
 
 // Wert für ein Jahr: der letzte Eintrag bis zu diesem Jahr, davor der erste
 export function wertFuer(werte: Map<string, Wert>, id: string, jahr: number): number {
-  const t = tabelle(werte, id), jahre = Object.keys(t).map(Number).sort((a, b) => a - b);
+  const t = tabelle(werte, id);
+  const jahre = Object.keys(t)
+    .map(Number)
+    .sort((a, b) => a - b);
   let j = jahre[0]!;
   for (const x of jahre) if (x <= jahr) j = x;
   return t[j]!;
 }
 
 export function uebertrage(K: Kern, werte: Map<string, Wert>): Kern {
-  const t = (id: string) => tabelle(werte, id), neuester = (id: string) => wertFuer(werte, id, 9999);
+  const t = (id: string) => tabelle(werte, id);
+  const neuester = (id: string) => wertFuer(werte, id, 9999);
   Object.assign(K.SV, {
-    bbgRV: t('rv.beitragsgrenze'), bbgKn: t('rv.beitragsgrenze.knappschaft'), bbgKV: t('kv.beitragsgrenze'), de: t('entgelt.durchschnitt'),
-    bez: t('bezugsgroesse'), rw: t('rentenwert'), rvSatz: beitragssaetze(t('rv.beitragssatz')),
-    kvGen: neuester('kv.allgemein'), pv: neuester('pv.beitragssatz'), pvKinderlos: neuester('pv.kinderlos'),
+    bbgRV: t('rv.beitragsgrenze'),
+    bbgKn: t('rv.beitragsgrenze.knappschaft'),
+    bbgKV: t('kv.beitragsgrenze'),
+    de: t('entgelt.durchschnitt'),
+    bez: t('bezugsgroesse'),
+    rw: t('rentenwert'),
+    rvSatz: beitragssaetze(t('rv.beitragssatz')),
+    kvGen: neuester('kv.allgemein'),
+    pv: neuester('pv.beitragssatz'),
+    pvKinderlos: neuester('pv.kinderlos'),
   });
   const tarif: Record<number, object> = {};
-  for (const w of werte.values()) if (w.id === 'est.tarif') tarif[w.jahr] = { st: 'G', e5: null, d6: null, ...(w.wert as object) };
+  for (const w of werte.values())
+    if (w.id === 'est.tarif') tarif[w.jahr] = { st: 'G', e5: null, d6: null, ...(w.wert as object) };
   K.LAW.tariff = tarif;
   K.LAW.basiszins = Object.fromEntries(Object.entries(t('basiszins')));
   K.LAW.sparerPB = 2 * neuester('sparer.pauschbetrag');
   Object.assign(K.AVD, {
-    g1: neuester('avd.zulage1'), g1Cap: neuester('avd.zulage1Bis'), g2: neuester('avd.zulage2'), fMax: neuester('avd.foerderBis'),
-    minEigen: neuester('avd.mindestbeitrag'), kindMax: neuester('avd.kinderzulage'), einMax: neuester('avd.hoechstbeitrag'),
-    payMin: neuester('avd.auszahlungAb'), payMax: neuester('avd.auszahlungBis'), planEndMin: neuester('avd.planMindestens'), teilMax: neuester('avd.teilauszahlung'),
+    g1: neuester('avd.zulage1'),
+    g1Cap: neuester('avd.zulage1Bis'),
+    g2: neuester('avd.zulage2'),
+    fMax: neuester('avd.foerderBis'),
+    minEigen: neuester('avd.mindestbeitrag'),
+    kindMax: neuester('avd.kinderzulage'),
+    einMax: neuester('avd.hoechstbeitrag'),
+    payMin: neuester('avd.auszahlungAb'),
+    payMax: neuester('avd.auszahlungBis'),
+    planEndMin: neuester('avd.planMindestens'),
+    teilMax: neuester('avd.teilauszahlung'),
   });
   return K;
 }
 
 // Zwischen den Stützjahren der Vorausberechnung wird gleichmäßig ergänzt.
 function beitragssaetze(t: Record<number, number>): Record<number, number> {
-  const jahre = Object.keys(t).map(Number).sort((a, b) => a - b), r: Record<number, number> = {};
+  const jahre = Object.keys(t)
+    .map(Number)
+    .sort((a, b) => a - b);
+  const r: Record<number, number> = {};
   jahre.forEach((j, i) => {
     r[j] = t[j]!;
     const n = jahre[i + 1];
-    if (n !== undefined) for (let x = j + 1; x < n; x++) r[x] = x <= 2029 ? t[j]! : t[j]! + (t[n]! - t[j]!) * (x - j) / (n - j);
+    if (n !== undefined)
+      for (let x = j + 1; x < n; x++) r[x] = x <= 2029 ? t[j]! : t[j]! + ((t[n]! - t[j]!) * (x - j)) / (n - j);
   });
   return r;
 }

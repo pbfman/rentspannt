@@ -1,6 +1,8 @@
 import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
 
-const zurueck = async (page: import('@playwright/test').Page) => { if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click(); };
+const zurueck = async (page: import('@playwright/test').Page) => {
+  if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
+};
 
 test('Angaben über mich bleiben auch ohne eine einzige Vorsorge gespeichert', async ({ page }) => {
   await page.goto('./');
@@ -45,7 +47,10 @@ test('Zurück im Browser schließt Unterseiten, ohne hängen zu bleiben', async 
   await page.goto('about:blank');
   await beispiel(page);
   await reiter(page, 'Aktuell');
-  for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: /Über mich/ }).click(); await page.getByRole('button', { name: 'Zurück' }).click(); }
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: /Über mich/ }).click();
+    await page.getByRole('button', { name: 'Zurück' }).click();
+  }
   await page.getByRole('button', { name: /Über mich/ }).click();
   await page.goBack();
   await expect(page.locator('#kopf h1')).toHaveText('Aktuell');
@@ -53,7 +58,7 @@ test('Zurück im Browser schließt Unterseiten, ohne hängen zu bleiben', async 
   await page.goBack();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('#kopf h1')).toHaveText('Aktuell');
-  await page.goBack();                                       // jetzt verlässt man die App sofort
+  await page.goBack(); // jetzt verlässt man die App sofort
   await expect(page).toHaveURL('about:blank');
 });
 

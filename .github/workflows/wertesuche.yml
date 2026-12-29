@@ -50,7 +50,7 @@ jobs:
           git push
           git ls-remote --exit-code --heads origin webversion && gh workflow run veroeffentlichen.yml || true
       - name: Neue Version des Originals testweise einbauen
-        continue-on-error: true   # ein Ausfall hier darf den Rest nicht aufhalten
+        continue-on-error: true # ein Ausfall hier darf den Rest nicht aufhalten
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

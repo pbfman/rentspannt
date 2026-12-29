@@ -11,7 +11,9 @@ export function ansichtPlugin(): Plugin {
   return {
     name: 'rentspannt-ansicht',
     apply: 'build',
-    buildStart() { this.emitFile({ type: 'asset', fileName: datei, source: quelle }); },
+    buildStart() {
+      this.emitFile({ type: 'asset', fileName: datei, source: quelle });
+    },
     transformIndexHtml: () => [{ tag: 'script', attrs: { src: `./${datei}` }, injectTo: 'head' }],
   };
 }
@@ -23,11 +25,29 @@ export function webPlugin(werteUrl = process.env.VITE_WERTE_URL): Plugin {
   return {
     name: 'rentspannt-web',
     apply: (_, umgebung) => umgebung.command === 'build' && process.env.VITE_PLATTFORM !== 'android',
-    transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' }],
+    transformIndexHtml: () => [
+      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' },
+    ],
     generateBundle(_, bundle) {
-      const dateien = ['./', './index.html', './icon.svg', './manifest.webmanifest', ...Object.keys(bundle).filter(f => f !== 'index.html').map(f => `./${f}`)];
-      const version = createHash('sha256').update(dateien.join()).update(readFileSync('public/icon.svg')).update(readFileSync('public/manifest.webmanifest')).digest('hex').slice(0, 12);
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: `// Erzeugt beim Bauen. Hält nur die eigenen Dateien der App vor, dazu die der vorigen Version für noch offene Fenster.
+      const dateien = [
+        './',
+        './index.html',
+        './icon.svg',
+        './manifest.webmanifest',
+        ...Object.keys(bundle)
+          .filter(f => f !== 'index.html')
+          .map(f => `./${f}`),
+      ];
+      const version = createHash('sha256')
+        .update(dateien.join())
+        .update(readFileSync('public/icon.svg'))
+        .update(readFileSync('public/manifest.webmanifest'))
+        .digest('hex')
+        .slice(0, 12);
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: `// Erzeugt beim Bauen. Hält nur die eigenen Dateien der App vor, dazu die der vorigen Version für noch offene Fenster.
 const NAME = 'rentspannt-${version}', DATEIEN = ${JSON.stringify(dateien)};
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== NAME).slice(0, -1).map(n => caches.delete(n)))).then(() => self.clients.claim())));
@@ -38,7 +58,8 @@ self.addEventListener('fetch', e => {
   const wie = { ignoreSearch: true, ignoreVary: true };
   e.respondWith(caches.open(NAME).then(c => c.match(e.request, wie)).then(r => r || caches.match(e.request, wie)).then(r => r || fetch(e.request)));
 });
-` });
+`,
+      });
     },
   };
 }

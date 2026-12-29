@@ -12,10 +12,12 @@
     "build:verkauf": "node tools/androidbau.mjs",
     "preview": "vite preview",
     "typen": "tsc --noEmit",
+    "stil": "eslint . && prettier --check .",
+    "formatieren": "eslint . --fix && prettier --write .",
     "test": "vitest run",
     "test:original": "node tests/original.mjs",
     "test:e2e": "playwright test",
-    "test:alle": "npm run typen && npm run test:original && npm test && npm run build && npm run test:e2e"
+    "test:alle": "npm run typen && npm run stil && npm run test:original && npm test && npm run build && npm run test:e2e"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^11.0.0",
@@ -40,7 +42,11 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "3.10.3",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.79.0",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }

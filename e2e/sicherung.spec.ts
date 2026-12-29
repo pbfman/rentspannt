@@ -8,12 +8,21 @@ test('Umzug in einen anderen Browser: sichern, dort auf der Startseite laden', a
   await reiter(page, 'Aktuell');
   await page.getByRole('button', { name: /^Sichern und laden/ }).click();
   await page.getByLabel('Passwort für die Datei').fill('geheim123');
-  const [datei] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]);
+  const [datei] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Als Datei sichern' }).click(),
+  ]);
   await expect(page.getByRole('dialog').getByText(/^Zuletzt gesichert am/)).toBeVisible();
-  const pfad = await datei.path(), inhalt = await readFile(pfad, 'utf8');
+  const pfad = await datei.path();
+  const inhalt = await readFile(pfad, 'utf8');
   expect(inhalt).not.toContain('brutto');
 
-  const neu = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: page.viewportSize(), locale: 'de-DE' }), p2 = await neu.newPage();
+  const neu = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    viewport: page.viewportSize(),
+    locale: 'de-DE',
+  });
+  const p2 = await neu.newPage();
   await p2.goto('./');
   await p2.getByLabel('Sicherung laden').setInputFiles(pfad);
   await p2.getByLabel('Diese Sicherung braucht ein Passwort').fill('falsch');
@@ -36,13 +45,19 @@ test('Der Knopf zeigt, ob seit der letzten Sicherung etwas geändert wurde', asy
   await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]);
   await page.getByRole('button', { name: 'Schließen' }).click();
   await expect(page.getByRole('button', { name: /^Sichern und laden.*Gesichert am/ })).toBeVisible();
-  await page.waitForTimeout(300); await page.reload();
+  await page.waitForTimeout(300);
+  await page.reload();
   await reiter(page, 'Aktuell');
   await expect(page.getByRole('button', { name: /^Sichern und laden.*Gesichert am/ })).toBeVisible();
   // Eine andere Darstellung ist keine Änderung an den Zahlen
-  await reiter(page, 'Mehr'); await page.getByRole('button', { name: 'Experte', exact: true }).click(); await reiter(page, 'Aktuell');
+  await reiter(page, 'Mehr');
+  await page.getByRole('button', { name: 'Experte', exact: true }).click();
+  await reiter(page, 'Aktuell');
   await expect(page.getByRole('button', { name: /^Sichern und laden.*Gesichert am/ })).toBeVisible();
-  await page.getByRole('button', { name: /^Depot/ }).first().click();
+  await page
+    .getByRole('button', { name: /^Depot/ })
+    .first()
+    .click();
   await page.getByRole('button', { name: 'Sparrate im Monat mehr' }).click();
   if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
   await expect(page.getByRole('button', { name: /^Sichern und laden.*seitdem geändert/ })).toBeVisible();
@@ -50,7 +65,9 @@ test('Der Knopf zeigt, ob seit der letzten Sicherung etwas geändert wurde', asy
 
 test('Vor dem Löschen lässt sich noch sichern, eine fremde Datei wird abgelehnt', async ({ page }) => {
   await page.goto('./');
-  await page.getByLabel('Sicherung laden').setInputFiles({ name: 'fremd.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
+  await page
+    .getByLabel('Sicherung laden')
+    .setInputFiles({ name: 'fremd.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') });
   await expect(page.getByText('Das ist keine Sicherung von Rentspannt.')).toBeVisible();
   await page.getByRole('button', { name: 'Mit Beispieldaten ansehen' }).click();
   await reiter(page, 'Mehr');
@@ -60,29 +77,56 @@ test('Vor dem Löschen lässt sich noch sichern, eine fremde Datei wird abgelehn
 });
 
 test('Simulationen und Szenarien sind in der Sicherung dabei', async ({ page, browser }) => {
-  await beispiel(page); await reiter(page, 'Simulation'); if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen', exact: true }).click();
+  await beispiel(page);
+  await reiter(page, 'Simulation');
+  if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen', exact: true }).click();
   await page.getByRole('switch', { name: 'Depot mitrechnen' }).click();
-  await reiter(page, 'Entnahme'); await page.getByRole('button', { name: 'Crash', exact: true }).click();
-  await reiter(page, 'Aktuell'); await page.getByRole('button', { name: /^Sichern und laden/ }).click();
+  await reiter(page, 'Entnahme');
+  await page.getByRole('button', { name: 'Crash', exact: true }).click();
+  await reiter(page, 'Aktuell');
+  await page.getByRole('button', { name: /^Sichern und laden/ }).click();
   await expect(page.getByRole('dialog')).toContainText('Simulationen');
-  const [datei] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]);
-  const neu = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: page.viewportSize() }), p2 = await neu.newPage();
-  await p2.goto('./'); await p2.getByLabel('Sicherung laden').setInputFiles(await datei.path());
-  await reiter(p2, 'Simulation'); if (istHandy(p2)) await p2.getByRole('button', { name: 'Einstellen', exact: true }).click();
+  const [datei] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Als Datei sichern' }).click(),
+  ]);
+  const neu = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: page.viewportSize() });
+  const p2 = await neu.newPage();
+  await p2.goto('./');
+  await p2.getByLabel('Sicherung laden').setInputFiles(await datei.path());
+  await reiter(p2, 'Simulation');
+  if (istHandy(p2)) await p2.getByRole('button', { name: 'Einstellen', exact: true }).click();
   await expect(p2.getByRole('switch', { name: 'Depot mitrechnen' })).not.toBeChecked();
-  await reiter(p2, 'Entnahme'); await expect(p2.getByRole('button', { name: 'Crash', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await reiter(p2, 'Entnahme');
+  await expect(p2.getByRole('button', { name: 'Crash', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await neu.close();
 });
 
-test('Hinweis auf nicht gesicherte Änderungen: bei Beispieldaten nicht, nach einer Änderung ja, nach dem Sichern weg', async ({ page }) => {
+test('Hinweis auf nicht gesicherte Änderungen: bei Beispieldaten nicht, nach einer Änderung ja, nach dem Sichern weg', async ({
+  page,
+}) => {
   const hinweis = page.locator(istHandy(page) ? '#tabs .punkt' : '#tabs .offen');
-  await beispiel(page); await expect(hinweis).toHaveCount(0);
-  const mehr = async () => { await reiter(page, 'Aktuell'); await page.locator('button.po', { hasText: 'Depot' }).click(); await page.getByRole('button', { name: 'Sparrate im Monat mehr' }).click(); if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click(); };
-  await mehr(); await expect(hinweis).toHaveCount(1); if (!istHandy(page)) await expect(hinweis).toContainText('Noch nicht als Datei gesichert');
-  if (istHandy(page)) await page.getByRole('button', { name: /^Sichern und laden/ }).click(); else await hinweis.click();
-  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]); await page.keyboard.press('Escape');
+  await beispiel(page);
+  await expect(hinweis).toHaveCount(0);
+  const mehr = async () => {
+    await reiter(page, 'Aktuell');
+    await page.locator('button.po', { hasText: 'Depot' }).click();
+    await page.getByRole('button', { name: 'Sparrate im Monat mehr' }).click();
+    if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
+  };
+  await mehr();
+  await expect(hinweis).toHaveCount(1);
+  if (!istHandy(page)) await expect(hinweis).toContainText('Noch nicht als Datei gesichert');
+  if (istHandy(page)) await page.getByRole('button', { name: /^Sichern und laden/ }).click();
+  else await hinweis.click();
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]);
+  await page.keyboard.press('Escape');
   await expect(hinweis).toHaveCount(0);
   // Umschalten der Ansicht zählt nicht, eine neue Zahl schon
-  await reiter(page, 'Mehr'); await page.getByRole('button', { name: 'Experte', exact: true }).click(); await expect(hinweis).toHaveCount(0);
-  await mehr(); await expect(hinweis).toHaveCount(1); if (!istHandy(page)) await expect(hinweis).toContainText(/Änderungen seit \d+\.\d+\.\d{4} noch nicht gesichert/);
+  await reiter(page, 'Mehr');
+  await page.getByRole('button', { name: 'Experte', exact: true }).click();
+  await expect(hinweis).toHaveCount(0);
+  await mehr();
+  await expect(hinweis).toHaveCount(1);
+  if (!istHandy(page)) await expect(hinweis).toContainText(/Änderungen seit \d+\.\d+\.\d{4} noch nicht gesichert/);
 });
