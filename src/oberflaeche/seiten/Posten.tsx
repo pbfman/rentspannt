@@ -190,8 +190,7 @@ function Bisher({ v }: { v: Vorsorge }) {
   );
 }
 
-const ergebnisVonProbe = (p: Plan, z: Welt, heute: string) =>
-  rechne(p, z, 1, heute);
+const ergebnisVonProbe = (p: Plan, z: Welt, heute: string) => rechne(p, z, 1, heute);
 
 // tipp: Hinweis zur Einzahlung, steht gleich unter der Summe
 export function Felder({ z, v, tipp }: { z: Welt; v: Vorsorge; tipp?: React.ReactNode }) {

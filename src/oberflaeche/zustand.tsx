@@ -209,8 +209,7 @@ export const szenarioVon = (plan: Plan, z: Welt, aktuell: number): number => {
 export function useErgebnisse() {
   const { plan, heute, ui } = useApp();
   return useCallback(
-    (z: Welt, entnahme: number = szenarioVon(plan, z, ui.entnahme)) =>
-      ergebnisVon(plan, z, entnahme, heute),
+    (z: Welt, entnahme: number = szenarioVon(plan, z, ui.entnahme)) => ergebnisVon(plan, z, entnahme, heute),
     [plan, heute, ui.entnahme],
   );
 }
@@ -244,10 +243,7 @@ export function useSpannen(welten: Welt[], entnahme?: number): Partial<Record<We
     async weg =>
       Object.fromEntries(
         await Promise.all(
-          welten.map(
-            async z =>
-              [`${z}.${sz(z)}`, await verlaeufe(plan, z, sz(z), heute, weg)] as const,
-          ),
+          welten.map(async z => [`${z}.${sz(z)}`, await verlaeufe(plan, z, sz(z), heute, weg)] as const),
         ),
       ),
     [plan, heute, kennung],

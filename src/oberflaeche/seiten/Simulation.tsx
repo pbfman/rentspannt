@@ -218,8 +218,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
   const ganz = (i: Welt, x: number) => nf(Math.round(real(i, x)));
   const mx = Math.max(H.wunsch / H.preisindex, ...ids.map(i => C[i].nettoImMonat / C[i].preisindex)) * 1.03;
   const gm =
-    Math.max(H.wunsch / H.preisindex, ...ids.map(i => (spannen[i]?.gut ?? C[i].nettoImMonat) / C[i].preisindex)) *
-    1.03;
+    Math.max(H.wunsch / H.preisindex, ...ids.map(i => (spannen[i]?.gut ?? C[i].nettoImMonat) / C[i].preisindex)) * 1.03;
   const pc = (i: Welt, x: number) => (x / C[i].preisindex / gm) * 100;
   const zeile = (t: string, f: (i: Welt) => React.ReactNode) => (
     <tr>
@@ -494,12 +493,14 @@ export function SimVergleich({ breit }: { breit: boolean }) {
                   x1: Math.max(...da.map(i => C[i].vollAlter)),
                   serien: da.map(i => ({
                     x0: C[i].alterHeute,
-                    y: C[i].jahre.filter(j => j.alter <= Math.max(...da.map(k => C[k].vollAlter))).map(j =>
-                      kk(
-                        j.posten.reduce((s, p) => s + p.stand, 0),
-                        j.preisindex,
+                    y: C[i].jahre
+                      .filter(j => j.alter <= Math.max(...da.map(k => C[k].vollAlter)))
+                      .map(j =>
+                        kk(
+                          j.posten.reduce((s, p) => s + p.stand, 0),
+                          j.preisindex,
+                        ),
                       ),
-                    ),
                     ...stilS(i),
                     n: nm(i),
                   })),
@@ -539,9 +540,9 @@ export function SimVergleich({ breit }: { breit: boolean }) {
                   x0: von(i),
                   y: [
                     kk(C[i].entnahme!.kapital, C[i].entnahme!.preisindex),
-                    ...C[i].entnahme!.verlauf.filter(q => q.alter >= von(i) && q.alter < E(i).bis).map(q =>
-                      kk(q.stand, q.preisindex),
-                    ),
+                    ...C[i]
+                      .entnahme!.verlauf.filter(q => q.alter >= von(i) && q.alter < E(i).bis)
+                      .map(q => kk(q.stand, q.preisindex)),
                   ],
                   ...stilS(i),
                   n: nm(i),
