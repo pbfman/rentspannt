@@ -9,7 +9,7 @@ import { sollSuchen, suche } from './gesetze';
 import { WERTE_QUELLE } from './umgebung';
 import { Annahmen, Detail, Geschaetzt, Ich, ListeAktuell } from './seiten/Aktuell';
 import { Assistent } from './seiten/Assistent';
-import { EntEinstellen, EntVergleich, Entnahme, KeinDepot, useEntnahmeBasis } from './seiten/Entnahme';
+import { EntEinstellen, EntVergleich, Entnahme, KeinDepot } from './seiten/Entnahme';
 import { Leer } from './seiten/Leer';
 import { BesteSeite, GesetzeSeite, MehrSeite, PlusSeite, Ueber } from './seiten/Mehr';
 import { SimEinstellen, SimVergleich, Simulation } from './seiten/Simulation';
@@ -69,13 +69,13 @@ function Kopf({ oben, unter }: { oben: Seite; unter: boolean }) {
 
 // Am Handy zeigt eine Leiste über den Reitern das Ergebnis beim Einstellen
 function Leiste() {
-  const { plan, ui, zeige } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), basis = useEntnahmeBasis();
+  const { plan, ui, zeige } = useApp(), ergebnis = useErgebnisse(), kk = useKk();
   const s = plan.simulationen.find(x => x.id === ui.sim)!;
   if (ui.tab === 'sim' && ui.simT === 'e' && (plan.vorsorgen.length || !istLeer(s))) {
     const e = ergebnis(ui.sim), h = ergebnis('H'), d = r10(e.nettoImMonat / e.preisindex) - r10(h.nettoImMonat / h.preisindex);
     return <div id="leiste"><span><b>{e10(kk(e.nettoImMonat, e.preisindex))}</b> netto ab {e.vollAlter}<br /><span className="s">{d ? `${pm(d)} gegenüber aktuell` : 'genau wie aktuell'}</span></span><button type="button" className="bt o" onClick={() => zeige({ simT: 'v' })}>Vergleichen</button></div>;
   }
-  const ent = ui.tab === 'ent' && ui.entT === 'e' ? ergebnis(basis).entnahme : null;
+  const ent = ui.tab === 'ent' && ui.entT === 'e' ? ergebnis(ui.basis).entnahme : null;
   if (ent) {
     const E = plan.entnahmen.find(x => x.id === ui.entnahme)!;
     return <div id="leiste" className="ent"><span><b>{e10(kk(ent.monatNetto, ent.preisindex))}</b> netto ab {Math.floor(ent.ab)}<br /><span className="s">{E.art === 'prozent' ? 'wird nie leer' : `reicht bis ${ent.leerAlter ?? E.bis}`}</span></span><button type="button" className="bt h" onClick={() => zeige({ entT: 'v' })}>Vergleichen</button></div>;
@@ -105,12 +105,12 @@ function UebersichtBreit({ eine }: { eine: boolean }) {
 
 // Desktop: Liste oder Einstellungen links, Ergebnis rechts
 function Breit({ fenster }: { fenster: number }) {
-  const { plan, ui, zeige } = useApp(), seite = useSeite(), basis = useEntnahmeBasis(), ergebnis = useErgebnisse();
+  const { plan, ui, zeige } = useApp(), seite = useSeite(), ergebnis = useErgebnisse();
   const schmal = fenster < 1180, W0 = fenster - (schmal ? 76 : 216) - 16, t = ui.tab, oben = ui.stack.at(-1);
   const karte = (s: Seite, zurueck: boolean) => <div className="karte"><div className="ph">{zurueck && <button type="button" className="bk" aria-label="Zurück" onClick={() => zeige(u => ({ stack: u.stack.slice(0, -1) }))}><Icon name="back" /></button>}<h2>{seite(s).titel}</h2><Papierkorb s={s} /></div>{seite(s).inhalt}</div>;
   if (t === 'ov') return <main id="seite" className="ras">{oben ? <div className="solo">{karte(oben, true)}</div> : <UebersichtBreit eine={(Math.min(W0, 1300) - 76) / 2 - 42 < 325} />}</main>;
   if (!oben && t === 'sim' && !plan.vorsorgen.length && plan.simulationen.every(istLeer)) return <main id="seite" className="ras"><div className="solo"><div className="karte"><Leer /></div></div></main>;
-  if (!oben && t === 'ent' && !ergebnis(basis).entnahme && !plan.vorsorgen.some(v => v.art === 'depot')) return <main id="seite" className="ras"><div className="solo"><div className="karte"><KeinDepot /></div></div></main>;
+  if (!oben && t === 'ent' && !ergebnis(ui.basis).entnahme && !plan.vorsorgen.some(v => v.art === 'depot')) return <main id="seite" className="ras"><div className="solo"><div className="karte"><KeinDepot /></div></div></main>;
   const lw = (t === 'sim' || t === 'ent' ? 412 : 372) - (fenster < 1000 ? 60 : schmal ? 28 : 0), innen = Math.min(W0 - lw - 48, 1340), zwei = innen >= 900;
   const karten = (kinder: React.ReactNode) => <div className={`karten${zwei ? ' zwei' : ''}`}>{kinder}</div>;
   const erste: Seite | null = plan.vorsorgen[0] ? { p: 'detail', x: plan.vorsorgen[0].id } : null;
