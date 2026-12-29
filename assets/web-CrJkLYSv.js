@@ -1,0 +1,1 @@
+import{l as e}from"./geraet-CO5phowv.js";var t=class extends e{async enable(){throw this.unimplemented(`Not implemented on web.`)}async disable(){throw this.unimplemented(`Not implemented on web.`)}};export{t as PrivacyScreenWeb};
