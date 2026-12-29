@@ -4,7 +4,7 @@ test('Ein Vorschlag legt eine Simulation an, „Aktuell“ bleibt unverändert',
   await beispiel(page);
   const vorher = await grosserBetrag(page);
   await page.getByRole('button', { name: /Altersvorsorgedepot mit 150 €/ }).click();
-  await expect(page.getByText('Zahlen nebeneinander')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Was davon abgeht' })).toBeVisible();
   await reiter(page, 'Übersicht');
   expect(await grosserBetrag(page)).toBe(vorher);
   // Der zweite Vorschlag überschreibt nichts, sondern liegt daneben
@@ -53,10 +53,10 @@ test('Simulation mit eigenem Entnahme-Szenario: rechnet damit, „Aktuell“ ble
   const wahl = page.locator('#sz-A'); await expect(wahl).toHaveValue(''); await wahl.selectOption('2');
   await expect(page.getByRole('button', { name: /^Simulation A Entnahme 2: Kapital erhalten/ })).toBeVisible();
   if (istHandy(page)) await page.getByRole('button', { name: 'Vergleichen', exact: true }).first().click();
-  const netto = page.locator('tr', { hasText: 'Netto, €' }).locator('td'); await expect(netto.nth(1)).toHaveText('2.850'); await expect(netto.nth(2)).not.toHaveText('2.850');
+  const netto = page.locator('.lg button b'); await expect(netto.nth(0)).toHaveText('2.850 €'); await expect(netto.nth(1)).not.toHaveText('2.850 €');
   await expect(page.getByText(/^\s*A: Szenario 2, Kapital erhalten/)).toBeVisible();
   // Umschalten für „Aktuell“ lässt die Simulation in Ruhe, und die Wahl übersteht das Neuladen
-  const a = await netto.nth(2).textContent(); await page.locator('#szsim').selectOption('2'); await expect(netto.nth(1)).toHaveText(a!); await expect(netto.nth(2)).toHaveText(a!);
+  const a = await netto.nth(1).textContent(); await page.locator('#szsim').selectOption('2'); await expect(netto.nth(0)).toHaveText(a!); await expect(netto.nth(1)).toHaveText(a!);
   await page.waitForTimeout(300); await page.reload(); await expect(page.locator('#szov')).toHaveValue('2');
   // Wird das Szenario gelöscht, gilt wieder „wie Aktuell“
   await reiter(page, 'Entnahme'); await page.getByRole('button', { name: 'Szenario 2 bearbeiten' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
@@ -73,7 +73,7 @@ test('Zwei Fenster mit verschiedenen Szenarien überschreiben sich nicht endlos'
 
 test('Vergleich: Abzüge je Simulation, fairer Betrag mit Auszahlplan, Hinweis auf sein Ende', async ({ page }) => {
   await beispiel(page);
-  await page.getByRole('button', { name: /mehr im Monat ins Depot/ }).click(); await expect(page.getByText('Zahlen nebeneinander')).toBeVisible();
+  await page.getByRole('button', { name: /mehr im Monat ins Depot/ }).click(); await expect(page.getByRole('heading', { name: 'Was davon abgeht' })).toBeVisible();
   await expect(page.getByText(/Gleichmäßig verteilt/)).toHaveCount(0);   // ohne Auszahlplan ist das erste Jahr fair
   await reiter(page, 'Übersicht'); await page.getByRole('button', { name: /Altersvorsorgedepot mit 150 €/ }).click();
   await expect(page.getByText('Gleichmäßig verteilt bis 95')).toBeVisible(); await expect(page.getByText(/zahlt nur bis/)).toHaveCount(0);
@@ -82,6 +82,9 @@ test('Vergleich: Abzüge je Simulation, fairer Betrag mit Auszahlplan, Hinweis a
   const zeile = async (n: string) => (await karte.locator('table').first().locator('tr', { hasText: n }).locator('td').allTextContents()).slice(1).map(zahl);
   const [brutto, steuer, kasse, netto] = [await zeile('Vor Abzügen'), await zeile('Steuern'), await zeile('Kranken- und Pflegekasse'), await zeile('Netto')]; expect(brutto).toHaveLength(3);
   brutto.forEach((b, i) => { expect(steuer[i]).toBeLessThan(0); expect(kasse[i]).toBeLessThan(0); expect(Math.abs(b + steuer[i]! + kasse[i]! - netto[i]!)).toBeLessThanOrEqual(2); });
+  const gegen = (await karte.locator('table').first().locator('tr', { hasText: 'Gegenüber aktuell' }).locator('td').allTextContents()).slice(2).map(zahl); expect(gegen).toEqual([netto[1]! - netto[0]!, netto[2]! - netto[0]!]);
+  // „Schlecht“ ist nicht der schlimmste Fall, das steht dabei
+  await expect(page.getByText(/Je 10 laufen noch schlechter oder noch besser/)).toBeVisible(); await expect(page.getByText(/^Wunsch erreicht in \d+ von 100$/)).toHaveCount(3, { timeout: 20_000 });
   await karte.getByRole('button', { name: 'Abzüge je Vorsorge' }).click(); await expect(karte.locator('table')).toHaveCount(4); await expect(karte.locator('table').last().getByRole('cell', { name: 'AVD', exact: true })).toBeVisible();
   // Reicht das Depot länger als der Auszahlplan, sagt die App, warum das Einkommen abknickt
   await reiter(page, 'Entnahme'); if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen', exact: true }).first().click(); await page.getByRole('textbox', { name: 'Soll reichen bis Alter' }).fill('100'); await page.keyboard.press('Enter');
