@@ -7,7 +7,7 @@ import { jahreswerte, weltAufbauen } from './schleife';
 export type Aenderung = Pick<Simulation, 'ich' | 'vorsorgen' | 'dazu'> & { name?: string };
 export interface Vorschlag { id: 'sparen' | 'weniger' | 'depot' | 'avd' | 'spaeter'; text: string; netto: number; aenderung: Aenderung }
 export interface Aufteilung { depot: number; avd: number; bavEigen: number; bavGesamt: number; netto: number }
-export interface BesteAufteilung { budget: number; anzahl: number; jetzt: Aufteilung; beste: Aufteilung; nurDepot: Aufteilung; aenderung: Aenderung }
+export interface BesteAufteilung { bis: number; budget: number; anzahl: number; jetzt: Aufteilung; beste: Aufteilung; nurDepot: Aufteilung; aenderung: Aenderung }
 
 // Netto vom Gehalt heute, im Monatsmittel eines Jahres
 export function nettoHeute(ich: Ich, plan: Pick<Plan, 'gesetz'>, bavEigen: number, jahr: number): number {

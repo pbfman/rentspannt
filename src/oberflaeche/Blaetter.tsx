@@ -56,7 +56,7 @@ function Inhalt({ zu }: { zu: () => void }) {
     const z = b.k!, sim = plan.simulationen.find(s => s.id === z);
     const da = [...plan.vorsorgen, ...(sim?.dazu ?? [])], hat = (a: Art) => da.some(v => v.art === a);
     const waehle = (art: Art) => {
-      const p = neuerPosten(art, plan, heute, plan.ich.wunschAlter);
+      const p = neuerPosten(art, plan, heute, plan.ich.wunschAlter, ui.entnahme);
       if (z === 'H') {
         aendere(q => { q.vorsorgen.push(p); if (art === 'avd') { for (const s of q.simulationen) s.dazu = s.dazu.filter(x => x.art !== 'avd'); raeumeEreignisse(q); } });
         zeige(u => ({ tab: 'vor', stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p: 'detail', x: p.id }] }));

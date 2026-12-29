@@ -121,6 +121,8 @@ export const neuesAvd = (t: Partial<Avd> = {}): Avd => ({
   ...basis('avd', 'Altersvorsorgedepot'), art: 'avd', beitrag: 150, kinderzulage: 'ich', auszahlung: 'plan', planBis: 95, rentenfaktor: 28, teil: 0,
   rendite: 6, kosten: 0.5, garantie: 0, dynamik: 0, erstattung: 'depot', ...t,
 });
+// Ein neuer Auszahlplan reicht so weit wie das Entnahme-Szenario. Sonst bricht das Einkommen ab, obwohl das Depot noch zahlt.
+export const planBisZu = (bis: number) => Math.min(105, Math.max(95, bis));
 export const neuesDepot = (t: Partial<Depot> = {}): Depot => ({
   ...basis('depot', 'Depot'), art: 'depot', sparrate: 100, einstand: 0, kosten: 0.2, rendite: 6, schwankung: 16, dynamik: 1, sparBis: null,
   einmalig: 0, freistellung: 1000, aktienfonds: true, ausschuettend: false, seit: null, sparplaene: [], ...t,

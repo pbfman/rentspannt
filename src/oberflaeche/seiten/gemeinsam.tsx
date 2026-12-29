@@ -1,11 +1,12 @@
 // Bausteine, die Übersicht, Simulation und Entnahme teilen.
-import type { Entnahme } from '../../daten/modell';
+import { planBisZu, type Entnahme } from '../../daten/modell';
 import type { Ergebnis, Spanne } from '../../rechnung';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { FARBE, KURZ, LANG } from '../felder';
-import { e10 } from '../format';
+import { e10, nf } from '../format';
+import { alleVon, setze } from '../pfade';
 import { entnahmeName, stilP } from '../namen';
-import { useApp, useKk, useVorschlaege } from '../zustand';
+import { szenarioVon, useApp, useKk, useVorschlaege } from '../zustand';
 import { legeSimAn, platzFuerSim, merkeZeig } from '../aktionen';
 import type { Aenderung } from '../../rechnung';
 
@@ -29,6 +30,23 @@ export function EinkommenDiagramm({ e, v }: { e: Ergebnis; v: Spanne | undefined
     <Diagramm id="eink" o={{ titel: 'Netto im Monat in jedem Alter', monat: true, stufen: true, x0, x1: x0 + zeilen.length, lagen, wunsch: plan.einstellungen.kaufkraft ? plan.ich.wunsch : 0, rechts: true, band, bandText: 0.3 }} />
     <Legende liste={[...new Map(e.posten.map(p => [p.art, { n: LANG[p.art]!, f: FARBE[p.art]! }])).values()]} />
   </>;
+}
+
+// Was von jeder Vorsorge abgeht, im Jahr „alles läuft“
+export function AbzugTabelle({ e }: { e: Ergebnis }) {
+  const kk = useKk(), zelle = (x: number, i: number) => <td key={i}>{nf(Math.round(kk(x, e.preisindex)))}</td>;
+  return <div className="sc"><table><thead><tr><th>€ im Monat</th><th>Brutto</th><th>Kranken/Pflege</th><th>Steuer</th><th>Netto</th></tr></thead><tbody>
+    {e.posten.map(p => <tr key={p.id}><td>{KURZ[p.art]}</td>{[p.brutto, -p.krankenkasse, -p.steuer, p.netto].map(zelle)}</tr>)}
+    <tr className="su"><td>Zusammen</td>{[e.bruttoImMonat, -e.krankenkasse, -e.steuer, e.nettoImMonat].map(zelle)}</tr>
+  </tbody></table></div>;
+}
+export const ABZUG_TEXT = 'Kranken/Pflege sind die Beiträge zur Kranken- und Pflegeversicherung. Beiträge zur Renten- und Arbeitslosenversicherung fallen auf Renten nicht an.';
+
+// Endet der Auszahlplan vor dem Entnahmeplan, knickt das Einkommen ab. Das soll niemand für einen Rechenfehler halten.
+export function PlanEnde({ z }: { z: string }) {
+  const { plan, ui, aendere } = useApp(), E = plan.entnahmen.find(e => e.id === szenarioVon(plan, z, ui.entnahme))!, alle = alleVon(plan, z).filter(v => !v.aus), v = alle.find(x => x.art === 'avd'), bis = planBisZu(E.bis);
+  if (v?.art !== 'avd' || v.auszahlung !== 'plan' || v.planBis >= bis || !alle.some(x => x.art === 'depot')) return null;
+  return <div className="sp"><p>{z === 'H' ? '' : `${z}: `}Das Altersvorsorgedepot zahlt nur bis {v.planBis}, danach fehlt dieses Geld.</p><button type="button" className="tx" onClick={() => aendere(p => setze(p, `${z}.post.${v.id}.planBis`, bis))}>Auszahlplan {z === 'H' ? '' : `von ${z} `}bis {bis} verlängern</button></div>;
 }
 
 export function DepotDiagramm({ e, v, E, id }: { e: Ergebnis; v: Spanne | undefined; E: Entnahme; id: string }) {

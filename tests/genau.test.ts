@@ -1,7 +1,7 @@
 // Einzelne Rechenstellen von Hand nachgerechnet. Anlass war ein Probelauf mit absichtlich verfälschten Formeln.
 import { describe, expect, it } from 'vitest';
-import { neueBetriebliche, neueEntnahme, neueGesetzliche, neuerPlan, neuesAvd, neuesDepot, neuesIch, neuesRiester, type Plan } from '../src/daten/modell';
-import { altersText, besteAufteilung, grenzen, hochgerechnet, isoDatum, mitBeginn, nettoHeute, nettoKostenBav, rateAufbrauchen, rechne, spanne, vorschlaege, wirkungBav } from '../src/rechnung';
+import { neueBetriebliche, neueEntnahme, neueGesetzliche, neuerPlan, neuesAvd, neuesDepot, neuesIch, neuesRiester, planBisZu, type Avd, type Plan } from '../src/daten/modell';
+import { altersText, besteAufteilung, gleichmaessig, grenzen, hochgerechnet, isoDatum, mitBeginn, nettoHeute, nettoKostenBav, rateAufbrauchen, rechne, spanne, vorschlaege, wirkungBav } from '../src/rechnung';
 import { auftrag } from '../src/rechnung/auftrag';
 import { sozialabgaben } from '../src/rechnung/abgaben';
 import { jahreswerte, laufe, weltAufbauen } from '../src/rechnung/schleife';
@@ -109,6 +109,29 @@ describe('Vergleich über die ganze Rentenzeit', () => {
     const e = r({ ...p, entnahmen: [neueEntnahme(1, { bis: 95 })] }), v = 1.02 / 1.065, j0 = e.jahre.find(j => j.preisindex === e.preisindex)!.jahr;
     let wert = 0, faktor = 0; for (const j of e.jahre.filter(x => x.jahr >= j0 && x.alter <= 95)) { wert += j.netto / j.preisindex * v ** (j.jahr - j0); faktor += v ** (j.jahr - j0); }
     expect(besteAufteilung(p, 1, HEUTE)!.jetzt.netto).toBeCloseTo(wert / faktor, 6);
+  });
+  it('Auszahlplan: jedes Jahr Guthaben durch restliche Monate, wie es § 1 Abs. 1 Satz 1 Nr. 4 b AltZertG vorschreibt', () => {
+    const e = r(planMit({ ich: ich(), vorsorgen: [neuesAvd({ id: 'a', beginn: 67, planBis: 95, kosten: 0, erstattung: 'ausgeben' })] })), j = e.jahre.filter(x => x.alter >= 69 && x.alter < 94);
+    // Guthaben × 1,06 abzüglich der Raten, geteilt durch zwölf Monate weniger: Die Rate wächst mit der Rendite
+    for (let i = 1; i < j.length; i++) { const q = j[i]!.posten[0]!.brutto / j[i - 1]!.posten[0]!.brutto; expect(q).toBeGreaterThan(1.055); expect(q).toBeLessThan(1.09); }
+  });
+  it('jede Welt gleichmäßig verteilt: wie bei der besten Aufteilung, eine Simulation ab ihrem eigenen Beginn', () => {
+    const p = planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1500 }), neuesDepot({ id: 'd', sparrate: 200, rendite: 7, kosten: 0.5 })], entnahmen: [neueEntnahme(1, { bis: 100 })],
+      simulationen: [{ id: 'A', ich: {}, vorsorgen: {}, dazu: [neuesAvd({ id: 'a', beitrag: 150 })] }, { id: 'B', ich: {}, vorsorgen: { g: { beginn: 70 }, d: { beginn: 70 } }, dazu: [] }] });
+    expect(gleichmaessig(p, 'aktuell', 1, HEUTE).netto).toBeCloseTo(besteAufteilung(p, 1, HEUTE)!.jetzt.netto, 6); expect(gleichmaessig(p, 'aktuell', 1, HEUTE).bis).toBe(100);
+    // Der Auszahlplan beginnt niedrig: im ersten Jahr weniger, als er über die ganze Rente wert ist
+    const a = rechne(p, 'A', 1, HEUTE), erst = a.nettoImMonat / a.preisindex, hoch = Math.max(...a.jahre.map(j => j.netto / j.preisindex)), g = gleichmaessig(p, 'A', 1, HEUTE).netto;
+    expect(g).toBeGreaterThan(erst); expect(g).toBeLessThan(hoch);
+    // Von Hand nachgerechnet, ab dem Jahr, in dem bei B alles läuft
+    const b = rechne(p, 'B', 1, HEUTE), v = 1.02 / 1.065, j0 = b.jahre.find(j => j.preisindex === b.preisindex)!.jahr; expect(b.vollAlter).toBeGreaterThanOrEqual(70);
+    let wert = 0, faktor = 0; for (const j of b.jahre.filter(x => x.jahr >= j0 && x.alter <= 100)) { wert += j.netto / j.preisindex * v ** (j.jahr - j0); faktor += v ** (j.jahr - j0); }
+    expect(gleichmaessig(p, 'B', 1, HEUTE).netto).toBeCloseTo(wert / faktor, 6);
+  });
+  it('neue Auszahlpläne reichen so weit wie das Depot, mindestens bis 95, höchstens bis 105', () => {
+    for (const [bis, soll] of [[80, 95], [95, 95], [100, 100], [110, 105]] as const) {
+      const p = planMit({ ich: ich({ wunsch: 3000 }), entnahmen: [neueEntnahme(1), neueEntnahme(2, { bis })] });
+      expect((vorschlaege(p, 2, HEUTE).find(x => x.id === 'avd')!.aenderung.dazu[0] as Avd).planBis).toBe(soll); expect(planBisZu(bis)).toBe(soll);
+    }
   });
   it('bringt das Depot weniger als die Inflation, wird nicht aufgezinst', () => {
     const p = planMit({ ich: ich(), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1500 }), neuesDepot({ id: 'd', sparrate: 200, rendite: 0, kosten: 0.5 })] }), e = r(p), z = e.jahre.filter(x => x.preisindex >= e.preisindex && x.alter <= 95).map(j => j.netto / j.preisindex);
