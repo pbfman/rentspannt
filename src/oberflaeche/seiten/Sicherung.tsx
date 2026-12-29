@@ -1,6 +1,7 @@
 // Sichern und Laden als Datei: für den Wechsel in einen anderen Browser und falls der Browser seinen Speicher leert.
 import { useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { brauchtPasswort, exportiere, importiere } from '../../daten/austausch';
+import { beispielPlan } from '../../daten/beispiel';
 import { fingerabdruck } from '../../daten/fingerabdruck';
 import { herunterladen } from '../datei';
 import { tag } from '../format';
@@ -14,9 +15,11 @@ const notiere = (wert: string) => { merke(GESICHERT, wert); hoerer.forEach(f => 
 export const vergissSicherung = () => notiere('');
 
 function useStand() {
-  const { plan } = useApp(), roh = useSyncExternalStore(f => { hoerer.add(f); return () => { hoerer.delete(f); }; }, () => lies(GESICHERT, ''));
+  const { plan, heute } = useApp(), roh = useSyncExternalStore(f => { hoerer.add(f); return () => { hoerer.delete(f); }; }, () => lies(GESICHERT, ''));
   const jetzt = useMemo(() => fingerabdruck(plan), [plan]), [am, abdruck] = roh.split(' ');
-  return { am: am || null, gleich: abdruck === jetzt };
+  // Unveränderte Beispieldaten und ein leerer Plan brauchen keine Sicherung
+  const beispiel = useMemo(() => !am && fingerabdruck(beispielPlan(heute)) === jetzt, [am, jetzt, heute]);
+  return { am: am || null, gleich: abdruck === jetzt, offen: plan.vorsorgen.length > 0 && abdruck !== jetzt && !beispiel };
 }
 
 // Bittet den Browser, die Daten nicht von selbst wegzuräumen. Manche fragen dabei nach, deshalb nur auf einen Klick hin.
@@ -28,7 +31,7 @@ function useLaden() {
     const neu = await importiere(text, passwort), alt = plan, vorher = lies(GESICHERT, '');
     if (ANDROID) neu.einstellungen.plus = false;
     ersetze(neu); notiere(`${heute} ${fingerabdruck(neu)}`); halteFest(); setBlatt(null);
-    zeige({ start: null, sim: neu.simulationen[0]!.id, entnahme: neu.entnahmen[0]!.id, zeigS: [], basis: 'H' });
+    zeige({ start: null, sim: neu.simulationen[0]!.id, entnahme: neu.einstellungen.szenario, zeigS: [], basis: 'H' });
     melde('Sicherung geladen.', 'Rückgängig', () => { ersetze(alt); notiere(vorher); });
   };
 }
@@ -57,6 +60,15 @@ export function PasswortBlatt({ datei }: { datei: string }) {
   </form>;
 }
 
+// Hinweis in der Seitenleiste, solange es Änderungen gibt, die in keiner Datei stehen
+export function SicherHinweis() {
+  const { setBlatt } = useApp(), { am, offen } = useStand();
+  if (!offen) return null;
+  return <button type="button" className="offen" onClick={() => setBlatt({ t: 'sicherung' })}><i aria-hidden="true" /><span>{am ? <>Änderungen seit {tag(am)} noch nicht gesichert</> : 'Noch nicht als Datei gesichert'} <u>Sichern</u></span></button>;
+}
+// Punkt am Reiter „Mehr“ für schmale Bildschirme. In Worten steht es in „Aktuell“ und „Mehr“.
+export const SicherPunkt = () => (useStand().offen ? <i className="punkt" aria-hidden="true" /> : null);
+
 export function Sicherung() {
   const { plan, heute, melde } = useApp(), stand = useStand(), [passwort, setPasswort] = useState(''), id = useId(), voll = plan.vorsorgen.length > 0;
   const sichern = async () => {
@@ -65,6 +77,7 @@ export function Sicherung() {
     melde(passwort ? 'Verschlüsselte Sicherung gespeichert.' : 'Sicherung gespeichert.');
   };
   return <>
+    <p className="s">Deine Eingaben speichert {ANDROID ? 'die App' : 'dieser Browser'} von selbst. Die Datei ist deine Kopie für den Notfall.</p>
     <p>Mit einer Sicherung kannst du {ANDROID ? 'auf ein anderes Gerät' : 'in einen anderen Browser oder auf ein anderes Gerät'} umziehen. Dabei sind alle Angaben, Simulationen, Entnahme-Szenarien und Einstellungen.</p>
     {!ANDROID && <p className="s">Sie hilft auch, wenn du deine Browserdaten löschst. Safari räumt von selbst auf, wenn du länger nicht hier warst.</p>}
     <div className="sp"><label htmlFor={id} className="s">Passwort für die Datei (freiwillig)</label><div className="gr"><input id={id} type="password" autoComplete="new-password" value={passwort} onChange={e => setPasswort(e.target.value)} /></div></div>

@@ -91,8 +91,8 @@ function Rechenweg({ id }: { id: string }) {
 }
 
 export function Detail({ id }: { id: string }) {
-  const { plan, ui } = useApp(), e = useErgebnisse()('H'), kk = useKk(), v = plan.vorsorgen.find(x => x.id === id);
-  const topf = v?.art === 'betrieblich' || v?.art === 'avd', spanne = useSpannen(topf ? ['H'] : [], ui.entnahme).H;
+  const { plan } = useApp(), e = useErgebnisse()('H'), kk = useKk(), v = plan.vorsorgen.find(x => x.id === id);
+  const topf = v?.art === 'betrieblich' || v?.art === 'avd', spanne = useSpannen(topf ? ['H'] : []).H;
   if (!v) return null;
   const x = e.posten.find(p => p.id === id), einmal = e.einmalig.filter(l => l.id === id);
   const spart = topf && e.alterHeute < Math.min(e.posten.find(p => p.id === id)?.beginn ?? 0, e.arbeitBis);

@@ -21,7 +21,7 @@ function von0(alt: Roh): Roh {
     ich: { geburtsdatum: m.geb, status: m.status, brutto: m.brutto, kinder: m.kids, alterJuengstes: m.kidAge, kvAlter: m.kv === 'pkv' ? 'privat' : 'gesetzlich', pkvBeitrag: m.pkv, kirche: !!m.kist, arbeitBis: m.ende ?? null, inflation: m.inf, wunsch: m.wunsch },
     vorsorgen: alt.heute.posts.map(vorsorge),
     entnahmen: (alt.plans ?? []).map((p: Roh) => ({ id: p.id, art: p.art, ab: p.ab, bis: p.bis, einmal: p.einmal, betrag: p.betrag, prozent: p.prozent, rendite: p.r, boerse: p.boerse === 'mittel' ? 'normal' : p.boerse, crash: p.crash, crashAlter: p.crashAlter, schwachJahre: p.schwachJahre, schwachRendite: p.schwachR })),
-    einstellungen: { experte: !!alt.expert, kaufkraft: alt.real !== false, plus: !!alt.plus },
+    einstellungen: { experte: !!alt.expert, kaufkraft: alt.real !== false, plus: !!alt.plus, szenario: 1 },
   };
 }
 

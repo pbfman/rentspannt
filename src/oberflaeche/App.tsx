@@ -15,6 +15,8 @@ import { Leer } from './seiten/Leer';
 import { BesteSeite, GesetzeSeite, MehrSeite, PlusSeite, Ueber } from './seiten/Mehr';
 import { SimEinstellen, SimVergleich, Simulation } from './seiten/Simulation';
 import { LokalHinweis } from './seiten/Lokal';
+import { SicherHinweis, SicherPunkt } from './seiten/Sicherung';
+import { Fangnetz } from './Fangnetz';
 import { Start } from './seiten/Start';
 import { Uebersicht, useUebersicht } from './seiten/Uebersicht';
 import { Anbieter, useApp, useErgebnisse, useKk, type Seite, type Tab } from './zustand';
@@ -78,7 +80,7 @@ function Leiste() {
     const e = ergebnis(ui.sim), h = ergebnis('H'), d = r10(e.nettoImMonat / e.preisindex) - r10(h.nettoImMonat / h.preisindex);
     return <div id="leiste"><span><b>{e10(kk(e.nettoImMonat, e.preisindex))}</b> netto ab {e.vollAlter}<br /><span className="s">{d ? `${pm(d)} gegenüber aktuell` : 'genau wie aktuell'}</span></span><button type="button" className="bt o" onClick={() => zeige({ simT: 'v' })}>Vergleichen</button></div>;
   }
-  const ent = ui.tab === 'ent' && ui.entT === 'e' ? ergebnis(ui.basis).entnahme : null;
+  const ent = ui.tab === 'ent' && ui.entT === 'e' ? ergebnis(ui.basis, ui.entnahme).entnahme : null;
   if (ent) {
     const E = plan.entnahmen.find(x => x.id === ui.entnahme)!;
     return <div id="leiste" className="ent"><span><b>{e10(kk(ent.monatNetto, ent.preisindex))}</b> netto ab {Math.floor(ent.ab)}<br /><span className="s">{E.art === 'prozent' ? 'wird nie leer' : `reicht bis ${ent.leerAlter ?? E.bis}`}</span></span><button type="button" className="bt h" onClick={() => zeige({ entT: 'v' })}>Vergleichen</button></div>;
@@ -92,8 +94,9 @@ function Reiter({ breit, schmal }: { breit: boolean; schmal: boolean }) {
   const d = e ? r10(kk(e.wunsch, e.preisindex)) - r10(kk(e.nettoImMonat, e.preisindex)) : 0;
   return <nav id="tabs" aria-label="Bereiche">
     {breit && <p className="marke"><Logo /><span>Rentspannt<span className="s">dein Rentenplaner</span></span></p>}
-    {TABS.map(([k, t, d0]) => <button type="button" key={k} aria-current={k === ui.tab ? 'page' : undefined} onClick={() => { setBlatt(null); zeige({ tab: k, stack: [] }); }}><Icon d={d0} /><span>{t}</span></button>)}
+    {TABS.map(([k, t, d0]) => <button type="button" key={k} aria-current={k === ui.tab ? 'page' : undefined} onClick={() => { setBlatt(null); zeige({ tab: k, stack: [] }); }}><Icon d={d0} /><span>{t}</span>{k === 'mehr' && !breit && <SicherPunkt />}</button>)}
     {e && <div className="ks"><span className="s">Aktuell, netto ab {e.vollAlter}</span><b>{e10(kk(e.nettoImMonat, e.preisindex))}</b><span className="s">{d > 0 ? `Es fehlen ${eur(d)}` : d < 0 ? 'Wunsch erreicht' : 'Genau erreicht'}</span></div>}
+    {breit && <SicherHinweis />}
     {breit && <LokalHinweis />}
   </nav>;
 }
@@ -186,4 +189,4 @@ function Geruest() {
   </>;
 }
 
-export const App = () => <Sperre><Anbieter><Geruest /></Anbieter></Sperre>;
+export const App = () => <Sperre><Anbieter><Fangnetz><Geruest /></Fangnetz></Anbieter></Sperre>;

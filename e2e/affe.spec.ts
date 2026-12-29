@@ -22,6 +22,6 @@ for (const start of [1, 2, 3, 4, 5, 6, 105, 112]) test(`Affentest ${start}: 150 
     const boden = await page.locator('#root').evaluate(e => e.childElementCount, undefined, { timeout: 8000 }).catch(() => { throw new Error(`Seite hängt nach: ${spur.slice(-10).join(' → ')}`); });
     if (!boden) throw new Error(`Seite leer nach: ${spur.slice(-6).join(' → ')}`);
     const text = await page.locator('#root').innerText();
-    if (/NaN|Infinity|undefined|∞/.test(text)) throw new Error(`Unsinn auf der Seite nach: ${spur.slice(-6).join(' → ')}: ${/.{0,40}(NaN|Infinity|undefined|∞).{0,20}/.exec(text)?.[0]}`);
+    if (text.includes('Hier ist etwas schiefgegangen')) throw new Error('Fangnetz nach: ' + spur.slice(-8).join(' → ')); if (/NaN|Infinity|undefined|∞/.test(text)) throw new Error(`Unsinn auf der Seite nach: ${spur.slice(-6).join(' → ')}: ${/.{0,40}(NaN|Infinity|undefined|∞).{0,20}/.exec(text)?.[0]}`);
   }
 });

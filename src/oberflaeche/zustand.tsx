@@ -43,7 +43,7 @@ export function Anbieter({ children }: { children: ReactNode }) {
   useEffect(() => {
     ladePlan().then(p => {
       if (p && ANDROID) p.einstellungen.plus = false;
-      if (p) { gespeichert.current = p; setPlan(p); if (p.vorsorgen.length) setUi(u => ({ ...u, start: null, sim: p.simulationen[0]!.id, entnahme: p.entnahmen[0]!.id, zeigS: p.simulationen.map(s => s.id).slice(0, MAX_ZEIGEN), zeigP: p.entnahmen.map(e => e.id).slice(0, MAX_ZEIGEN) })); }
+      if (p) { gespeichert.current = p; setPlan(p); if (p.vorsorgen.length) setUi(u => ({ ...u, start: null, sim: p.simulationen[0]!.id, entnahme: p.einstellungen.szenario, zeigS: p.simulationen.map(s => s.id).slice(0, MAX_ZEIGEN), zeigP: p.entnahmen.map(e => e.id).slice(0, MAX_ZEIGEN) })); }
     }).catch(() => setSpeicherFehler('Gespeicherte Daten konnten nicht gelesen werden. Sie bleiben unangetastet, bis du etwas änderst.')).finally(() => setGeladen(true));
   }, []);
 
@@ -58,7 +58,7 @@ export function Anbieter({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return;
     const k = new BroadcastChannel('rentspannt');
-    k.onmessage = ev => { try { const p = migriere(ev.data); gespeichert.current = p; setPlan(p); } catch { /* Fenster mit anderer Version: nicht übernehmen */ } };
+    k.onmessage = ev => { try { const p = migriere(ev.data); gespeichert.current = p; setPlan(p); setUi(u => ({ ...u, entnahme: p.einstellungen.szenario })); } catch { /* Fenster mit anderer Version: nicht übernehmen */ } };
     kanal.current = k;
     return () => { kanal.current = null; k.close(); };
   }, []);
@@ -76,6 +76,8 @@ export function Anbieter({ children }: { children: ReactNode }) {
     entnahme: plan.entnahmen.some(e => e.id === ui.entnahme) ? ui.entnahme : plan.entnahmen[0]!.id,
     basis: ui.basis === 'H' || plan.simulationen.some(s => s.id === ui.basis) ? ui.basis : 'H',
   };
+  // Das Szenario für „Aktuell“ gehört zum Plan, damit nach dem Neuladen dieselbe Zahl dasteht
+  useEffect(() => { if (geladen && plan.vorsorgen.length && plan.einstellungen.szenario !== sicher.entnahme) aendere(p => { p.einstellungen.szenario = sicher.entnahme; }); }, [geladen, plan, sicher.entnahme, aendere]);
   const wert: App = { heute, plan, ui: sicher, blatt, meldung, aendere, ersetze: setPlan, zeige, setBlatt, melde, speicherFehler };
   return <Kontext.Provider value={wert}>{geladen ? children : null}</Kontext.Provider>;
 }
@@ -90,9 +92,12 @@ export function ergebnisVon(plan: Plan, welt: Welt, entnahme: number, heute: str
   if (!e) m.set(k, (e = rechne(plan, welt, entnahme, heute)));
   return e;
 }
+// Eine Simulation kann ein eigenes Entnahme-Szenario haben, sonst gilt das von „Aktuell“
+export const szenarioVon = (plan: Plan, z: string, aktuell: number): number => { const s = z === 'H' ? undefined : plan.simulationen.find(x => x.id === z); return s?.entnahme !== undefined && plan.entnahmen.some(e => e.id === s.entnahme) ? s.entnahme : aktuell; };
+
 export function useErgebnisse() {
   const { plan, heute, ui } = useApp();
-  return useCallback((z: string, entnahme: number = ui.entnahme) => ergebnisVon(plan, z === 'H' ? 'aktuell' : (z as Welt), entnahme, heute), [plan, heute, ui.entnahme]);
+  return useCallback((z: string, entnahme: number = szenarioVon(plan, z, ui.entnahme)) => ergebnisVon(plan, z === 'H' ? 'aktuell' : (z as Welt), entnahme, heute), [plan, heute, ui.entnahme]);
 }
 
 // Lange Rechnungen: der letzte Stand bleibt sichtbar, bis der neue da ist
@@ -105,9 +110,15 @@ function useLangsam<T>(f: () => Promise<T>, abhaengig: unknown[]): T | null {
   }, abhaengig);   // eslint-disable-line react-hooks/exhaustive-deps
   return wert;
 }
-export function useSpannen(welten: string[], entnahme: number): Record<string, Spanne> {
-  const { plan, heute } = useApp();
-  return useLangsam(async () => Object.fromEntries(await Promise.all(welten.map(async z => [z, await verlaeufe(plan, z === 'H' ? 'aktuell' : (z as Welt), entnahme, heute)] as const))), [plan, heute, welten.join(), entnahme]) ?? {};
+// Ohne Angabe rechnet jede Welt mit ihrem eigenen Entnahme-Szenario. Beim Ändern bleibt der letzte Stand kurz stehen, aber nur,
+// solange er zu demselben Szenario und denselben Jahren gehört. Sonst träfen alte Verläufe auf Jahre, die es nicht mehr gibt.
+export function useSpannen(welten: string[], entnahme?: number): Record<string, Spanne> {
+  const { plan, heute, ui } = useApp(), sz = (z: string) => entnahme ?? szenarioVon(plan, z, ui.entnahme), kennung = welten.map(z => `${z}.${sz(z)}`).join();
+  const wert = useLangsam(async () => Object.fromEntries(await Promise.all(welten.map(async z => [`${z}.${sz(z)}`, await verlaeufe(plan, z === 'H' ? 'aktuell' : (z as Welt), sz(z), heute)] as const))), [plan, heute, kennung]);
+  return Object.fromEntries(welten.flatMap(z => {
+    const v = wert?.[`${z}.${sz(z)}`], jahre = v && ergebnisVon(plan, z === 'H' ? 'aktuell' : (z as Welt), sz(z), heute).jahre;
+    return v && v.jahre.length === jahre!.length && v.jahre[0]?.alter === jahre![0]?.alter ? [[z, v]] : [];
+  }));
 }
 export const useVorschlaege = (): Vorschlag[] | null => { const { plan, heute, ui } = useApp(); return useLangsam(() => vorschlaegeImHintergrund(plan, ui.entnahme, heute), [plan, heute, ui.entnahme]); };
 export const useLohnt = (id: string): Lohnt | null => { const { plan, heute, ui } = useApp(); return useLangsam(() => lohntImHintergrund(plan, id, ui.entnahme, heute), [plan, heute, id, ui.entnahme]); };

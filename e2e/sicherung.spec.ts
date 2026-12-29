@@ -73,3 +73,16 @@ test('Simulationen und Szenarien sind in der Sicherung dabei', async ({ page, br
   await reiter(p2, 'Entnahme'); await expect(p2.getByRole('button', { name: 'Crash', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await neu.close();
 });
+
+test('Hinweis auf nicht gesicherte Änderungen: bei Beispieldaten nicht, nach einer Änderung ja, nach dem Sichern weg', async ({ page }) => {
+  const hinweis = page.locator(istHandy(page) ? '#tabs .punkt' : '#tabs .offen');
+  await beispiel(page); await expect(hinweis).toHaveCount(0);
+  const mehr = async () => { await reiter(page, 'Aktuell'); await page.locator('button.po', { hasText: 'Depot' }).click(); await page.getByRole('button', { name: 'Sparrate im Monat mehr' }).click(); if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click(); };
+  await mehr(); await expect(hinweis).toHaveCount(1); if (!istHandy(page)) await expect(hinweis).toContainText('Noch nicht als Datei gesichert');
+  if (istHandy(page)) await page.getByRole('button', { name: /^Sichern und laden/ }).click(); else await hinweis.click();
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]); await page.keyboard.press('Escape');
+  await expect(hinweis).toHaveCount(0);
+  // Umschalten der Ansicht zählt nicht, eine neue Zahl schon
+  await reiter(page, 'Mehr'); await page.getByRole('button', { name: 'Experte', exact: true }).click(); await expect(hinweis).toHaveCount(0);
+  await mehr(); await expect(hinweis).toHaveCount(1); if (!istHandy(page)) await expect(hinweis).toContainText(/Änderungen seit \d+\.\d+\.\d{4} noch nicht gesichert/);
+});

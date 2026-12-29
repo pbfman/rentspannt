@@ -13,7 +13,7 @@ import type { Aenderung } from '../../rechnung';
 export function SzenarioWahl({ id }: { id: string }) {
   const { plan, ui, zeige } = useApp();
   if (plan.entnahmen.length < 2) return null;
-  return <div className="sp"><label className="s" htmlFor={id}>Depot nach Entnahme-Szenario</label>
+  return <div className="sp"><label className="s" htmlFor={id}>{plan.simulationen.some(s => s.entnahme !== undefined) && id === 'szsim' ? 'Entnahme-Szenario für „Aktuell“ und alle ohne eigenes' : 'Depot nach Entnahme-Szenario'}</label>
     <select id={id} value={ui.entnahme} onChange={e => zeige({ entnahme: +e.target.value })}>{plan.entnahmen.map(e => <option key={e.id} value={e.id}>{e.id}: {entnahmeName(e)}</option>)}</select></div>;
 }
 

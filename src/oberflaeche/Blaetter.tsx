@@ -97,7 +97,7 @@ function Inhalt({ zu }: { zu: () => void }) {
     return <Blatt titel="Neue Simulation" zu={zu}>{opt.map(([t, f]) => <button type="button" className="lk" key={t} onClick={f}>{t}</button>)}</Blatt>;
   }
   if (b.t === 'planneu') {
-    const ab = Math.floor(ergebnis(basis).entnahme?.ab ?? 67);
+    const ab = Math.floor(ergebnis(basis, ui.entnahme).entnahme?.ab ?? 67);
     const waehle = (art: string) => {
       const probe = structuredClone(plan), id = legeEntnahmeAn(probe, art, ab, ui.entnahme);
       if (!id) return melde(`Mehr als ${MAX_PLAENE} Szenarien gehen nicht. Lösche zuerst eins.`);
@@ -127,7 +127,7 @@ function Inhalt({ zu }: { zu: () => void }) {
         else { if (!plus) return plusBlatt('Mit Plus legst du mehrere Szenarien an.'); const probe = structuredClone(plan), id = legeEntnahmeAn(probe, 'kopie', 67, ui.entnahme); if (id) { aendere(p => { p.entnahmen = probe.entnahmen; }); zeige({ entnahme: id, zeigP: merkeZeig(ui.zeigP, id) }); } zu(); }
       })}
       {S && mz('reset', 'Alle Änderungen verwerfen', () => rueck('Änderungen verworfen.', p => { p.simulationen = p.simulationen.map(s => (s.id === ui.sim ? leereSimulation(s.id) : s)); }))}
-      {(S ? plan.simulationen : plan.entnahmen).length > 1 && mz('weg', 'Löschen', () => rueck(S ? 'Simulation gelöscht.' : 'Szenario gelöscht.', p => { if (S) p.simulationen = p.simulationen.filter(s => s.id !== ui.sim); else p.entnahmen = p.entnahmen.filter(e => e.id !== ui.entnahme); }), 'lo')}
+      {(S ? plan.simulationen : plan.entnahmen).length > 1 && mz('weg', 'Löschen', () => rueck(S ? 'Simulation gelöscht.' : 'Szenario gelöscht.', p => { if (S) p.simulationen = p.simulationen.filter(s => s.id !== ui.sim); else { p.entnahmen = p.entnahmen.filter(e => e.id !== ui.entnahme); for (const s of p.simulationen) if (s.entnahme === ui.entnahme) delete s.entnahme; } }), 'lo')}
     </div></Blatt>;
   }
   if (b.t === 'name') {

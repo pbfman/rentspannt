@@ -125,6 +125,7 @@ export function planAus(x: unknown): Plan {
     if (ich.ereignisse) ich.ereignisse = verweise(ereignisseAus(ich.ereignisse));
     const sim: Simulation = { ...leereSimulation(s.id as Simulation['id']), ich, vorsorgen, dazu };
     if (typeof s.name === 'string') sim.name = s.name.slice(0, 40);
+    if (typeof s.entnahme === 'number') sim.entnahme = s.entnahme;
     return sim;
   });
   if (sims.length) p.simulationen = sims;
@@ -133,6 +134,7 @@ export function planAus(x: unknown): Plan {
   const nummern = new Set<number>();
   for (const e of ent) { if (!Number.isInteger(e.id) || e.id < 1 || e.id > MAX_PLAENE || nummern.has(e.id)) e.id = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find(i => !nummern.has(i) && !ent.some(x => x !== e && x.id === i)) ?? 0; nummern.add(e.id); }
   if (ent.length) p.entnahmen = ent.filter(e => e.id > 0);
+  for (const s of p.simulationen) if (!p.entnahmen.some(e => e.id === s.entnahme)) delete s.entnahme;
   if (istObjekt(x.gesetz)) {
     p.gesetz = uebernehme(p.gesetz, x.gesetz);
     p.gesetz.nachgeladen = p.gesetz.nachgeladen.filter((d): d is Wertedatei => !pruefeDatei(d).length);
@@ -141,5 +143,6 @@ export function planAus(x: unknown): Plan {
     p.gesetz.protokoll = liste(x.gesetz.protokoll).filter(istObjekt).map(u => ({ ...uebernehme({ am: '', paket: '', ids: [] as string[] }, u) }));
   }
   p.einstellungen = uebernehme(p.einstellungen, x.einstellungen);
+  if (!p.entnahmen.some(e => e.id === p.einstellungen.szenario)) p.einstellungen.szenario = p.entnahmen[0]!.id;
   return p;
 }
