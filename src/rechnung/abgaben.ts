@@ -3,6 +3,14 @@ import type { Ich } from '../daten/modell';
 import { wertFuer, type Wert } from '../gesetz';
 import type { Kern, Steuerprofil, Tarifjahr } from './kern';
 
+// Zuschlag für Kinderlose in der Pflegeversicherung (§ 55 Abs. 3 SGB XI): ab 23, nicht für vor 1940 Geborene
+// und nie für Eltern, auch wenn die Kinder längst erwachsen sind
+export const istKinderlos = (ich: Ich, jahr: number) =>
+  ich.kinder === 0 &&
+  !ich.erwachseneKinder &&
+  ich.geburtsdatum >= '1940' &&
+  jahr - Number(ich.geburtsdatum.slice(0, 4)) >= 23;
+
 export const kirchensatz = (ich: Ich) =>
   ich.kirche ? (['Bayern', 'Baden-Württemberg'].includes(ich.bundesland) ? 0.08 : 0.09) : 0;
 
@@ -18,11 +26,10 @@ export function sozialabgaben(
 ): { gesamt: number; abziehbar: number; pauschale: number } {
   if (!lohn) return { gesamt: 0, abziehbar: 0, pauschale: 0 };
   const j = L.year;
-  const kinderlos = ich.kinder === 0;
   const abschlag = wertFuer(werte, 'pv.abschlagKind', j) * Math.min(4, Math.max(0, ich.kinder - 1));
   const bisKV = Math.min(lohn, (L.bbgKV * monate) / 12);
   const bisRV = Math.min(lohn, (L.bbgRV * monate) / 12);
-  const zuschlag = kinderlos ? K.SV.pvKinderlos : -abschlag;
+  const zuschlag = istKinderlos(ich, j) ? K.SV.pvKinderlos : -abschlag;
   // Selbstständige: ganzer Beitrag zur Kranken- und Pflegekasse, ohne Krankengeld; keine Renten- und Arbeitslosenversicherung
   if (ich.status === 'selbst') {
     const b = bisKV * (K.SV.kvErm + L.zus + L.pv + zuschlag);

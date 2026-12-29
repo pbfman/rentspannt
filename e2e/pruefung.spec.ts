@@ -1,4 +1,4 @@
-import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
+import { aufTag, beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
 
 const zurueck = async (page: import('@playwright/test').Page) => {
   if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
@@ -90,7 +90,7 @@ test('Wer schon Rente bekommt, sieht genau diese Rente', async ({ page }) => {
 });
 
 test('An einem Tag in der Zukunft läuft alles weiter', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2029-08-15T12:00:00'));
+  await aufTag(page, '2029-08-15');
   await beispiel(page);
   await reiter(page, 'Aktuell');
   await page.locator('.po').filter({ hasText: 'Gesetzliche Rente' }).click();

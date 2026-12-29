@@ -8,6 +8,7 @@ import {
   neuesAvd,
   neuesDepot,
   neuesIch,
+  planBisZu,
   type Plan,
   type Status,
   type Vorsorge,
@@ -349,6 +350,7 @@ export function Assistent() {
     if (w.a)
       posten.push(
         neuesAvd({
+          planBis: planBisZu(plan.entnahmen[0]!.bis),
           ...A0,
           beitrag: v('aBeitrag'),
           beginn: beginn(A0, Math.min(70, Math.max(65, ret))),

@@ -40,6 +40,11 @@ export const INFO: Record<string, [titel: string, einfach: string, experte: stri
     'Früher in Rente heißt weniger Geld, und zwar für immer. Später heißt mehr.',
     'Regelaltersgrenze 67 ab Jahrgang 1964. Nach 35 Versicherungsjahren ab 63 mit 0,3 % Abschlag je Monat, höchstens 14,4 %. Nach 45 Jahren ab 65 ohne Abschlag. Mit Schwerbehinderung ab 65 ohne, ab 62 mit höchstens 10,8 % Abschlag. Jeder Monat später bringt 0,5 %. Dazu kommen weniger oder mehr Rentenpunkte.',
   ],
+  eltern: [
+    'Erwachsene Kinder',
+    'Eltern zahlen etwas weniger für die Pflegeversicherung, ein Leben lang. Das gilt auch, wenn die Kinder längst ausgezogen sind.',
+    'Der Zuschlag für Kinderlose von 0,6 Prozentpunkten gilt nicht für Eltern (§ 55 Abs. 3 Satz 3 SGB XI). Der Abschlag ab dem zweiten Kind endet dagegen mit dem 25. Geburtstag des Kindes.',
+  ],
   vj: [
     'Versicherungsjahre',
     'Alle Jahre, die bei der Rentenversicherung zählen. Sie stehen in deinem Versicherungsverlauf.',

@@ -45,10 +45,12 @@ export function pruefer(plan: Plan, entnahme: number, heute: string) {
 // Vergleicht Wege, deren Auszahlung unterschiedlich verläuft: Der Auszahlplan des AVD beginnt niedrig und steigt mit der Rendite,
 // die Entnahme aus dem Depot bleibt gleich. Deshalb zählt nicht das erste Rentenjahr, sondern der gleich bleibende Monatsbetrag mit
 // demselben Barwert bis zum Ende der Rechnung, abgezinst mit der Rendite des Depots. Alle Töpfe werden dabei aufgebraucht, ohne Crash.
+// Bis zu diesem Alter wird verglichen, wer mehr bekommt
+export const vergleichBis = (plan: Plan, entnahme: number) => Math.max(95, entnahmeVon(plan, entnahme).bis);
 function vergleich(plan: Plan, entnahme: number) {
   const E = entnahmeVon(plan, entnahme);
   const d = plan.vorsorgen.find((v): v is Depot => v.art === 'depot' && !v.aus);
-  const bis = Math.max(95, E.bis);
+  const bis = vergleichBis(plan, entnahme);
   const v = Math.min(1, (1 + plan.ich.inflation / 100) / (1 + (d ? d.rendite - d.kosten : 5) / 100));
   const basis: Plan = { ...plan, entnahmen: [neueEntnahme(E.id, { ab: E.ab, bis })] };
   const mittel = (jahre: { jahr: number; alter: number; netto: number; preisindex: number }[], ab: number) => {
@@ -213,7 +215,7 @@ export function besteAufteilung(plan: Plan, entnahme: number, heute: string): Be
   const beste = liste.reduce((x, y) => (y.netto > x.netto ? y : x));
   const ohne = ({ aenderung: _, ...t }: ReturnType<typeof bewerte>): Aufteilung => t;
   return {
-    bis: Math.max(95, entnahmeVon(plan, entnahme).bis),
+    bis: vergleichBis(plan, entnahme),
     budget,
     anzahl: liste.length,
     beste: ohne(beste),

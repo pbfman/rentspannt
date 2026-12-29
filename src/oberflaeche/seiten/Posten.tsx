@@ -1,15 +1,14 @@
 // Angaben je Vorsorge, gleich auf der Detailseite und in der Simulation.
-import type { Riester, Vorsorge } from '../../daten/modell';
+import { gemischteRendite, type Riester, type Vorsorge, type Welt } from '../../daten/modell';
 import { beginnMonat, bisherigeRendite, monateZwischen, rechne } from '../../rechnung';
-import type { Plan, Welt } from '../../daten/modell';
 import { Auf, DatumEingabe, Gruppe, InfoKnopf, Summe, Tipp } from '../bausteine/Basis';
 import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
 import { STAND } from '../felder';
 import { reformAn } from '../gesetze';
 import { e10, eur, jm, monatName, nf, tag, zahl } from '../format';
 import { beitragVon } from '../namen';
-import { lies, setze } from '../pfade';
-import { useApp, useErgebnisse, useKk } from '../zustand';
+import { alleVon, lies, setze } from '../pfade';
+import { szenarioVon, useApp, useErgebnisse, useKk } from '../zustand';
 import { Sparplaene } from './Sparplaene';
 
 // Letzter Stand, bis heute hochgerechnet, genau wie in der Rechnung
@@ -64,7 +63,7 @@ function Pause({ pre, v }: { pre: string; v: Vorsorge }) {
 }
 
 function Rentenbeginn({ z, v }: { z: Welt; v: Extract<Vorsorge, { art: 'gesetzlich' }> }) {
-  const { plan, heute, aendere, zeige } = useApp();
+  const { plan, heute, ui, aendere, zeige } = useApp();
   const ergebnis = useErgebnisse();
   const kk = useKk();
   const e = ergebnis(z);
@@ -117,7 +116,7 @@ function Rentenbeginn({ z, v }: { z: Welt; v: Extract<Vorsorge, { art: 'gesetzli
             .map(o => {
               const probe = structuredClone(plan);
               setze(probe, `${pre}.beginn`, o.alter);
-              const k = ergebnisVonProbe(probe, z, heute);
+              const k = rechne(probe, z, szenarioVon(plan, z, ui.entnahme), heute);
               const ok = k.rente!.geht;
               const x = k.posten.find(p => p.id === v.id)!.netto;
               return (
@@ -189,8 +188,6 @@ function Bisher({ v }: { v: Vorsorge }) {
     </Tipp>
   );
 }
-
-const ergebnisVonProbe = (p: Plan, z: Welt, heute: string) => rechne(p, z, 1, heute);
 
 // tipp: Hinweis zur Einzahlung, steht gleich unter der Summe
 export function Felder({ z, v, tipp }: { z: Welt; v: Vorsorge; tipp?: React.ReactNode }) {
@@ -267,9 +264,7 @@ export function Felder({ z, v, tipp }: { z: Welt; v: Vorsorge; tipp?: React.Reac
             label="Fondsanteil ändert sich laufend"
             info="fondsvariabel"
             wert={v.gesamtrendite != null}
-            setzen={an =>
-              an ? Math.round((v.fondsanteil * v.renditeFonds + (100 - v.fondsanteil) * v.renditeRest) / 10) / 10 : null
-            }
+            setzen={an => (an ? gemischteRendite(v) : null)}
           />
           {v.gesamtrendite != null ? (
             <>
@@ -409,7 +404,7 @@ export function Felder({ z, v, tipp }: { z: Welt; v: Vorsorge; tipp?: React.Reac
         />
         {behalten && F('beitrag', 'zulageImJahr')}
         {r.verwendung === 'uebertragen' && F('wechselkosten')}
-        {(r.verwendung !== 'uebertragen' || !plan.vorsorgen.some(x => x.art === 'avd')) && F('beginn')}
+        {(r.verwendung !== 'uebertragen' || !alleVon(plan, z).some(x => x.art === 'avd' && !x.aus)) && F('beginn')}
       </>
     );
     unten = (

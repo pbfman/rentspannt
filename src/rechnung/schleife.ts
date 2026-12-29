@@ -14,7 +14,7 @@ import {
 } from '../daten/modell';
 import { gueltigeWerte, uebertrage, wertFuer, type Wahl, type Wert } from '../gesetz';
 import { neuerKern, type Avd, type Depot, type Kern, type Steuerprofil, type Tarifjahr } from './kern';
-import { kirchensatz, sozialabgaben } from './abgaben';
+import { istKinderlos, kirchensatz, sozialabgaben } from './abgaben';
 import { hochgerechnet, rateErhalten } from './finanz';
 import { grenzen, rentenart, type Grenzen, type Reform } from './rente';
 import { alterAm, beginnMonat, monateZwischen, monatVon, teile } from './zeit';
@@ -470,7 +470,6 @@ export function laufe(a: Auftrag): Lauf {
 
   const kist = kirchensatz(ich);
   const tp: Steuerprofil = { split: false, nKids: 0, kfbF: 1, kgF: 1, kist, eb24b: 0 };
-  const kinderlos = ich.kinder === 0;
 
   const jahre: Jahr[] = [];
   const einmalig: Einmalig[] = [];
@@ -828,7 +827,7 @@ export function laufe(a: Auftrag): Lauf {
 
     // ── Kranken- und Pflegeversicherung ──
     const mR = grv ? M(j, grvAb, Infinity) : 0;
-    const pvRente = L.pv + (kinderlos ? K.SV.pvKinderlos : 0);
+    const pvRente = L.pv + (istKinderlos(ich, j) ? K.SV.pvKinderlos : 0);
     const kvVoll = K.SV.kvGen + L.zus;
     // Privat Versicherte zahlen ihren Beitrag, sobald sie nicht mehr arbeiten, gleich woher das Einkommen kommt
     const ruhestandM = M(j, Math.min(arbeitEnde, grvAb), Infinity);
@@ -973,6 +972,8 @@ export function laufe(a: Auftrag): Lauf {
     interface Plan1 {
       s: DepotZustand;
       rendite: number;
+      verlust: boolean; // seit dem Beginn der Entnahme fällt der Kurs in diesem Jahr
+      kurs: (t: number) => number; // Kurs nach dem Anteil t des Jahres, der Jahresanfang ist 1
       sparen: number;
       verkauf: number;
       gezahlt: number;
@@ -995,18 +996,15 @@ export function laufe(a: Auftrag): Lauf {
       const vorher = inEntnahme ? Math.max(0, s.ab - Math.max(start, j * 12)) / restMonate : 1;
       const seit = j - Math.floor(s.ab / 12);
       const schwach = E.boerse === 'schwach' && seit >= 0 && seit < E.schwachJahre;
-      const crash =
-        inEntnahme &&
-        E.boerse === 'crash' &&
-        alter === Math.max(E.crashAlter, Math.floor((s.ab - monatVon(ich.geburtsdatum)) / 12));
+      // Der Crash kommt im gewählten Alter, frühestens im ersten Jahr der Entnahme
+      const crash = E.boerse === 'crash' && j === Math.max(geb.jahr + E.crashAlter, Math.floor(s.ab / 12));
       const faktor = (rendite: number, anteil: number) =>
         anteil > 0 ? Math.pow(Math.max(0.01, 1 + boerse(rendite, P(p.schwankung)) - kosten), anteil * teilJahr) : 1;
       // Der Crash ist ein einmaliger Verlust, er trifft auch in einem angebrochenen Jahr ganz
-      const r =
-        faktor(P(p.rendite), vorher) *
-          (crash ? 1 - P(E.crash) : faktor(schwach ? P(E.schwachRendite) : P(E.rendite ?? p.rendite), 1 - vorher)) -
-        1 +
-        kosten;
+      const bisher = faktor(P(p.rendite), vorher);
+      const imAlter = schwach ? P(E.schwachRendite) : P(E.rendite ?? p.rendite);
+      const danach = crash ? 1 - P(E.crash) : faktor(imAlter, 1 - vorher);
+      const r = bisher * danach - 1 + kosten;
       const mS = Math.max(0, M(j, 0, s.sparBis) - pauseMonate(p, j, 0, s.sparBis));
       const pm = Math.min(M(j, 0, s.sparBis), pauseMonate(p, j, 0, s.sparBis));
       const rate = ruht(id) ? 0 : (ev(id, 'sparrate', p.sparrate * Math.pow(1 + P(p.dynamik), n)) as number);
@@ -1015,6 +1013,11 @@ export function laufe(a: Auftrag): Lauf {
       return {
         s,
         rendite: r,
+        verlust: crash || boerse(imAlter, P(p.schwankung)) < -1e-9,
+        kurs: t =>
+          t < vorher
+            ? Math.pow(bisher, t / vorher)
+            : bisher * Math.pow(danach, vorher < 1 ? (t - vorher) / (1 - vorher) : 0),
         sparen,
         verkauf: 0,
         gezahlt: 0,
@@ -1091,17 +1094,16 @@ export function laufe(a: Auftrag): Lauf {
       }
       // Verfügbar ist der Wert zum Zeitpunkt des Verkaufs und was im selben Jahr zufließt
       // Einmalentnahme und Reserve gehen am ersten Tag der Entnahme heraus, die Raten im Mittel zur Mitte der Zahlungsmonate.
-      const waechst = (t: number) => Math.pow(Math.max(0.01, 1 + q.rendite - P(s.p.kosten)), t);
       const t0 = (bisBeginn * 12) / restMonate;
       const t = verkaufsZeitpunkt(s.ab, j, start);
       const zugang = q.extra + q.sparen;
-      q.sofort = Math.min(einmal, K.depotValue(s.d) * waechst(t0));
+      q.sofort = Math.min(einmal, K.depotValue(s.d) * q.kurs(t0));
       q.tSofort = t0;
-      const imDepot = Math.max(0, K.depotValue(s.d) - q.sofort / waechst(t0)) * waechst(t);
+      const imDepot = Math.max(0, K.depotValue(s.d) - q.sofort / q.kurs(t0)) * q.kurs(t);
       const direktSofort = Math.min(einmal - q.sofort, zugang);
       const frei = imDepot + zugang - direktSofort;
       // In Verlustjahren zuerst aus der Reserve, sonst erst, wenn das Depot nicht mehr reicht
-      const ausReserve = Math.min(s.reserve, q.rendite < -1e-9 ? q.wunsch : Math.max(0, q.wunsch - frei));
+      const ausReserve = Math.min(s.reserve, q.verlust ? q.wunsch : Math.max(0, q.wunsch - frei));
       const ausDepot = Math.min(q.wunsch - ausReserve, frei);
       s.reserve -= ausReserve;
       const ratenVerkauf = Math.min(ausDepot, imDepot);
@@ -1177,14 +1179,19 @@ export function laufe(a: Auftrag): Lauf {
       // Deckt weder die Sparrate noch die Auszahlung die Steuer (Ausschüttungen, Vorabpauschale), zahlt das Depot den Rest
       let ausDepotBezahlt = Math.max(0, steuerImSparen - (q.sparen + q.extra - q.direkt));
       if (s.p.ausschuettend) s.d.funds[0]!.divY = 0.02 * teilJahr;
+      // Der Kern kennt je Jahr nur eine Rendite und damit nur einen geraden Weg vom ersten zum letzten Kurs.
+      // Damit der Verkauf den richtigen Kurs bekommt, werden Zeitpunkt und, wo das nicht reicht, der Betrag umgerechnet.
+      const ganzesJahr = Math.log(q.kurs(1));
+      const verkauf = (betrag: number, t: number) => {
+        const kurs = q.kurs(t);
+        const zeit = Math.abs(ganzesJahr) < 1e-12 ? t : Math.min(1, Math.max(0, Math.log(kurs) / ganzesJahr));
+        return { gross: (betrag * Math.exp(zeit * ganzesJahr)) / kurs, mode: 'newestFirst', t: zeit };
+      };
       const dy = K.depotYear(s.d, j, q.rendite, einzahlung, basiszins, {
         buyT: q.mS ? q.mS / (2 * restMonate) : 0.5,
         vpFracNew: q.mS ? (25 - q.mS) / 24 : 0.5,
         sell: q.verkauf
-          ? [
-              { gross: q.sofort, mode: 'newestFirst', t: q.tSofort },
-              { gross: q.verkauf - q.sofort, mode: 'newestFirst', t: verkaufsZeitpunkt(s.ab, j, start) },
-            ]
+          ? [verkauf(q.sofort, q.tSofort), verkauf(q.verkauf - q.sofort, verkaufsZeitpunkt(s.ab, j, start))]
           : null,
       });
       if (dy.reinvestGross > 0) K.depotBuy(s.d, dy.activeIdx, dy.reinvestGross, j);

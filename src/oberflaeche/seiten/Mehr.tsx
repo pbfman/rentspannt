@@ -47,11 +47,11 @@ const zeigeWert = (w: Wert) =>
       ? `${nf((w.wert as number) * 100, 2)} %`
       : `${Number.isInteger(w.wert) ? nf(w.wert) : (w.wert as number).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${w.einheit.replace('EUR', '€').replace('/Jahr', ' im Jahr').replace('/Monat', ' im Monat')}`;
 
-function wirkung(plan: Plan, heute: string, aenderung: (p: Plan) => void) {
+function wirkung(plan: Plan, entnahme: number, heute: string, aenderung: (p: Plan) => void) {
   const q = structuredClone(plan);
   aenderung(q);
-  const a = ergebnisVon(plan, 'aktuell', plan.entnahmen[0]!.id, heute);
-  const b = ergebnisVon(q, 'aktuell', plan.entnahmen[0]!.id, heute);
+  const a = ergebnisVon(plan, 'aktuell', entnahme, heute);
+  const b = ergebnisVon(q, 'aktuell', entnahme, heute);
   return r10(a.nettoImMonat / a.preisindex) - r10(b.nettoImMonat / b.preisindex);
 }
 
@@ -74,9 +74,11 @@ function Entwurf({
   children?: React.ReactNode;
   quelle: [string, string];
 }) {
-  const { plan, heute, aendere } = useApp();
+  const { plan, heute, ui, aendere } = useApp();
   const an = k.every(x => plan.gesetz.entwuerfe.includes(x));
-  const d = plan.vorsorgen.length ? wirkung(plan, heute, p => schalteEntwurf(p, k, !an)) * (an ? 1 : -1) : 0;
+  const d = plan.vorsorgen.length
+    ? wirkung(plan, ui.entnahme, heute, p => schalteEntwurf(p, k, !an)) * (an ? 1 : -1)
+    : 0;
   return (
     <div className="ka" style={{ padding: '12px 13px', display: 'grid', gap: 8 }}>
       <div className="row">
@@ -169,7 +171,7 @@ function Rentenreform() {
 }
 
 export function GesetzeSeite() {
-  const { plan, heute, aendere, melde } = useApp();
+  const { plan, heute, ui, aendere, melde } = useApp();
   const [sucht, setSucht] = useState(false);
   const liste = neuerungen(plan.gesetz);
   const offen = liste.filter(x => !x.an);
@@ -227,7 +229,7 @@ export function GesetzeSeite() {
       )}
       {liste.map(({ w, k, an, vor }) => {
         const d = plan.vorsorgen.length
-          ? wirkung(plan, heute, p => {
+          ? wirkung(plan, ui.entnahme, heute, p => {
               p.gesetz.abgelehnt = an ? [...p.gesetz.abgelehnt, k] : p.gesetz.abgelehnt.filter(x => x !== k);
             }) * (an ? 1 : -1)
           : 0;

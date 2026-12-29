@@ -30,7 +30,7 @@ import {
   wirkungBav,
 } from '../src/rechnung';
 import { auftrag } from '../src/rechnung/auftrag';
-import { sozialabgaben } from '../src/rechnung/abgaben';
+import { istKinderlos, sozialabgaben } from '../src/rechnung/abgaben';
 import { jahreswerte, laufe, weltAufbauen } from '../src/rechnung/schleife';
 import { lage } from '../src/daten/welt';
 import { HEUTE, planMit, stand } from './hilfen';
@@ -923,6 +923,29 @@ describe('Szenario beginnt mit der Entnahme, nicht am 1. Januar', () => {
     expect(ende({ boerse: 'crash', crash: 40, crashAlter: 67 })).toBeCloseTo(start * 0.6, 4);
     expect(ende({ boerse: 'crash', crash: 40, crashAlter: 67 }, 2030)).toBeCloseTo(start * 0.6 * 1.08, 4);
   });
+  // Was am ersten Tag herausgeht, hat den Kurs dieses Tages: vor dem Crash und nach dem Wachstum bis dahin
+  it('Einmalentnahme zu Beginn trifft der Crash nicht mehr', () => {
+    expect(ende({ einmal: 5000, boerse: 'crash', crash: 40, crashAlter: 67 })).toBeCloseTo((start - 5000) * 0.6, 0);
+    expect(ende({ einmal: 5000, boerse: 'schwach', schwachRendite: -20, schwachJahre: 2 })).toBeCloseTo(
+      (start - 5000) * 0.8 ** 0.25,
+      0,
+    );
+  });
+  it('im Dezember geboren: Die Entnahme beginnt im Januar, der Crash trifft trotzdem', () => {
+    const e = (t: object) =>
+      r(
+        planMit({
+          ich: neuesIch({ geburtsdatum: '1962-12-15', arbeitBis: 66, inflation: 0 }),
+          vorsorgen: [
+            neuesDepot({ id: 'd', sparrate: 0, kosten: 0, beginn: 67, staende: stand(40000), einstand: 40000 }),
+          ],
+          entnahmen: [neueEntnahme(1, { art: 'fest', betrag: 0, crash: 40, ...t })],
+        }),
+      ).jahre.find(j => j.jahr === 2030)!.posten[0]!.stand;
+    expect(e({ boerse: 'crash', crashAlter: 67 })).toBeCloseTo((e({}) / 1.06) * 0.6, 0);
+    expect(e({ boerse: 'crash', crashAlter: 60 })).toBeCloseTo((e({}) / 1.06) * 0.6, 0);
+    expect(e({ boerse: 'crash', crashAlter: 69 })).toBeCloseTo(e({}), 4);
+  });
 });
 
 describe('Leitplanken Jahr für Jahr', () => {
@@ -975,5 +998,41 @@ describe('Steuer bei privater Krankenkasse', () => {
     const zvE = q.brutto * 12 - 3500 * 12 * 0.19 - 102 - 36 - q.krankenkasse * 12; // Beginn 2021: 19 % Freibetrag, fest aus der heutigen Rente
     expect(Math.abs(q.steuer * 12 - est(zvE))).toBeLessThan(1);
     expect(q.krankenkasse).toBeGreaterThan(100);
+  });
+});
+
+// § 55 Abs. 3 SGB XI: Der Zuschlag für Kinderlose gilt nicht für Eltern, auch wenn die Kinder erwachsen sind
+describe('Eltern erwachsener Kinder', () => {
+  const plan = (t: object) =>
+    planMit({
+      ich: ich({ geburtsdatum: '1966-04-10', kinder: 0, ...t }),
+      vorsorgen: [neueGesetzliche({ id: 'g', rente: 2000, versicherungsjahre: 40, beginn: 67 })],
+    });
+  const pflege = (t: object) => {
+    const p = r(plan(t)).posten[0]!;
+    return p.pflege / p.brutto;
+  };
+  it('zahlen auf die Rente keinen Zuschlag zur Pflegeversicherung', () => {
+    expect(pflege({}) - pflege({ erwachseneKinder: true })).toBeCloseTo(0.006, 6);
+    expect(pflege({ erwachseneKinder: true })).toBeCloseTo(pflege({ kinder: 1, alterJuengstes: 17 }), 9);
+  });
+  it('und auch nicht auf das Gehalt', () => {
+    const netto = (t: object) => nettoHeute(plan(t).ich, plan(t), 0, 2027);
+    const mehr = netto({ erwachseneKinder: true }) - netto({});
+    // 0,6 % von 4.200 €, abzüglich der Steuer, die der höhere Beitrag gespart hätte
+    expect(mehr).toBeGreaterThan(25.2 * 0.6);
+    expect(mehr).toBeLessThan(25.2);
+    expect(netto({ erwachseneKinder: true })).toBeCloseTo(netto({ kinder: 1 }), 6);
+  });
+  it('ohne Kinder zahlt erst ab 23, und nicht, wer vor 1940 geboren ist', () => {
+    expect(istKinderlos(ich({ geburtsdatum: '2005-06-01' }), 2027)).toBe(false);
+    expect(istKinderlos(ich({ geburtsdatum: '2004-06-01' }), 2027)).toBe(true);
+    expect(istKinderlos(ich({ geburtsdatum: '1939-12-31' }), 2027)).toBe(false);
+    expect(istKinderlos(ich({ geburtsdatum: '1940-01-01' }), 2027)).toBe(true);
+  });
+  it('der Rechenweg nennt den Zuschlag nur bei Kinderlosen', () => {
+    const text = (t: object) => r(plan(t)).rechenweg.g!.find(s => s.label === 'Pflegeversicherung')!.formel;
+    expect(text({})).toContain('Zuschlag für Kinderlose');
+    expect(text({ erwachseneKinder: true })).not.toContain('Zuschlag');
   });
 });

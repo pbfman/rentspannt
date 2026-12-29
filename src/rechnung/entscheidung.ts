@@ -2,7 +2,7 @@
 import { neuesDepot, neuesIch, type Avd, type Betrieblich, type Depot, type Plan } from '../daten/modell';
 import type { Aenderung } from './heute';
 import { nettoHeute, nettoKostenBav, simulationAus } from './heute';
-import { gleichwert } from './vorschlaege';
+import { gleichwert, vergleichBis } from './vorschlaege';
 import { rechne } from './index';
 import { gueltigeWerte, wertFuer } from '../gesetz';
 import { vertragsrendite } from './schleife';
@@ -21,6 +21,7 @@ export interface Lohnt {
   vertragRendite: number;
   depotRendite: number;
   gleichBei: number | null;
+  bisAlter: number; // so weit reicht der Vergleich
 }
 
 // Derselbe Nettobetrag fließt einmal in den Vertrag und einmal in ein Depot mit gleicher Steigerung (Vergleich über die ganze Rentenzeit, siehe gleichwert)
@@ -103,6 +104,7 @@ export function lohntSich(plan: Plan, id: string, entnahme: number, heute: strin
     vertragRendite: v.art === 'avd' ? v.rendite - v.kosten : vertragsrendite(v),
     depotRendite: depot(0).rendite - kosten,
     gleichBei,
+    bisAlter: vergleichBis(plan, entnahme),
   };
 }
 

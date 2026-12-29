@@ -1,6 +1,7 @@
 // Jeder Betrag lässt sich bis zu seiner Formel zurückverfolgen: je Posten eine Liste aus Wert, Rechnung und Herkunft.
 import { planBisZu, type Plan } from '../daten/modell';
 import { wertFuer, type Wert } from '../gesetz';
+import { istKinderlos } from './abgaben';
 import type { Ergebnis, Herkunft, Schritt } from './ergebnis';
 import { altersText, jahreswerte, type Auftrag, type Lauf } from './schleife';
 
@@ -249,8 +250,8 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
       else {
         const L = jahreswerte(a.welt, jahr);
         const kv = a.welt.K.SV.kvGen + L.zus;
-        const pv = L.pv + (a.ich.kinder ? 0 : a.welt.K.SV.pvKinderlos);
-        const kinderlos = a.ich.kinder ? '' : ', mit Zuschlag für Kinderlose';
+        const pv = L.pv + (istKinderlos(a.ich, jahr) ? a.welt.K.SV.pvKinderlos : 0);
+        const kinderlos = istKinderlos(a.ich, jahr) ? ', mit Zuschlag für Kinderlose' : '';
         if (v.art === 'gesetzlich')
           ab(
             'Krankenkasse',

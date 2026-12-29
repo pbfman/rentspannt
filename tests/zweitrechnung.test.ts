@@ -166,6 +166,7 @@ export function zufallsplan(nr: number): Plan {
       brutto: von(15, 110) * 100,
       gehaelter: von(12, 14),
       kinder: von(0, 3),
+      erwachseneKinder: ja(0.3),
       alterJuengstes: von(0, 17),
       inflation: von(2, 8) / 2,
       lohnPlus: von(4, 8) / 2,

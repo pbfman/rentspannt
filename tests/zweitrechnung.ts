@@ -210,7 +210,9 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     const pvSatz = G('pv.beitragssatz') + 0.0002 * spaeter;
     const kv =
       G('kv.allgemein') + (ich.zusatzbeitrag != null ? ich.zusatzbeitrag / 100 : G('kv.zusatz')) + 0.0003 * spaeter;
-    const pvAlter = pvSatz + (ich.kinder ? 0 : G('pv.kinderlos'));
+    const ohneKind =
+      !ich.kinder && !ich.erwachseneKinder && ich.geburtsdatum > '1939-12-31' && j - +ich.geburtsdatum.slice(0, 4) > 22;
+    const pvAlter = pvSatz + (ohneKind ? G('pv.kinderlos') : 0);
     const brutto: Record<string, number> = {};
     const kasse: Record<string, number> = {};
     const pflichtig: Record<string, number> = {};
@@ -230,7 +232,7 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     const kinderAbschlag = G('pv.abschlagKind') * Math.min(4, Math.max(0, ich.kinder - 1));
     const bKV = Math.min(lohn, (bbgKV * arbeitM) / 12);
     const vorsorge =
-      bKV * ((kv / 2) * 0.96 + pvSatz / 2 + (ich.kinder ? -kinderAbschlag : G('pv.kinderlos'))) +
+      bKV * ((kv / 2) * 0.96 + pvSatz / 2 + (ohneKind ? G('pv.kinderlos') : -kinderAbschlag)) +
       (Math.min(lohn, (bbgRV * arbeitM) / 12) * rvSatz) / 2;
 
     let avdBeitrag = 0;

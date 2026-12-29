@@ -15,8 +15,9 @@ export interface Ereignis {
 
 export interface Ich {
   geburtsdatum: string;
-  kinder: number;
+  kinder: number; // Kinder, für die es Kindergeld gibt
   alterJuengstes: number;
+  erwachseneKinder: boolean;
   status: Status;
   brutto: number;
   gehaelter: number;
@@ -222,6 +223,7 @@ export const neuesIch = (teil: Partial<Ich> = {}): Ich => ({
   geburtsdatum: '1991-01-01',
   kinder: 0,
   alterJuengstes: 5,
+  erwachseneKinder: false,
   status: 'angestellt',
   brutto: 4000,
   gehaelter: 12,
@@ -247,6 +249,10 @@ export const neuesIch = (teil: Partial<Ich> = {}): Ich => ({
   ereignisse: [],
   ...teil,
 });
+
+// Eine Rendite für den ganzen Vertrag, gemischt aus Fonds und Rest
+export const gemischteRendite = (v: Pick<Betrieblich, 'fondsanteil' | 'renditeFonds' | 'renditeRest'>) =>
+  Math.round((v.fondsanteil * v.renditeFonds + (100 - v.fondsanteil) * v.renditeRest) / 10) / 10;
 
 const basis = (art: Art, name: string) => ({
   id: neueId(art),

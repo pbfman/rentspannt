@@ -16,7 +16,7 @@ import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
 import { Eingabe } from '../bausteine/Basis';
 import { lies, setze } from '../pfade';
 import { tabelle, gueltigeWerte } from '../../gesetz';
-import { BUNDESLAENDER } from '../../daten/modell';
+import { BUNDESLAENDER, gemischteRendite } from '../../daten/modell';
 import { FARBE, FELDER, KURZ, STAND, STATUS } from '../felder';
 import { e10, e1k, eur, jm, monatName, nf, zahl } from '../format';
 import { beitragVon } from '../namen';
@@ -514,7 +514,9 @@ function LohntSich({ id, bav }: { id: string; bav: boolean }) {
           </tbody>
         </table>
       </div>
-      <p className="s">Netto mehr im Monat, gleichmäßig auf die Rente bis 95 verteilt, in heutiger Kaufkraft.</p>
+      <p className="s">
+        Netto mehr im Monat, gleichmäßig auf die Rente bis {l.bisAlter} verteilt, in heutiger Kaufkraft.
+      </p>
       <h3>Warum das so ist</h3>
       <ul className="warum">
         <li>
@@ -544,7 +546,7 @@ function LohntSich({ id, bav }: { id: string; bav: boolean }) {
           </li>
         )}
         <li>
-          Der Vergleich endet mit 95.{' '}
+          Der Vergleich endet mit {l.bisAlter}.{' '}
           {bav
             ? 'Die Rente aus dem Vertrag läuft weiter, solange du lebst, und schwankt nicht.'
             : 'Garantien aus dem Vertrag zählen hier nicht extra.'}{' '}
@@ -556,8 +558,8 @@ function LohntSich({ id, bav }: { id: string; bav: boolean }) {
 }
 
 function Auszahlwege({ id, bav }: { id: string; bav: boolean }) {
-  const { plan, heute } = useApp();
-  const w = auszahlwege(plan, id, plan.entnahmen[0]!.id, heute);
+  const { plan, heute, ui } = useApp();
+  const w = auszahlwege(plan, id, ui.entnahme, heute);
   if (!w) return null;
   const beginn = plan.vorsorgen.find(v => v.id === id)!.beginn;
   const alter = (n: number) => Math.floor(beginn + n);
@@ -701,7 +703,11 @@ export function Ich() {
       <Abschnitt titel="Familie und Abzüge">
         <div>
           <Feld pfad="aktuell.ich.kinder" />
-          {m.kinder > 0 && <Feld pfad="aktuell.ich.alterJuengstes" />}
+          {m.kinder > 0 ? (
+            <Feld pfad="aktuell.ich.alterJuengstes" />
+          ) : (
+            <Schalter pfad="aktuell.ich.erwachseneKinder" label="Ich habe erwachsene Kinder" info="eltern" />
+          )}
           <Schalter
             pfad="aktuell.ich.verheiratet"
             label="Verheiratet"
@@ -803,7 +809,7 @@ const PAKETE = {
   optimistisch: { r: 8, inflation: 2, lohn: 3, gehalt: 3 },
 } as const;
 function Pakete() {
-  const { aendere, melde } = useApp();
+  const { plan, aendere, ersetze, melde } = useApp();
   return (
     <div className="sp">
       <p className="s">Oder alles auf einmal:</p>
@@ -818,10 +824,17 @@ function Pakete() {
                 Object.assign(p.ich, { inflation: x.inflation, lohnPlus: x.lohn, gehaltPlus: x.gehalt });
                 for (const v of p.vorsorgen) {
                   if (v.art === 'depot' || v.art === 'avd') v.rendite = x.r;
-                  if (v.art === 'betrieblich') v.renditeFonds = x.r;
+                  if (v.art === 'betrieblich') {
+                    v.renditeFonds = x.r;
+                    if (v.gesamtrendite != null) v.gesamtrendite = gemischteRendite(v);
+                  }
                 }
               });
-              melde(`Annahmen „${k}“ übernommen: ${x.r} % Rendite, ${nf(x.inflation, 1)} % Inflation.`);
+              melde(
+                `Annahmen „${k}“ übernommen: ${x.r} % Rendite, ${nf(x.inflation, 1)} % Inflation.`,
+                'Rückgängig',
+                () => ersetze(plan),
+              );
             }}
           >
             {k}
