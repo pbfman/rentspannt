@@ -46,3 +46,10 @@ test('Über die App mit Lizenzen, Assistent lässt sich wiederholen', async ({ p
   await page.getByRole('button', { name: 'Mit meinen jetzigen Angaben' }).click();
   await expect(page.getByLabel('Wann bist du geboren?')).toHaveValue('1992-03-14');
 });
+
+test('Über die App nennt Lizenz, Quelltext und den fremden Rechenkern', async ({ page }) => {
+  await beispiel(page); await reiter(page, 'Mehr'); await page.getByRole('button', { name: 'Über die App' }).click();
+  await expect(page.getByText(/freie Software unter der GNU AGPL 3\.0/)).toBeVisible(); await expect(page.getByRole('link', { name: 'Quelltext auf GitHub' })).toHaveAttribute('href', 'https://github.com/pbfman/rentspannt');
+  await page.getByText('Rentspannt (GNU AGPL 3.0)', { exact: true }).click(); await expect(page.getByText(/GNU AFFERO GENERAL PUBLIC LICENSE/).first()).toBeVisible();
+  await expect(page.getByText(/Rechenkern stammt aus Vorsorgeplan, Copyright \(c\) 2026 Stephan Ohm, MIT-Lizenz/)).toBeVisible();
+});

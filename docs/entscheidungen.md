@@ -47,6 +47,7 @@ Was Bauplan und Konzept nicht regeln, ist hier festgehalten.
 - **Impressum-Links** zeigt die App erst, wenn beim Bauen `VITE_WEBSITE` gesetzt ist. Die Anschrift steht nicht im öffentlichen Repo.
 - **Website-Repo** ist privat, bis die Texte freigegeben sind.
 - **Hinweis „Deine Zahlen bleiben auf diesem Gerät“** steht als ruhiger Text am Rand: am Desktop in der Seitenleiste, am Handy am Ende von „Aktuell“ und „Mehr“, dazu auf der Startseite und in jedem Schritt des Assistenten. Dahinter steht eine Probe zum Selbermachen (offline weiterrechnen) und die Liste der geladenen Dateien.
+- **Lizenz AGPL 3.0 statt MIT** (Patrick, 29.12.2026): Die App bleibt Open Source, aber wer eine veränderte Fassung anbietet, muss sie offenlegen. Name und Logo sind ausgenommen (`LIZENZHINWEISE.md`). Der Rechenkern bleibt MIT.
 - **Logo:** die Landschaft der Website im Kleinen, ohne Hängematte (Wunsch von Patrick), nachts mit Mond. `tools/zeichen.mjs` erzeugt alle Fassungen, auch die einfarbige für Android 13. App, Favicon, Android-Symbol und Website nutzen dasselbe Zeichen.
 - **Balken in der Übersicht:** Er ist voll, sobald der Wunsch erreicht ist. Davor zeigt der leere Teil genau die Lücke.
 - **„Kranken/Pflege“ statt „Kasse“** in den Abzugstabellen.

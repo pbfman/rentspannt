@@ -484,7 +484,7 @@ Alle Berechnungen sind kostenlos, ohne Werbung und ohne Begrenzung bei Depots. G
 | Rechenweg, Export, neue Werte, App-Sperre | ja | ja |
 
 - **Play Store:** Plus läuft über die Abrechnung von Google. [Links zu anderen Bezahlwegen](https://support.google.com/googleplay/android-developer/answer/9858738) sind dort nicht erlaubt.
-- **Webseite und Docker:** Plus ist dort frei. Mit der MIT-Lizenz darf ohnehin jeder die App selbst bauen, bezahlt wird die bequeme Version aus dem Store.
+- **Webseite und Docker:** Plus ist dort frei. Mit der offenen Lizenz (AGPL) darf ohnehin jeder die App selbst bauen, bezahlt wird die bequeme Version aus dem Store.
 - **Hinweise in der App:** keine Beratung, keine Produktempfehlung, Ergebnisse ohne Gewähr.
 
 ## Etappen
@@ -514,7 +514,7 @@ Bei der DENIC fand sich am 27. Dezember 2026 kein Eintrag für rentspannt.de und
 - **Rechenkern:** Vorsorgeplan bleibt unverändert, unsere eigene Jahresschleife nutzt nur seine Bausteine
 - **Neue Werte:** automatische Suche und Veröffentlichung, Rückfrage nur bei Widersprüchen
 - **Hosting:** Webhosting und Domain bei netcup
-- **Lizenz:** MIT
+- **Lizenz:** AGPL 3.0 oder neuer, Name und Logo ausgenommen (bis 29. Dezember 2026 MIT)
 - **Finanzierung:** Rechnen kostenlos, „Plus“ einmalig 6,99 € für mehrere Pläne gleichzeitig und „Beste Aufteilung finden“
 - **Plattform:** Webseite, Docker und Android, iOS später
 - Darstellung: „Aktuell“ ist durchgezogen, alles Abweichende gestrichelt

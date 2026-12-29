@@ -55,6 +55,8 @@ Die Rechnung wird gegen eine zweite, unabhängig geschriebene Rechnung geprüft,
 
 ## Lizenz
 
-MIT. Der Rechenkern stammt aus [Vorsorgeplan](https://github.com/inazr/vorsorgeplan), Copyright (c) 2026 Stephan Ohm, ebenfalls MIT.
+[GNU AGPL 3.0](LICENSE) oder neuer, Copyright (C) 2026 Patrick Brösamle. Nutzen, selbst hosten und verändern ist erlaubt. Wer eine veränderte Fassung anbietet, muss deren Quelltext offenlegen. Name und Logo sind davon ausgenommen, siehe [LIZENZHINWEISE.md](LIZENZHINWEISE.md). Stände bis zum 29. Dezember 2026 bleiben unter MIT.
+
+Der Rechenkern stammt aus [Vorsorgeplan](https://github.com/inazr/vorsorgeplan), Copyright (c) 2026 Stephan Ohm, MIT-Lizenz.
 
 Rentspannt ist keine Finanz-, Steuer- oder Rechtsberatung. Alle Ergebnisse sind Schätzungen ohne Gewähr.
