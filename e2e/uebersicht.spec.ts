@@ -10,10 +10,12 @@ test('Jeder Betrag lässt sich bis zu seiner Formel zurückverfolgen', async ({ 
     const gezeigt = zahl(await zeile.locator('b').textContent() as string);
     await zeile.click();
     await page.getByRole('button', { name: 'So gerechnet' }).click();
-    const netto = page.locator('table.rw tr.su');
-    await expect(netto).toContainText('Netto');
-    expect(Math.abs(zahl(await netto.locator('td').nth(1).textContent() as string) - gezeigt)).toBeLessThanOrEqual(5);
-    for (const zelle of await page.locator('table.rw tbody td:nth-child(3)').allTextContents()) expect(zelle.trim().length).toBeGreaterThan(3);
+    const netto = page.locator('.zettel .ne');
+    await expect(netto).toContainText('Netto im Monat');
+    expect(Math.abs(zahl(await netto.locator('b').textContent() as string) - gezeigt)).toBeLessThanOrEqual(5);
+    // Jede Zeile lässt sich aufklappen und erklärt ihren Betrag
+    const zeilen = page.locator('.zr'); expect(await zeilen.count()).toBeGreaterThan(3);
+    for (const z of await zeilen.all()) { await z.locator('summary').click(); await expect(z.locator('.fo')).toBeVisible(); expect((await z.locator('.fo').textContent())!.trim().length).toBeGreaterThan(3); }
     await page.getByRole('button', { name: 'Jahr für Jahr' }).click();
     const [datei] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Jahre als CSV speichern' }).click()]);
     expect(datei.suggestedFilename()).toMatch(/jahre\.csv$/);

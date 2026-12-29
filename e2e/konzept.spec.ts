@@ -20,16 +20,18 @@ test('Betriebliche Altersvorsorge: zugesagt, schlecht, erwartet und alle Entsche
   await expect(page.locator('tr', { hasText: 'Einmalig nach Abzügen' })).toContainText('€');
 });
 
-test('Rechenweg: eigene Angaben gleich in der Tabelle ändern', async ({ page }) => {
+test('Rechenweg: eigene Angaben gleich dort ändern', async ({ page }) => {
   await beispiel(page); await detail(page, 'Depot');
   const vorher = await zahl(page);
   await page.getByRole('button', { name: 'So gerechnet' }).click();
-  await page.locator('.rw').getByLabel('Sparrate im Monat').fill('500');
+  await page.locator('.zr summary', { hasText: 'Sparrate im Monat' }).click();
+  await page.locator('.zettel').getByLabel('Sparrate im Monat').fill('500');
   await page.keyboard.press('Enter');
   await expect.poll(() => zahl(page)).toBeGreaterThan(vorher);
   await page.getByRole('button', { name: 'Jahr für Jahr' }).click();
   for (const k of ['Rendite', 'Kosten', 'Steuern', 'Stand']) await expect(page.getByRole('columnheader', { name: k, exact: true })).toBeVisible();
-  await page.locator('.rw').getByRole('button', { name: '25.000 €' }).click();
+  await page.locator('.zr summary', { hasText: 'Depotwert' }).click();
+  await page.locator('.zettel').getByRole('button', { name: 'Stand ändern' }).click();
   await expect(page.getByRole('dialog', { name: 'Stand eintragen' })).toBeVisible();
 });
 
@@ -122,4 +124,25 @@ test('Rentenbrief aus dem ersten Halbjahr zählt mehr Punkte', async ({ page }) 
   await beispiel(page); await detail(page, 'Gesetzliche Rente'); const vorher = await zahl(page);
   await page.getByRole('button', { name: /^Weitere Angaben/ }).click(); await page.getByLabel('Rentenbrief aus').selectOption('1');
   await expect.poll(() => zahl(page)).toBeGreaterThan(vorher);
+});
+
+test('Detailseite: Summe, Tipp, Angaben, Fragen und Rechenweg sind klar getrennt, bei jeder Vorsorge', async ({ page }) => {
+  await beispiel(page); await detail(page, 'Betriebliche Altersvorsorge');
+  await expect(page.locator('.summe')).toHaveText('Zusammen200 €');
+  // Der Tipp steht bei der Einzahlung, vor dem Beginn der Auszahlung
+  const y = async (l: ReturnType<typeof page.locator>) => (await l.boundingBox())!.y;
+  expect(await y(page.locator('.summe'))).toBeLessThan(await y(page.locator('.tipp'))); expect(await y(page.locator('.tipp'))).toBeLessThan(await y(page.getByRole('textbox', { name: 'Auszahlung ab' })));
+  await expect(page.getByRole('heading', { name: 'Was lohnt sich mehr?' })).toBeVisible();
+  await page.getByRole('button', { name: /^Weitere Angaben.*geschätzt/ }).click();
+  for (const h of ['Art der Auszahlung', 'Rendite und Kosten', 'Beiträge im Lauf der Zeit']) await expect(page.getByRole('heading', { name: h })).toBeVisible();
+  await page.getByRole('button', { name: 'So gerechnet' }).click();
+  for (const h of ['Damit rechnen wir', 'So entsteht deine Rente', 'Das geht davon ab']) await expect(page.getByRole('heading', { name: h })).toBeVisible();
+  // Kein Text ragt ins Eingabefeld, bei keiner Art und auch mit allem offen
+  for (const art of ['Altersvorsorgedepot (AVD)', 'Riester-Vertrag', 'Weitere Einnahme', 'Gesetzliche Rente', 'Depot']) {
+    await reiter(page, 'Aktuell');
+    if (['Gesetzliche Rente', 'Depot'].includes(art)) await page.locator('button.po', { hasText: new RegExp(`^${art}`) }).click();
+    else { await page.getByRole('button', { name: '+ Vorsorge hinzufügen' }).click(); await page.getByRole('dialog').getByRole('button', { name: art }).click(); }
+    const zu = page.locator('.auf>button[aria-expanded=false]'); while (await zu.count()) await zu.first().click();
+    expect(await page.evaluate(() => [...document.querySelectorAll('.fe')].flatMap(f => { const r = f.lastElementChild!.getBoundingClientRect(), la = f.querySelector('.la')!; return [...la.querySelectorAll('*'), la].filter(e => { const q = e.getBoundingClientRect(); return q.right > r.left + 1 && q.bottom > r.top + 1 && q.top < r.bottom - 1; }).map(() => f.textContent!.slice(0, 40)); })), art).toEqual([]);
+  }
 });
