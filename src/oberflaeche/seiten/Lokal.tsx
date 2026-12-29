@@ -1,6 +1,6 @@
 // Zeigt, dass alle Angaben auf dem Gerät bleiben, und wie man das selbst nachprüft.
 import { useEffect, useState } from 'react';
-import { Icon, Mehr } from '../bausteine/Basis';
+import { Auf, Icon } from '../bausteine/Basis';
 import { ANDROID, WERTE_QUELLE } from '../umgebung';
 import { useApp } from '../zustand';
 
@@ -43,7 +43,7 @@ export function LokalBlatt() {
     <p>Was du einträgst, wird nur {ANDROID ? 'verschlüsselt auf diesem Gerät' : 'in diesem Browser'} gespeichert und auch hier gerechnet. Es gibt kein Konto und keinen Server, der deine Zahlen bekommt.</p>
     <div className="kl sp"><p><b>Probier es aus:</b> Schalte WLAN und mobile Daten ab. Rentspannt rechnet einfach weiter.</p>
       <p className={`netz${online ? '' : ' aus'}`} role="status">{online ? 'Gerade bist du online.' : 'Du bist offline, und alles rechnet weiter.'}</p></div>
-    {!ANDROID && <Mehr k="lokal" titel="Was lädt diese Seite?" linie={false}>{() => <Nachweis />}</Mehr>}
+    {!ANDROID && <Auf k="lokal" art="frage" icon="frage" titel="Was lädt diese Seite?" unter="Jede Datei seit dem Öffnen">{() => <Nachweis />}</Auf>}
     <p className="s">{ANDROID ? 'Löschst du die App, sind deine Zahlen weg.' : 'Löschst du die Browserdaten, sind deine Zahlen weg.'} Eine Sicherung als Datei schützt davor.</p>
     {plan.vorsorgen.length > 0 && <><button type="button" className="bt h v" onClick={() => setBlatt({ t: 'sicherung' })}>Sichern</button>
       <button type="button" className="bt v" onClick={() => setBlatt({ t: 'alles' })}>Alle Daten löschen</button></>}

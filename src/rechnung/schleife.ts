@@ -84,7 +84,8 @@ export function laufe(a: Auftrag): Lauf {
   const einnahmen = vorsorgen.filter((v): v is Einnahme => v.art === 'einnahme');
   const depots = vorsorgen.filter((v): v is DepotPosten => v.art === 'depot');
   const avdP = vorsorgen.find((v): v is AvdPosten => v.art === 'avd');
-  const ereignisse = ich.ereignisse.filter(e => e.an);
+  // Nach Alter sortiert zählt immer das jeweils letzte. Was in einem früheren Alter lag, steckt schon in den heutigen Angaben.
+  const ereignisse = ich.ereignisse.filter(e => e.an && e.ab >= alterHeute).sort((x, y) => x.ab - y.ab);
   const monateSeit = (v: Vorsorge) => (v.staende.at(-1) ? monateZwischen(v.staende.at(-1)!.am, heute) : 0);
   const standVon = (v: Vorsorge) => v.staende.at(-1)?.betrag ?? 0;
 
@@ -256,7 +257,7 @@ export function laufe(a: Auftrag): Lauf {
     if (avdPosten && !zeile.has(avdPosten.id)) zeile.set(avdPosten.id, leereZeile(avdPosten.id));
     const monate = new Map<string, number>();
     const ev = <T,>(vorsorge: string | undefined, art: string, sonst: T) => ereignis(alter, vorsorge, art, sonst), ruht = (id: string) => ruhtMit(alter, id);
-    const einmalDazu = (id: string) => ereignisse.reduce((s, e) => s + (e.art === 'einmalzahlung' && e.vorsorge === id && e.ab === alter ? e.wert : 0), 0);
+    const einmalDazu = (id: string) => ereignisse.reduce((s, e) => s + (e.art === 'einmalzahlung' && e.vorsorge === id && (e.ab === alter || (j === startJahr && e.ab === alterHeute)) ? e.wert : 0), 0);
 
     // ── Arbeit ──
     const arbeitM = K.monthsIn(j, 0, arbeitEnde);   // ganzes Jahr, auch vor heute: die Steuer gilt für das Jahr
@@ -306,7 +307,7 @@ export function laufe(a: Auftrag): Lauf {
       const { p } = s, id = p.id, Z = zeile.get(id)!;
       if (M(j, 0, s.abm)) {
         const m = p.verwendung === 'behalten' && !ruht(id) ? M(j, 0, Math.min(s.abm, arbeitEnde)) - pauseMonate(p, j, 0, Math.min(s.abm, arbeitEnde)) : 0;
-        const c = Math.max(0, m) * (p.beitrag + p.zulageImJahr / 12), r = P(p.rendite) - P(p.kosten), anteil = M(j, 0, s.abm) / 12;
+        const c = Math.max(0, m) * ((ev(id, 'sparrate', p.beitrag) as number) + p.zulageImJahr / 12) + einmalDazu(id), r = P(p.rendite) - P(p.kosten), anteil = M(j, 0, s.abm) / 12;
         s.k = s.k * Math.pow(1 + r, anteil) + c * (1 + r * anteil / 2); s.gezahlt += c; Z.einzahlung = c; D(id).einzahlungen += c; Z.stand = s.k;
       }
       const m = M(j, s.abm, Infinity);

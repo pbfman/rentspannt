@@ -1,4 +1,5 @@
 // Die Blätter, die von unten aufgehen (am Desktop in der Mitte).
+import { raeumeEreignisse } from '../daten/ereignisse';
 import { useState } from 'react';
 import { istLeer, leereSimulation, MAX_PLAENE, type Art, type Plan } from '../daten/modell';
 import { mitBeginn, type Aenderung } from '../rechnung';
@@ -59,7 +60,7 @@ function Inhalt({ zu }: { zu: () => void }) {
     const waehle = (art: Art) => {
       const p = neuerPosten(art, plan, heute, plan.ich.wunschAlter);
       if (z === 'H') {
-        aendere(q => { q.vorsorgen.push(p); if (art === 'avd') for (const s of q.simulationen) s.dazu = s.dazu.filter(x => x.art !== 'avd'); });
+        aendere(q => { q.vorsorgen.push(p); if (art === 'avd') { for (const s of q.simulationen) s.dazu = s.dazu.filter(x => x.art !== 'avd'); raeumeEreignisse(q); } });
         zeige(u => ({ tab: 'vor', stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p: 'detail', x: p.id }] }));
       } else {
         aendere(q => { q.simulationen.find(s => s.id === z)!.dazu.push({ ...p, geschaetzt: [] }); });
@@ -75,8 +76,8 @@ function Inhalt({ zu }: { zu: () => void }) {
   }
   if (b.t === 'loeschen') {
     const v = plan.vorsorgen.find(x => x.id === b.k)!;
-    return <Blatt titel={`${v.name} löschen?`} zu={zu}><p>Alle Angaben dazu verschwinden, auch in deinen Simulationen.</p>
-      <button type="button" className="bt w v" onClick={() => { const alt = plan; aendere(p => { p.vorsorgen = p.vorsorgen.filter(x => x.id !== v.id); for (const s of p.simulationen) delete s.vorsorgen[v.id]; }); zeige(u => ({ stack: u.stack.slice(0, -1) })); zu(); melde('Gelöscht.', 'Rückgängig', () => ersetze(alt)); }}>Löschen</button></Blatt>;
+    return <Blatt titel={`${v.name} löschen?`} zu={zu}><p>Alle Angaben dazu verschwinden, auch Ereignisse und Änderungen in deinen Simulationen.</p>
+      <button type="button" className="bt w v" onClick={() => { const alt = plan; aendere(p => { p.vorsorgen = p.vorsorgen.filter(x => x.id !== v.id); for (const s of p.simulationen) delete s.vorsorgen[v.id]; raeumeEreignisse(p); }); zeige(u => ({ stack: u.stack.slice(0, -1) })); zu(); melde('Gelöscht.', 'Rückgängig', () => ersetze(alt)); }}>Löschen</button></Blatt>;
   }
   if (b.t === 'alles') return <Blatt titel="Alle Daten löschen?" zu={zu}><p>Alle Eingaben, Simulationen und Szenarien auf diesem Gerät verschwinden. Ohne Sicherung lässt sich das nicht zurückholen.</p>
     {plan.vorsorgen.length > 0 && <button type="button" className="bt v" onClick={() => setBlatt({ t: 'sicherung' })}>Vorher sichern</button>}

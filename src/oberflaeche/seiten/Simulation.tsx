@@ -11,7 +11,9 @@ import { Balken } from './Balken';
 import { SzenarioWahl, Vorschlaege } from './gemeinsam';
 import { Leer } from './Leer';
 import { Felder } from './Posten';
+import { Ereignisse } from './Ereignisse';
 import { Waehler } from './Waehler';
+import { raeumeEreignisse } from '../../daten/ereignisse';
 
 function Karte({ z, v }: { z: string; v: Vorsorge }) {
   const { plan, ui, zeige, aendere, melde } = useApp();
@@ -27,22 +29,10 @@ function Karte({ z, v }: { z: string; v: Vorsorge }) {
     </div>
     {offen && <div className="in"><div className="ang"><Felder z={z} v={v} /></div>{nurSim && <button type="button" className="tx" onClick={() => {
       const alt = structuredClone(s);
-      aendere(p => { const x = p.simulationen.find(q => q.id === z)!; x.dazu = x.dazu.filter(q => q.id !== v.id); delete x.vorsorgen[v.id]; });
+      aendere(p => { const x = p.simulationen.find(q => q.id === z)!; x.dazu = x.dazu.filter(q => q.id !== v.id); delete x.vorsorgen[v.id]; raeumeEreignisse(p); });
       melde('Aus der Simulation genommen.', 'Rückgängig', () => aendere(p => { p.simulationen = p.simulationen.map(q => (q.id === z ? alt : q)); }));
     }}><Icon name="weg" />Aus der Simulation nehmen</button>}</div>}
   </div>;
-}
-
-// Ereignisse aus „Aktuell“ lassen sich je Simulation ein- und ausschalten
-function EreignisSchalter({ z }: { z: string }) {
-  const { plan, aendere } = useApp(), s = plan.simulationen.find(x => x.id === z)!, liste = s.ich.ereignisse ?? plan.ich.ereignisse;
-  if (!plan.ich.ereignisse.length) return null;
-  const NAME = { arbeitszeit: 'Arbeitszeit ändern', gehalt: 'Gehaltssprung', sparrate: 'Sparrate ändern', einmalzahlung: 'Einmalzahlung', ruhen: 'Vertrag ruhen lassen' } as const;
-  return <>{plan.ich.ereignisse.map(echt => {
-    const an = liste.find(e => e.id === echt.id)?.an ?? echt.an;
-    const um = () => aendere(p => setze(p, `${z}.ich.ereignisse`, p.ich.ereignisse.map(e => ({ ...e, an: e.id === echt.id ? !an : liste.find(x => x.id === e.id)?.an ?? e.an }))));
-    return <div className={`fe${an !== echt.an ? ' neu' : ''}`} key={echt.id}><span className="la">{NAME[echt.art]} ab {echt.ab}</span><button type="button" className="sc2" role="switch" aria-checked={an} aria-label={`${NAME[echt.art]} ab ${echt.ab} in Simulation ${z}`} onClick={um} /></div>;
-  })}</>;
 }
 
 // Welches Entnahme-Szenario diese Simulation rechnet. Wie überall in der Simulation: „wie Aktuell“, bis man etwas ändert.
@@ -68,7 +58,8 @@ export function SimEinstellen({ breit }: { breit: boolean }) {
       {alleVon(plan, z).map(v => <Karte key={v.id} z={z} v={v} />)}
       <button type="button" className="bt v d" onClick={() => setBlatt({ t: 'posten', k: z })}>+ Vorsorge dazustellen</button>
     </Klappe>
-    <Klappe k="sa" titel="Arbeit und Annahmen"><Feld pfad={`${z}.ich.arbeitBis`} /><Feld pfad={`${z}.ich.brutto`} /><Feld pfad={`${z}.ich.inflation`} /><EreignisSchalter z={z} /></Klappe>
+    <Klappe k="sa" titel="Arbeit und Annahmen"><Feld pfad={`${z}.ich.arbeitBis`} /><Feld pfad={`${z}.ich.brutto`} /><Feld pfad={`${z}.ich.inflation`} /></Klappe>
+    <Klappe k="sv" titel="Ereignisse"><Ereignisse z={z} /></Klappe>
     <EntnahmeWahl z={z} />
     <section className="ab"><button type="button" className="lk" onClick={() => (plan.einstellungen.plus ? zeige(u => ({ stack: [...u.stack, { p: 'best' }] })) : setBlatt({ t: 'plus', text: 'Die App probiert selbst durch, wie viel in Depot, AVD und betrieblicher Altersvorsorge am meisten bringt.' }))}>
       <span>Beste Aufteilung finden {!plan.einstellungen.plus && <PlusMarke />}<br /><span className="s">Depot, AVD und betriebliche Altersvorsorge automatisch verteilen</span></span></button></section>

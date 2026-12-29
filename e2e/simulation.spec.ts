@@ -47,21 +47,6 @@ test('Posten ausblenden, ändern und beste Aufteilung', async ({ page }) => {
   await expect(page.getByText(/Beste Aufteilung/).first()).toBeVisible();
 });
 
-test('Ereignisse lassen sich je Simulation abschalten, „Aktuell“ behält sie', async ({ page }) => {
-  await beispiel(page);
-  await reiter(page, 'Aktuell');
-  await page.getByRole('button', { name: /Wunsch und Annahmen/ }).click();
-  await page.getByLabel('Ereignis hinzufügen').selectOption('einmalzahlung');
-  await reiter(page, 'Simulation');
-  const schalter = page.getByRole('switch', { name: /Einmalzahlung ab \d+ in Simulation A/ });
-  await schalter.click();
-  await expect(schalter).not.toBeChecked();
-  await expect(page.getByText('Ereignisse geändert').first()).toBeVisible();
-  await reiter(page, 'Aktuell');
-  await page.getByRole('button', { name: /Wunsch und Annahmen/ }).click();
-  await expect(page.getByRole('switch', { name: 'Einmalzahlung mitrechnen' })).toBeChecked();
-});
-
 test('Simulation mit eigenem Entnahme-Szenario: rechnet damit, „Aktuell“ bleibt, löschen räumt auf', async ({ page }) => {
   await beispiel(page); await plusAn(page);
   await reiter(page, 'Entnahme'); await page.locator('#kopf .nb').click(); await page.getByRole('dialog').getByRole('button', { name: 'Kapital erhalten' }).click();

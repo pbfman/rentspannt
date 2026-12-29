@@ -61,9 +61,11 @@ export type Welt = 'aktuell' | SimId;
 
 export interface Simulation {
   id: SimId; name?: string;
-  ich: Partial<Ich>;
+  ich: Partial<Omit<Ich, 'ereignisse'>>;
   vorsorgen: Record<string, Record<string, unknown>>;   // Abweichungen je Posten, „aus“ blendet aus
   dazu: Vorsorge[];
+  ereignisAn?: Record<string, boolean>;   // Ereignisse aus „Aktuell“, die hier anders ein- oder ausgeschaltet sind
+  ereignisseDazu?: Ereignis[];     // Ereignisse nur in dieser Simulation
   entnahme?: number;               // eigenes Entnahme-Szenario; ohne Angabe gilt das von „Aktuell“
 }
 
@@ -137,7 +139,7 @@ export const neueEntnahme = (id: number, t: Partial<Entnahme> = {}): Entnahme =>
 });
 
 export const leereSimulation = (id: SimId): Simulation => ({ id, ich: {}, vorsorgen: {}, dazu: [] });
-export const istLeer = (s: Simulation) => !Object.keys(s.ich).length && !Object.keys(s.vorsorgen).length && !s.dazu.length && s.entnahme === undefined;
+export const istLeer = (s: Simulation) => !Object.keys(s.ich).length && !Object.keys(s.vorsorgen).length && !s.dazu.length && s.entnahme === undefined && !Object.keys(s.ereignisAn ?? {}).length && !s.ereignisseDazu?.length;
 
 export const neuerPlan = (t: Partial<Plan> = {}): Plan => ({
   version: 1, ich: neuesIch(), vorsorgen: [], simulationen: [leereSimulation('A')], entnahmen: [neueEntnahme(1)],

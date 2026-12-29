@@ -128,3 +128,6 @@ label:has(>input[type=file]){position:relative;font-weight:600;display:flex;alig
 .breit.schmal #tabs .offen{grid-template-columns:1fr;justify-items:center;padding:8px 4px;font-size:11px;text-align:center}#tabs button{position:relative}.punkt{position:absolute;top:8px;left:calc(50% + 11px)}
 .fang{max-width:520px;min-height:100%;margin:auto;padding:32px 20px;display:flex;flex-direction:column;justify-content:center;gap:16px;background:var(--bg)}.fang h1{font-size:28px}
 .fe.breitwahl{grid-template-columns:minmax(0,1fr) minmax(0,2.4fr)}.fe.breitwahl select{width:100%}
+.ka.ev{padding:8px 13px}.ka.ev.aus .fe,.ka.ev.aus>.row b{opacity:.6}
+.innen{padding-top:10px}.auf.frage .te input{background:var(--bg)}
+@media (max-width:350px){.seg button{font-size:13.5px;padding-inline:3px}}
