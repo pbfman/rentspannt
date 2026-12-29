@@ -38,7 +38,7 @@ Was Bauplan und Konzept nicht regeln, ist hier festgehalten.
 ## Oberfläche und Technik
 
 - **Ein Pull Request für die Pakete 6 bis 10**, mit je einem Commit: Die Seiten hängen voneinander ab.
-- **Vorschläge und Beste Aufteilung** rechnen im Web Worker.
+- **Vorschläge und Beste Aufteilung** rechnen im Web Worker. Es läuft immer nur eine Rechnung; was beim Umschalten oder Ziehen überholt ist, wird gestrichen statt gerechnet (`src/rechnung/hintergrund.ts`).
 - **Digitale Rentenübersicht:** gelesen wird die amtliche CSV-Datei. Fehlt bei einem betrieblichen Vertrag das Guthaben, wird es aus der erreichten Rente geschätzt und so gekennzeichnet. Unbekannte Arten landen als weitere Einnahme mit Hinweis.
 - **Börse je Szenario:** normal, Crash oder schwache Jahre, wie im Bauplan. Die weiteren fertigen Verläufe aus dem Konzept (guter Start, hohe Inflation, selbst gebaut) sind nicht dabei.
 - **Alte Android-WebView (vor Version 111):** statt einer leeren Seite erscheint die Bitte um ein Update.

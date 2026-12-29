@@ -3,6 +3,7 @@ import type { Plan, Welt } from '../daten/modell';
 import type { Spanne } from './ergebnis';
 import type { Lohnt } from './entscheidung';
 import type { BesteAufteilung, Vorschlag } from './heute';
+import { entnahmeVon } from './auftrag';
 
 export type Anfrage =
   | { was: 'spanne'; plan: Plan; welt: Welt; entnahme: number; heute: string }
@@ -10,38 +11,52 @@ export type Anfrage =
   | { was: 'lohnt'; plan: Plan; id: string; entnahme: number; heute: string }
   | { was: 'beste'; plan: Plan; entnahme: number; heute: string };
 
-let arbeiter: Worker | null = null, nummer = 0;
-const offen = new Map<number, { ok: (w: unknown) => void; nein: (e: Error) => void }>();
-const speicher = new Map<string, Promise<unknown>>();
+// Es läuft immer nur eine Rechnung. Der Rest wartet hier und nicht im Arbeiter, denn nur hier lässt er sich noch streichen.
+interface Auftrag { id: number; anfrage: Anfrage; interesse: number; ok: (w: unknown) => void; nein: (e: Error) => void; p: Promise<unknown> }
+let arbeiter: Worker | null = null, laeuft: Auftrag | null = null, nummer = 0;
+const schlange: Auftrag[] = [], speicher = new Map<string, Auftrag>();
 
 function starte(): Worker {
   const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   w.onmessage = (ev: MessageEvent<{ id: number; wert?: unknown; fehler?: string }>) => {
-    const o = offen.get(ev.data.id); offen.delete(ev.data.id);
-    if (ev.data.fehler) o?.nein(new Error(ev.data.fehler)); else o?.ok(ev.data.wert);
+    if (laeuft?.id !== ev.data.id) return;
+    const a = laeuft; laeuft = null;
+    if (ev.data.fehler) a.nein(new Error(ev.data.fehler)); else a.ok(ev.data.wert);
+    weiter();
   };
-  // Fällt der Arbeiter aus, darf niemand ewig warten: alle offenen Fragen scheitern, die nächste startet einen neuen
-  w.onerror = () => { for (const o of offen.values()) o.nein(new Error('Die Rechnung im Hintergrund ist ausgefallen.')); offen.clear(); arbeiter = null; w.terminate(); };
+  // Fällt der Arbeiter aus, darf niemand ewig warten: die laufende Frage scheitert, die nächste startet einen neuen
+  w.onerror = () => { const a = laeuft; laeuft = null; arbeiter = null; w.terminate(); a?.nein(new Error('Die Rechnung im Hintergrund ist ausgefallen.')); weiter(); };
   return w;
 }
-
-function frage<T>(anfrage: Anfrage): Promise<T> {
-  // Anzeige-Einstellungen und Simulationen, die nicht gerechnet werden, ändern das Ergebnis nicht
-  const k = JSON.stringify([anfrage.was, anfrage.heute, anfrage.entnahme, anfrage.plan.ich, anfrage.plan.vorsorgen, anfrage.plan.entnahmen, anfrage.plan.gesetz,
-    anfrage.was === 'spanne' ? anfrage.plan.simulationen.find(s => s.id === anfrage.welt) ?? 'aktuell' : anfrage.was === 'lohnt' ? anfrage.id : null]);
-  let p = speicher.get(k);
-  if (!p) {
-    if (speicher.size > 80) speicher.clear();
-    arbeiter ??= starte();
-    const id = ++nummer;
-    p = new Promise((ok, nein) => { offen.set(id, { ok, nein }); arbeiter!.postMessage({ id, anfrage }); });
-    p.catch(() => speicher.delete(k));
-    speicher.set(k, p);
-  }
-  return p as Promise<T>;
+function weiter() {
+  if (laeuft || !schlange.length) return;
+  laeuft = schlange.shift()!; arbeiter ??= starte(); arbeiter.postMessage({ id: laeuft.id, anfrage: laeuft.anfrage });
 }
 
-export const verlaeufe = (plan: Plan, welt: Welt, entnahme: number, heute: string) => frage<Spanne>({ was: 'spanne', plan, welt, entnahme, heute });
-export const vorschlaegeImHintergrund = (plan: Plan, entnahme: number, heute: string) => frage<Vorschlag[]>({ was: 'vorschlaege', plan, entnahme, heute });
-export const besteImHintergrund = (plan: Plan, entnahme: number, heute: string) => frage<BesteAufteilung | null>({ was: 'beste', plan, entnahme, heute });
-export const lohntImHintergrund = (plan: Plan, id: string, entnahme: number, heute: string) => frage<Lohnt | null>({ was: 'lohnt', plan, id, entnahme, heute });
+// Mit `weg` sagt die Seite, dass sie das Ergebnis nicht mehr braucht. Wartet sonst niemand darauf, wird es gar nicht erst gerechnet.
+function frage<T>(anfrage: Anfrage, weg?: AbortSignal): Promise<T> {
+  // Anzeige-Einstellungen, andere Szenarien und Simulationen, die nicht gerechnet werden, ändern das Ergebnis nicht
+  const { was, plan } = anfrage, k = JSON.stringify([was, anfrage.heute, anfrage.entnahme, plan.ich, plan.vorsorgen, plan.gesetz, was === 'spanne' ? entnahmeVon(plan, anfrage.entnahme) : plan.entnahmen,
+    was === 'spanne' ? plan.simulationen.find(s => s.id === anfrage.welt) ?? 'aktuell' : was === 'lohnt' ? anfrage.id : null]);
+  let a = speicher.get(k);
+  if (!a) {
+    if (speicher.size > 80) speicher.clear();
+    let ok!: Auftrag['ok'], nein!: Auftrag['nein'];
+    const p = new Promise<unknown>((o, n) => { ok = o; nein = n; });
+    a = { id: ++nummer, anfrage, interesse: 0, ok, nein, p };
+    const neu = a, vergiss = () => { if (speicher.get(k) === neu) speicher.delete(k); };
+    p.catch(vergiss); speicher.set(k, a); schlange.push(a); weiter();
+  }
+  const auftrag = a; auftrag.interesse++;
+  weg?.addEventListener('abort', () => {
+    const i = schlange.indexOf(auftrag);
+    if (--auftrag.interesse || i < 0) return;
+    schlange.splice(i, 1); if (speicher.get(k) === auftrag) speicher.delete(k);
+  }, { once: true });
+  return auftrag.p as Promise<T>;
+}
+
+export const verlaeufe = (plan: Plan, welt: Welt, entnahme: number, heute: string, weg?: AbortSignal) => frage<Spanne>({ was: 'spanne', plan, welt, entnahme, heute }, weg);
+export const vorschlaegeImHintergrund = (plan: Plan, entnahme: number, heute: string, weg?: AbortSignal) => frage<Vorschlag[]>({ was: 'vorschlaege', plan, entnahme, heute }, weg);
+export const besteImHintergrund = (plan: Plan, entnahme: number, heute: string, weg?: AbortSignal) => frage<BesteAufteilung | null>({ was: 'beste', plan, entnahme, heute }, weg);
+export const lohntImHintergrund = (plan: Plan, id: string, entnahme: number, heute: string, weg?: AbortSignal) => frage<Lohnt | null>({ was: 'lohnt', plan, id, entnahme, heute }, weg);

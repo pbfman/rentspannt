@@ -99,12 +99,12 @@ export function useErgebnisse() {
 }
 
 // Lange Rechnungen: der letzte Stand bleibt sichtbar, bis der neue da ist
-function useLangsam<T>(f: () => Promise<T>, abhaengig: unknown[]): T | null {
+function useLangsam<T>(f: (weg: AbortSignal) => Promise<T>, abhaengig: unknown[]): T | null {
   const [wert, setWert] = useState<T | null>(null);
   useEffect(() => {
-    let aktuell = true;
-    const t = window.setTimeout(() => { f().then(w => { if (aktuell) setWert(() => w); }).catch(e => console.error(e)); }, 60);
-    return () => { aktuell = false; window.clearTimeout(t); };
+    const weg = new AbortController();   // Überholtes streicht der Hintergrund aus der Warteschlange
+    const t = window.setTimeout(() => { f(weg.signal).then(w => { if (!weg.signal.aborted) setWert(() => w); }).catch(e => console.error(e)); }, 60);
+    return () => { weg.abort(); window.clearTimeout(t); };
   }, abhaengig);   // eslint-disable-line react-hooks/exhaustive-deps
   return wert;
 }
@@ -112,15 +112,15 @@ function useLangsam<T>(f: () => Promise<T>, abhaengig: unknown[]): T | null {
 // solange er zu demselben Szenario und denselben Jahren gehört. Sonst träfen alte Verläufe auf Jahre, die es nicht mehr gibt.
 export function useSpannen(welten: string[], entnahme?: number): Record<string, Spanne> {
   const { plan, heute, ui } = useApp(), sz = (z: string) => entnahme ?? szenarioVon(plan, z, ui.entnahme), kennung = welten.map(z => `${z}.${sz(z)}`).join();
-  const wert = useLangsam(async () => Object.fromEntries(await Promise.all(welten.map(async z => [`${z}.${sz(z)}`, await verlaeufe(plan, z === 'H' ? 'aktuell' : (z as Welt), sz(z), heute)] as const))), [plan, heute, kennung]);
+  const wert = useLangsam(async weg => Object.fromEntries(await Promise.all(welten.map(async z => [`${z}.${sz(z)}`, await verlaeufe(plan, z === 'H' ? 'aktuell' : (z as Welt), sz(z), heute, weg)] as const))), [plan, heute, kennung]);
   return Object.fromEntries(welten.flatMap(z => {
     const v = wert?.[`${z}.${sz(z)}`], jahre = v && ergebnisVon(plan, z === 'H' ? 'aktuell' : (z as Welt), sz(z), heute).jahre;
     return v && v.jahre.length === jahre!.length && v.jahre[0]?.alter === jahre![0]?.alter ? [[z, v]] : [];
   }));
 }
-export const useVorschlaege = (): Vorschlag[] | null => { const { plan, heute, ui } = useApp(); return useLangsam(() => vorschlaegeImHintergrund(plan, ui.entnahme, heute), [plan, heute, ui.entnahme]); };
-export const useLohnt = (id: string): Lohnt | null => { const { plan, heute, ui } = useApp(); return useLangsam(() => lohntImHintergrund(plan, id, ui.entnahme, heute), [plan, heute, id, ui.entnahme]); };
-export const useBeste = (): BesteAufteilung | null => { const { plan, heute, ui } = useApp(); return useLangsam(() => besteImHintergrund(plan, ui.entnahme, heute), [plan, heute, ui.entnahme]); };
+export const useVorschlaege = (): Vorschlag[] | null => { const { plan, heute, ui } = useApp(); return useLangsam(weg => vorschlaegeImHintergrund(plan, ui.entnahme, heute, weg), [plan, heute, ui.entnahme]); };
+export const useLohnt = (id: string): Lohnt | null => { const { plan, heute, ui } = useApp(); return useLangsam(weg => lohntImHintergrund(plan, id, ui.entnahme, heute, weg), [plan, heute, id, ui.entnahme]); };
+export const useBeste = (): BesteAufteilung | null => { const { plan, heute, ui } = useApp(); return useLangsam(weg => besteImHintergrund(plan, ui.entnahme, heute, weg), [plan, heute, ui.entnahme]); };
 
 // Betrag in der gewählten Sicht: heutige Kaufkraft oder wie später auf dem Konto
 export function useKk() {
