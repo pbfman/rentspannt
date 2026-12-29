@@ -15,6 +15,7 @@ import { eur, nf, pm, r10, tag } from '../format';
 import { ergebnisVon, useApp, useBeste } from '../zustand';
 import { ANDROID, WEBSITE, WERTE_QUELLE } from '../umgebung';
 import { useSimAnlegen } from './gemeinsam';
+import { ansicht, waehleAnsicht } from '../ansicht';
 import { LokalKnopf } from './Lokal';
 import { Sicherung, vergissSicherung } from './Sicherung';
 
@@ -160,6 +161,12 @@ function Geraet() {
   </Abschnitt>;
 }
 
+function Darstellung() {
+  const [wahl, setWahl] = useState(ansicht);
+  return <Abschnitt titel="Ansicht"><Segment label="Ansicht" liste={[['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel']] as const} wert={wahl} wahl={k => { setWahl(k); waehleAnsicht(k); }} />
+    {wahl === 'auto' && <p className="s">Automatisch richtet sich nach deinem Gerät.</p>}</Abschnitt>;
+}
+
 export function MehrSeite() {
   const { plan, aendere, zeige, setBlatt, speicherFehler } = useApp();
   const push = (p: string) => zeige(u => ({ stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p }] }));
@@ -169,6 +176,7 @@ export function MehrSeite() {
     <section className="sp"><h2>Erklärungen und Felder</h2><Segment label="Erklärungen und Felder" liste={[['0', 'Einfach'], ['1', 'Experte']] as const} wert={E.experte ? '1' : '0'} wahl={k => aendere(p => { p.einstellungen.experte = k === '1'; })} /><p className="s">Experte zeigt Fachbegriffe und alle Felder sofort.</p></section>
     <Abschnitt titel="Beträge zeigen"><Segment label="Beträge zeigen" liste={[['1', 'in heutiger Kaufkraft'], ['0', 'wie später auf dem Konto']] as const} wert={E.kaufkraft ? '1' : '0'} wahl={k => aendere(p => { p.einstellungen.kaufkraft = k === '1'; })} />
       <p className="s">{E.kaufkraft ? 'Alle Beträge sind so umgerechnet, als würdest du heute damit einkaufen.' : 'Alle Beträge enthalten die Inflation bis dahin. Sie sind höher, kaufen aber nicht mehr.'}</p></Abschnitt>
+    <Darstellung />
     <section className="ab">
       <button type="button" className="lk" onClick={() => push('neu')}><span>Gesetze und neue Werte {wartet > 0 && <span className="pl">{wartet} neu</span>}</span></button>
       <button type="button" className="lk" onClick={() => push('plus')}><span>Plus {E.plus ? <span className="tag">eingeschaltet</span> : <PlusMarke />}</span></button>
@@ -180,4 +188,4 @@ export function MehrSeite() {
     <section className="ab"><button type="button" className="bt v" onClick={() => setBlatt({ t: 'alles' })}>Alle Daten löschen</button><p className="s">Rentspannt ist keine Beratung. Alle Ergebnisse sind Schätzungen ohne Gewähr.</p></section>
   </>;
 }
-export const allesLoeschen = async () => { await ablage.loesche(); vergissSicherung(); return neuerPlan(); };
+export const allesLoeschen = async () => { await ablage.loesche(); vergissSicherung(); waehleAnsicht('auto'); return neuerPlan(); };

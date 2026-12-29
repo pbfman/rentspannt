@@ -74,6 +74,18 @@ await p.getByText('Woher das Geld kommt').waitFor();
 await p.locator('#tabs').getByRole('button', { name: 'Aktuell' }).click();
 ok('Eingaben überstehen den Neustart', (await p.locator('.po').filter({ hasText: 'Depot' }).first().textContent()).includes('777 €'));
 
+// Eigene Ansicht: App dunkel auf hellem Gerät. Uhr und Symbole der Statusleiste müssen dabei hell werden.
+const dunkleSymbole = () => { const w = adb('shell', 'dumpsys', 'window', 'windows').split(/\n(?=\s*Window #)/).find(x => x.includes(`${PAKET}/`) && /mAttrs=/.test(x)) ?? ''; return /apr=[A-Z_ ]*LIGHT_STATUS_BARS/.test(w); };
+const waehle = async n => { await p.locator('#tabs').getByRole('button', { name: 'Mehr' }).click(); await p.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name: n, exact: true }).click(); await warte(1200); };
+const hintergrund = () => p.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+await waehle('Hell'); const hell = [await hintergrund(), dunkleSymbole()];
+await waehle('Dunkel'); const dunkel = [await hintergrund(), dunkleSymbole()];
+ok('Ansicht umstellen, Statusleiste zieht mit', hell.join() === 'light,true' && dunkel.join() === 'dark,false', `hell ${hell}, dunkel ${dunkel}`);
+stoppe(); await warte(1000); starte();
+p = await seite(); horche(p); await p.getByText('Woher das Geld kommt').waitFor(); await warte(1500);
+ok('Ansicht übersteht den Neustart', await hintergrund() === 'dark' && !dunkleSymbole());
+await waehle('Automatisch');
+
 // 3 Datenbank ist wirklich verschlüsselt
 const liste = adb('shell', 'run-as', PAKET, 'ls', 'databases').split(/\s+/).filter(f => f.endsWith('.db'));
 const db = liste.length ? execFileSync('adb', ['exec-out', 'run-as', PAKET, 'cat', `databases/${liste[0]}`], { maxBuffer: 5e7 }) : Buffer.alloc(0);
