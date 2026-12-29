@@ -64,6 +64,7 @@ export interface Simulation {
   ich: Partial<Ich>;
   vorsorgen: Record<string, Record<string, unknown>>;   // Abweichungen je Posten, „aus“ blendet aus
   dazu: Vorsorge[];
+  entnahme?: number;               // eigenes Entnahme-Szenario; ohne Angabe gilt das von „Aktuell“
 }
 
 export type EntnahmeArt = 'aufbrauchen' | 'erhalten' | 'fest' | 'prozent' | 'leitplanken';
@@ -82,7 +83,7 @@ export interface GesetzStand {
   suche: 'aus' | 'manuell' | 'automatisch';
   zuletztGesucht: string | null;
 }
-export interface Einstellungen { experte: boolean; kaufkraft: boolean; plus: boolean }
+export interface Einstellungen { experte: boolean; kaufkraft: boolean; plus: boolean; szenario: number }   // szenario: Entnahme, mit der „Aktuell“ rechnet
 
 export interface Plan {
   version: 1;
@@ -136,12 +137,12 @@ export const neueEntnahme = (id: number, t: Partial<Entnahme> = {}): Entnahme =>
 });
 
 export const leereSimulation = (id: SimId): Simulation => ({ id, ich: {}, vorsorgen: {}, dazu: [] });
-export const istLeer = (s: Simulation) => !Object.keys(s.ich).length && !Object.keys(s.vorsorgen).length && !s.dazu.length;
+export const istLeer = (s: Simulation) => !Object.keys(s.ich).length && !Object.keys(s.vorsorgen).length && !s.dazu.length && s.entnahme === undefined;
 
 export const neuerPlan = (t: Partial<Plan> = {}): Plan => ({
   version: 1, ich: neuesIch(), vorsorgen: [], simulationen: [leereSimulation('A')], entnahmen: [neueEntnahme(1)],
   gesetz: { abgelehnt: [], entwuerfe: [], nachgeladen: [], protokoll: [], suche: 'manuell', zuletztGesucht: null },
-  einstellungen: { experte: false, kaufkraft: true, plus: false }, ...t,
+  einstellungen: { experte: false, kaufkraft: true, plus: false, szenario: 1 }, ...t,
 });
 
 export const BUNDESLAENDER = ['Baden-Württemberg', 'Bayern', 'Berlin', 'Brandenburg', 'Bremen', 'Hamburg', 'Hessen', 'Mecklenburg-Vorpommern', 'Niedersachsen',

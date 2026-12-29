@@ -28,7 +28,7 @@ function phasen(e: Ergebnis) {
 
 export function useUebersicht() {
   const { plan, ui, zeige } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), e = ergebnis('H');
-  const v = useSpannen(plan.vorsorgen.length ? ['H'] : [], ui.entnahme).H;
+  const v = useSpannen(plan.vorsorgen.length ? ['H'] : []).H;
   const E = plan.entnahmen.find(x => x.id === ui.entnahme)!, schaetz = useGeschaetzt(), alt = neuerungen(plan.gesetz).filter(x => !x.an).length;
   const [alleJahre, setAlle] = useState(false);
   if (!e.posten.length) return null;

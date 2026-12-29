@@ -6,7 +6,7 @@ import { FARBE, LANG } from '../felder';
 import { eur, jm, nf, r10 } from '../format';
 import { beitragVon, entnahmeName, simName, stilS } from '../namen';
 import { alleVon, setze } from '../pfade';
-import { useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
+import { szenarioVon, useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
 import { Balken } from './Balken';
 import { SzenarioWahl, Vorschlaege } from './gemeinsam';
 import { Leer } from './Leer';
@@ -45,6 +45,19 @@ function EreignisSchalter({ z }: { z: string }) {
   })}</>;
 }
 
+// Welches Entnahme-Szenario diese Simulation rechnet. Wie überall in der Simulation: „wie Aktuell“, bis man etwas ändert.
+function EntnahmeWahl({ z }: { z: string }) {
+  const { plan, ui, aendere, zeige } = useApp(), s = plan.simulationen.find(x => x.id === z)!, hier = plan.entnahmen.find(e => e.id === ui.entnahme)!, id = `sz-${z}`;
+  if (!alleVon(plan, z).some(v => v.art === 'depot' && !v.aus)) return null;
+  return <Klappe k="se" titel="Entnahme aus dem Depot">
+    {plan.entnahmen.length > 1 ? <div className={`fe breitwahl${s.entnahme !== undefined ? ' neu' : ''}`}><span className="la"><label htmlFor={id}>Szenario</label></span>
+      <select id={id} value={s.entnahme ?? ''} onChange={e => { const v = e.target.value; aendere(p => { const q = p.simulationen.find(x => x.id === z)!; if (v) q.entnahme = +v; else delete q.entnahme; }); }}>
+        <option value="">wie Aktuell ({hier.id}: {entnahmeName(hier)})</option>{plan.entnahmen.map(e => <option key={e.id} value={e.id}>{e.id}: {entnahmeName(e)}</option>)}</select></div>
+      : <p className="s">Rechnet wie „Aktuell“: {entnahmeName(hier)}. Ein zweites Szenario legst du unter „Entnahme“ an, dann kannst du es hier auswählen.</p>}
+    <button type="button" className="tx" onClick={() => zeige({ tab: 'ent', stack: [], entT: 'e', basis: z, entnahme: ui.entnahme })}>Szenarien ansehen und ändern</button>
+  </Klappe>;
+}
+
 export function SimEinstellen({ breit }: { breit: boolean }) {
   const { plan, ui, setBlatt, zeige } = useApp(), z = ui.sim, s = plan.simulationen.find(x => x.id === z)!;
   return <>
@@ -56,6 +69,7 @@ export function SimEinstellen({ breit }: { breit: boolean }) {
       <button type="button" className="bt v d" onClick={() => setBlatt({ t: 'posten', k: z })}>+ Vorsorge dazustellen</button>
     </Klappe>
     <Klappe k="sa" titel="Arbeit und Annahmen"><Feld pfad={`${z}.ich.arbeitBis`} /><Feld pfad={`${z}.ich.brutto`} /><Feld pfad={`${z}.ich.inflation`} /><EreignisSchalter z={z} /></Klappe>
+    <EntnahmeWahl z={z} />
     <section className="ab"><button type="button" className="lk" onClick={() => (plan.einstellungen.plus ? zeige(u => ({ stack: [...u.stack, { p: 'best' }] })) : setBlatt({ t: 'plus', text: 'Die App probiert selbst durch, wie viel in Depot, AVD und betrieblicher Altersvorsorge am meisten bringt.' }))}>
       <span>Beste Aufteilung finden {!plan.einstellungen.plus && <PlusMarke />}<br /><span className="s">Depot, AVD und betriebliche Altersvorsorge automatisch verteilen</span></span></button></section>
   </>;
@@ -65,7 +79,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
   const { plan, ui, zeige, setBlatt, melde } = useApp(), ergebnis = useErgebnisse(), kk = useKk();
   const belegt = plan.simulationen.filter(s => !istLeer(s));
   const zs = (ui.zeigS.length ? ui.zeigS : belegt.map(s => s.id)).filter(i => belegt.some(s => s.id === i)).slice(0, MAX_ZEIGEN);
-  const ids = ['H', ...zs], spannen = useSpannen(ids, ui.entnahme);
+  const ids = ['H', ...zs], spannen = useSpannen(ids);
   if (!belegt.length) return <>
     <section className="ab oz"><h2>Noch nichts zu vergleichen</h2><p>{breit ? 'Ändere links etwas oder nimm einen Vorschlag. Das Ergebnis erscheint sofort hier.' : 'Lege eine Simulation an. Dann siehst du sie hier neben deinem aktuellen Stand.'}</p></section>
     <Abschnitt titel="Zum Beispiel"><Vorschlaege /></Abschnitt>
@@ -79,7 +93,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
   const legende = ids.map(i => ({ n: nm(i), ...stilS(i), linie: true }));
   const da = ids.filter(i => C[i]!.posten.length), mitDepot = ids.filter(i => C[i]!.entnahme);
   const jahre = (i: string) => C[i]!.jahre.filter(j => j.alter >= C[i]!.vollAlter - 8);
-  const E = plan.entnahmen.find(e => e.id === ui.entnahme)!;
+  const E = (i: string) => plan.entnahmen.find(e => e.id === szenarioVon(plan, i, ui.entnahme))!, gleich = new Set(mitDepot.map(i => E(i).id)).size < 2;
   const umschalten = (id: string) => {
     if (zs.includes(id)) return zeige({ zeigS: zs.filter(x => x !== id) });
     if (zs.length >= MAX_ZEIGEN) return melde(`Bis zu ${MAX_ZEIGEN} nebeneinander. Blende zuerst eine Linie aus.`);
@@ -133,8 +147,8 @@ export function SimVergleich({ breit }: { breit: boolean }) {
       </Abschnitt>}
     </>}
     {!!mitDepot.length && <Abschnitt titel="Entnahme aus dem Depot">
-      <p className="s">Alle mit Szenario {E.id}: {entnahmeName(E)}</p>
-      <Diagramm id="vent" o={(() => { const von = (i: string) => C[i]!.entnahme!.ab; const x0 = Math.min(...mitDepot.map(von)); return { titel: 'Depot in der Rente im Vergleich', rechts: true, x0, x1: Math.max(E.bis, x0 + 1), serien: mitDepot.map(i => ({ x0: von(i), y: [kk(C[i]!.entnahme!.kapital, C[i]!.entnahme!.preisindex), ...C[i]!.entnahme!.verlauf.filter(q => q.alter >= von(i) && q.alter < E.bis).map(q => kk(q.stand, q.preisindex))], ...stilS(i), n: nm(i) })) }; })()} />
+      {gleich ? <p className="s">Alle mit Szenario {E(mitDepot[0]!).id}: {entnahmeName(E(mitDepot[0]!))}</p> : mitDepot.map(i => <p className="s" key={i}><Muster s={stilS(i)} /> {nm(i)}: Szenario {E(i).id}, {entnahmeName(E(i))}</p>)}
+      <Diagramm id="vent" o={(() => { const von = (i: string) => C[i]!.entnahme!.ab; const x0 = Math.min(...mitDepot.map(von)); return { titel: 'Depot in der Rente im Vergleich', rechts: true, x0, x1: Math.max(...mitDepot.map(i => E(i).bis), x0 + 1), serien: mitDepot.map(i => ({ x0: von(i), y: [kk(C[i]!.entnahme!.kapital, C[i]!.entnahme!.preisindex), ...C[i]!.entnahme!.verlauf.filter(q => q.alter >= von(i) && q.alter < E(i).bis).map(q => kk(q.stand, q.preisindex))], ...stilS(i), n: nm(i) })) }; })()} />
       <Legende liste={legende} />
       <button type="button" className="lk" onClick={() => zeige({ tab: 'ent', stack: [] })}>Entnahme einstellen</button>
     </Abschnitt>}

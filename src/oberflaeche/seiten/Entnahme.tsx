@@ -24,7 +24,7 @@ function BasisWahl() {
 
 // Nirgends auf „Aktuell“ ausweichen: Gerechnet wird immer mit der gewählten Welt. Hat sie kein Depot, steht das da.
 function SimOhneDepot() {
-  const { ui, zeige } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), e = ergebnis(ui.basis);
+  const { ui, zeige } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), e = ergebnis(ui.basis, ui.entnahme);
   return <>
     <h2>In Simulation {ui.basis} gibt es kein Depot</h2>
     <p>Deshalb gibt es hier nichts zu entnehmen. Netto im Monat hättest du dort <b>{e10(kk(e.nettoImMonat, e.preisindex))}</b> ab {e.vollAlter}.</p>
@@ -37,7 +37,7 @@ function SimOhneDepot() {
 function Grundlage({ e }: { e: Ergebnis }) {
   const { plan, ui } = useApp(), ergebnis = useErgebnisse(), s = plan.simulationen.find(x => x.id === ui.basis);
   if (!s) return null;
-  const a = e.entnahme!, h = ergebnis('H').entnahme, gleich = h && Math.abs(a.kapital - h.kapital) < 0.5 && Math.abs(a.monatNetto - h.monatNetto) < 0.5 && a.ab === h.ab;
+  const a = e.entnahme!, h = ergebnis('H', ui.entnahme).entnahme, gleich = h && Math.abs(a.kapital - h.kapital) < 0.5 && Math.abs(a.monatNetto - h.monatNetto) < 0.5 && a.ab === h.ab;
   return <p className="s">Gerechnet mit Simulation {s.id}: {simName(plan, s)}. {gleich && <span>Dein Depot ist dort genau wie aktuell.</span>}</p>;
 }
 
@@ -53,7 +53,7 @@ export function KeinDepot() {
 
 export function EntEinstellen({ teil }: { teil?: 'l' | 'r' }) {
   const { plan, ui, aendere } = useApp(), ergebnis = useErgebnisse(), kk = useKk(), basis = ui.basis;
-  const E = plan.entnahmen.find(x => x.id === ui.entnahme)!, e = ergebnis(basis), P = `P.${E.id}.`;
+  const E = plan.entnahmen.find(x => x.id === ui.entnahme)!, e = ergebnis(basis, E.id), P = `P.${E.id}.`;
   const v = useSpannen(teil === 'l' ? [] : [basis], E.id)[basis];
   const kopf = <Waehler k="P" stil={stilP(E.id)} titel={`Szenario ${E.id}`} name={entnahmeName(E)} />;
   const ent = e.entnahme;
