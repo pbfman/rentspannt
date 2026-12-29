@@ -15,6 +15,9 @@ const P = (prozent: number) => prozent / 100;
 export const LETZTES_JAHR = 2140;
 
 // Kern mit den gültigen Gesetzeswerten und den Annahmen einer Person
+// Was ein betrieblicher Vertrag im Jahr nach Kosten bringt, in Prozent
+export const vertragsrendite = (p: Betrieblich) => (p.gesamtrendite ?? (p.fondsanteil * p.renditeFonds + (100 - p.fondsanteil) * p.renditeRest) / 100) - p.kosten;
+
 export function weltAufbauen(ich: Ich, wahl: Wahl, originalRenten = false): Welt0 {
   const werte = gueltigeWerte(wahl), K = uebertrage(neuerKern(), werte);
   const A = { ...K.ASSUME, useDraft: false, inflation: P(ich.inflation), wageGrowth: P(ich.lohnPlus), indexTariff: ich.steuergrenzenWachsen, zusatzEigen: ich.zusatzbeitrag != null, zusatz: ich.zusatzbeitrag != null ? P(ich.zusatzbeitrag) : wertFuer(werte, 'kv.zusatz', 9999) };
@@ -123,7 +126,7 @@ export function laufe(a: Auftrag): Lauf {
   // Ein älterer Stand wird bis heute hochgerechnet. Beiträge zählen nur, wenn heute noch welche fließen.
   const spart = (bis: number) => Math.min(bis, arbeitEnde) > start;
   const bav = bavs.map(p => {
-    const rendite = P(p.fondsanteil) * P(p.renditeFonds) + (1 - P(p.fondsanteil)) * P(p.renditeRest) - P(p.kosten);
+    const rendite = vertragsrendite(p) / 100;
     const k = hochgerechnet(standVon(p), spart(beginnVon(p)) ? p.eigen + p.zuschuss : 0, rendite, monateSeit(p));
     D(p.id).stand0 = k; D(p.id).standJetzt = k;
     return { p, abm: beginnVon(p), k, gezahlt: k, rente: 0, garantiert: 0, umgewandelt: false };
@@ -235,9 +238,9 @@ export function laufe(a: Auftrag): Lauf {
     const ist = ich.status === 'selbst' ? 0 : punkteJeMonat(ich.brutto * faktor, ich.gehaelter, eigenIst);
     const normal = ich.status === 'selbst' ? 0 : punkteJeMonat(ich.brutto, ich.gehaelter, eigenSumme);
     // Kindererziehungszeit bis zum dritten Geburtstag des jüngsten Kindes, zusammen höchstens bis zur Beitragsgrenze
-    if (grv.erziehungszeiten === 'ich' && ich.kinder > 0) {
+    if (grv.erziehungsjahre > 0 && ich.kinder > 0) {
       const m = M(j, 0, Math.min(grvAb, start + Math.max(0, 3 - ich.alterJuengstes) * 12)), hoechstens = wertFuer(werte, 'rv.beitragsgrenze', basisJahr) / wertFuer(werte, 'entgelt.durchschnitt', basisJahr) / 12;
-      punkteDelta += m * Math.max(0, Math.min(wertFuer(werte, 'rente.kindererziehung', 9999), hoechstens - (arbeitsM ? ist : 0)));
+      punkteDelta += m * grv.erziehungsjahre / 3 * Math.max(0, Math.min(wertFuer(werte, 'rente.kindererziehung', 9999), hoechstens - (arbeitsM ? ist : 0)));
     }
     punkteDelta += ist * arbeitsM + normal * P(grv.pauseAnteil) * pauseM - refPunkte * M(j, 0, regelAbs);
   }
@@ -278,16 +281,17 @@ export function laufe(a: Auftrag): Lauf {
         const bis = Math.min(s.abm, arbeitEnde), m = Math.max(0, M(j, 0, bis)), pm = Math.min(m, pauseMonate(p, j, 0, bis));
         const gesamt = ruht(id) ? 0 : (ev(id, 'sparrate', (p.eigen + p.zuschuss) * Math.pow(1 + P(p.dynamik), n)) as number);
         const c = gesamt * (m - pm) + (p.pause && !ruht(id) ? p.pause.beitrag : 0) * pm + einmalDazu(id);
-        const f = P(p.fondsanteil), r = f * boerse(P(p.renditeFonds), 0.16) + (1 - f) * P(p.renditeRest) - P(p.kosten);
+        const f = P(p.fondsanteil), r = f * boerse(P(p.gesamtrendite ?? p.renditeFonds), 0.16) + (1 - f) * P(p.gesamtrendite ?? p.renditeRest) - P(p.kosten);
         const anteil = M(j, 0, s.abm) / 12;
         s.k = s.k * Math.pow(Math.max(0.01, 1 + r), anteil) + c * (1 + r * anteil / 2);
         s.gezahlt += c; Z.einzahlung = c; D(id).einzahlungen += c;
         if (M(j, s.abm, Infinity)) {
           const boden = P(p.garantie) * s.gezahlt, wert = Math.max(s.k, boden), alterAb = Math.max(p.beginn, alterHeute);
-          const faktor = p.rentenfaktor * (1 + 0.03 * (alterAb - 67)), faktorG = p.rentenfaktorGarantiert * (1 + 0.03 * (alterAb - 67));
+          const faktor = p.rentenfaktor * (1 + 0.03 * (alterAb - 67)), // Die Mindestrente aus dem Vertrag gilt für das Garantiekapital aus dem Vertrag; bei anderen Beiträgen ändert sie sich mit
+            faktorG = Math.max(p.rentenfaktorGarantiert, p.garantiekapital > 0 ? p.mindestrente / p.garantiekapital * 1e4 : 0) * (1 + 0.03 * (alterAb - 67));
           s.umgewandelt = true; D(id).kapitalBeginn = wert; D(id).beginnPreis = preis; D(id).garantiertKapital = boden; Z.auszahlung = wert; D(id).rentenfaktor = faktor;
           if (p.auszahlung === 'kapital') { bavKapital += wert; bavLumps.push({ id, wert }); s.rente = 0; }
-          else { s.rente = wert / 1e4 * faktor; s.garantiert = boden / 1e4 * faktorG; D(id).garantiert = s.garantiert; }
+          else { s.garantiert = boden / 1e4 * faktorG; s.rente = Math.max(wert / 1e4 * faktor, s.garantiert); D(id).garantiert = s.garantiert; }
           s.k = 0;
         }
         Z.stand = s.k;

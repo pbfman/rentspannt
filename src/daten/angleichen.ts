@@ -11,21 +11,21 @@ const istObjekt = (x: unknown): x is Objekt => !!x && typeof x === 'object' && !
 const liste = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 
 // Felder, deren Startwert null ist: erlaubter Typ
-const NULLBAR: Record<string, 'number' | 'string'> = { arbeitBis: 'number', rentenPlus: 'number', zusatzbeitrag: 'number', avdFoerderungBis: 'number', kapSteuerAb: 'number', sparBis: 'number', seit: 'string', vertragsbeginn: 'string', bis: 'number', ab: 'number', rendite: 'number', zuletztGesucht: 'string' };
+const NULLBAR: Record<string, 'number' | 'string'> = { arbeitBis: 'number', rentenPlus: 'number', zusatzbeitrag: 'number', avdFoerderungBis: 'number', kapSteuerAb: 'number', sparBis: 'number', seit: 'string', vertragsbeginn: 'string', bis: 'number', ab: 'number', rendite: 'number', gesamtrendite: 'number', zuletztGesucht: 'string' };
 
 // Auswahlfelder: nur diese Werte sind erlaubt
 const AUSWAHL: Record<string, readonly unknown[]> = {
   status: ['angestellt', 'selbst', 'alg', 'ohne'], kvAlter: ['gesetzlich', 'privat'], auszahlung: ['rente', 'kapital', 'plan'], erstattung: ['depot', 'ausgeben'], kinderzulage: ['ich', 'anderer'],
-  erziehungszeiten: ['ich', 'anderer'], briefHalbjahr: [1, 2], verwendung: ['behalten', 'ruhen', 'uebertragen'], boerse: ['normal', 'crash', 'schwach'], suche: ['aus', 'manuell', 'automatisch'],
+  briefHalbjahr: [1, 2], verwendung: ['behalten', 'ruhen', 'uebertragen'], boerse: ['normal', 'crash', 'schwach'], suche: ['aus', 'manuell', 'automatisch'],
 };
 const ART_ENTNAHME = ['aufbrauchen', 'erhalten', 'fest', 'prozent', 'leitplanken'], ART_EREIGNIS = ['arbeitszeit', 'gehalt', 'sparrate', 'einmalzahlung', 'ruhen'];
 
 // Zahlen bleiben in einem Bereich, mit dem sich rechnen lässt (enger begrenzt die Oberfläche)
 const ALTER: [number, number] = [0, 110], PROZENT: [number, number] = [0, 100];
 const BEREICH: Record<string, [number, number]> = {
-  beginn: ALTER, ab: ALTER, bis: ALTER, arbeitBis: ALTER, sparBis: ALTER, wunschAlter: ALTER, planBis: [66, 110], crashAlter: ALTER, jahre: [0, 60], versicherungsjahre: [0, 60],
+  beginn: ALTER, ab: ALTER, bis: ALTER, arbeitBis: ALTER, sparBis: ALTER, wunschAlter: ALTER, planBis: [66, 110], crashAlter: ALTER, jahre: [0, 60], versicherungsjahre: [0, 60], erziehungsjahre: [0, 3],
   kinder: [0, 20], alterJuengstes: [0, 17], gehaelter: [1, 20], arbeitszeit: [1, 100], steuerklasse: [1, 6], briefJahr: [2023, 2100], kapSteuerAb: [2000, 2200], avdFoerderungBis: [2000, 2200], zusatzbeitrag: [0, 10], kapSteuerSatz: PROZENT,
-  inflation: [0, 20], gehaltPlus: [-10, 20], lohnPlus: [-10, 20], rentenPlus: [-10, 20], dynamik: [-10, 20], waechst: [-20, 20], rendite: [-20, 30], renditeFonds: [-20, 30], renditeRest: [-20, 30], schwachRendite: [-20, 30],
+  inflation: [0, 20], gehaltPlus: [-10, 20], lohnPlus: [-10, 20], rentenPlus: [-10, 20], dynamik: [-10, 20], waechst: [-20, 20], rendite: [-20, 30], gesamtrendite: [-20, 30], renditeFonds: [-20, 30], renditeRest: [-20, 30], schwachRendite: [-20, 30],
   kosten: [0, 20], ter: [0, 20], schwankung: PROZENT, fondsanteil: PROZENT, garantie: PROZENT, teil: PROZENT, pauseAnteil: PROZENT, prozent: [0, 100], crash: PROZENT, schwachJahre: [0, 60], barreserve: [0, 20],
   rentenfaktor: [0, 200], rentenfaktorGarantiert: [0, 200], wert: [-1e9, 1e9],
 };
@@ -57,7 +57,11 @@ export function uebernehme<T extends object>(vorlage: T, wert: unknown): T {
 
 const FABRIK = { gesetzlich: neueGesetzliche, betrieblich: neueBetriebliche, avd: neuesAvd, depot: neuesDepot, riester: neuesRiester, einnahme: neueEinnahme } as const;
 
-export function vorsorgeAus(x: unknown): Vorsorge | null {
+// Bis Dezember 2026 gab es bei Kindererziehungszeiten nur „ich“ oder „anderer“
+const mitErziehungsjahren = (x: Objekt): Objekt => ('erziehungszeiten' in x && !('erziehungsjahre' in x) ? { ...x, erziehungsjahre: x.erziehungszeiten === 'ich' ? 3 : 0 } : x);
+
+export function vorsorgeAus(roh: unknown): Vorsorge | null {
+  const x = istObjekt(roh) ? mitErziehungsjahren(roh) : roh;
   if (!istObjekt(x) || typeof x.art !== 'string' || !Object.hasOwn(FABRIK, x.art)) return null;
   const v = uebernehme<Vorsorge>(FABRIK[x.art as keyof typeof FABRIK]() as Vorsorge, x);
   if (!v.name.trim()) v.name = FABRIK[v.art]().name;
@@ -78,8 +82,8 @@ const ereignisseAus = (x: unknown): Ereignis[] => liste(x).filter(istObjekt).fil
 const ichAus = (x: unknown): Ich => { const i = uebernehme(neuesIch(), x); i.ereignisse = ereignisseAus(i.ereignisse); return i; };
 
 // Abweichungen einer Simulation: nur Felder, die es gibt, mit passendem Typ
-function abweichung(vorlage: object, x: unknown): Objekt {
-  const r: Objekt = {};
+function abweichung(vorlage: object, roh: unknown): Objekt {
+  const r: Objekt = {}, x = istObjekt(roh) ? mitErziehungsjahren(roh) : roh;
   if (istObjekt(x)) for (const [k, v] of Object.entries(x)) {
     if (k === 'id' || k === 'art' || k === 'staende' || k === 'geschaetzt') continue;
     if (k === 'aus') { if (typeof v === 'boolean') r[k] = v; } else if (k === 'pause') { if (istObjekt(v)) r[k] = pauseAus(v); }

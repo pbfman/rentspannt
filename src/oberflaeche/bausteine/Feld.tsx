@@ -98,12 +98,13 @@ export function Wahl({ pfad, label, liste, info }: { pfad: string; label: string
   );
 }
 
-export function Schalter({ pfad, label, info, dabei }: { pfad: string; label: string; info?: string; dabei?: (p: Plan, an: boolean) => void }) {
-  const { plan, aendere } = useApp(), an = !!lies(plan, pfad);
+// Ohne „setzen“ ist das Feld ein Ja/Nein, sonst sagt „setzen“, welcher Wert beim Umschalten hineinkommt
+export function Schalter({ pfad, label, info, dabei, wert, setzen }: { pfad: string; label: string; info?: string; dabei?: (p: Plan, an: boolean) => void; wert?: boolean; setzen?: (an: boolean) => unknown }) {
+  const { plan, aendere } = useApp(), an = wert ?? !!lies(plan, pfad);
   return (
     <div className="fe">
       <span className="la"><span>{label}</span><InfoKnopf k={info} /></span>
-      <button type="button" className="sc2" role="switch" aria-checked={an} aria-label={label} onClick={() => aendere(p => { setze(p, pfad, !an); dabei?.(p, !an); })} />
+      <button type="button" className="sc2" role="switch" aria-checked={an} aria-label={label} onClick={() => aendere(p => { setze(p, pfad, setzen ? setzen(!an) : !an); dabei?.(p, !an); })} />
     </div>
   );
 }

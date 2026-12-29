@@ -119,3 +119,7 @@ label:has(>input[type=file]){position:relative;font-weight:600;display:flex;alig
 .logo{display:inline-block;flex:none;width:30px;height:30px}.logo svg{display:block;width:100%;height:100%}#kopf .logo{margin-right:4px}.mk{display:flex;align-items:center;gap:10px}.start .mk .logo{width:40px;height:40px;border-radius:9px;box-shadow:0 0 0 1.5px rgb(255 255 255/.55)}
 #kopf .mk{flex:1;font:600 20px/1.2 Outfit,Inter,sans-serif}#kopf h1.neben{flex:none;font:500 14px/1.2 Inter,system-ui,sans-serif;color:var(--soft)}.breit .marke{display:flex;align-items:center;gap:10px}.breit .marke .logo{width:38px;height:38px}
 .schmal .marke{display:flex;justify-content:center;padding:2px 0 12px}.schmal .marke>span:last-child{display:none}
+/* Farben des Zeichens, aus tools/zeichen.mjs */
+.logo svg{--z-himmel:light-dark(#7cc6ee,#1b4a6b);--z-sonne:light-dark(#ffc24d,#f4f1e4);--z-depot:light-dark(#dcb04a,#c79c3b);--z-betrieb:light-dark(#2b7fb3,#2f86bb);--z-gesetz:light-dark(#10223a,#1c3853)}
+.st.frei{width:170px}.st.frei input{flex:1;padding:0 4px 0 12px}.st.frei em{padding-right:12px}.warum{margin:0;padding-left:20px;display:grid;gap:7px}.bt:disabled{opacity:.5;cursor:default}
+.auf.angaben>.in>.kl,.auf.angaben>.in>.warn{margin-top:8px}.auf.angaben>.in>.bt.h{margin-top:10px}

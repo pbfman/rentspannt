@@ -84,17 +84,19 @@ export function Felder({ z, v, tipp }: { z: string; v: Vorsorge; tipp?: React.Re
     oben = <>{F('rente')}<Rentenbeginn z={z} v={v} /></>;
     unten = <>
       <Gruppe titel="Rentenbrief">{F('versicherungsjahre')}{H && F('briefJahr')}{H && <Wahl pfad={`${pre}.briefHalbjahr`} label="Rentenbrief aus" info="briefdatum" liste={[['1', '1. Halbjahr'], ['2', '2. Halbjahr']]} />}</Gruppe>
-      <Gruppe titel="Was die Rente ändert"><Pause pre={pre} v={v} /><Schalter pfad={`${pre}.schwerbehindert`} label="Schwerbehinderung (Grad 50 oder mehr)" />{kind && <Wahl pfad={`${pre}.erziehungszeiten`} label="Kindererziehungszeiten" info="kez" liste={[['anderer', 'beim anderen'], ['ich', 'bei mir']]} />}{F('rentenPlus')}</Gruppe>
+      <Gruppe titel="Was die Rente ändert"><Pause pre={pre} v={v} /><Schalter pfad={`${pre}.schwerbehindert`} label="Schwerbehinderung (Grad 50 oder mehr)" />{kind && F('erziehungsjahre')}{F('rentenPlus')}</Gruppe>
     </>; inhalt = 'Versicherungsjahre, Pausen, Schwerbehinderung';
   } else if (v.art === 'betrieblich') {
     oben = <><StandZeile z={z} v={v} />
       <Gruppe titel="Einzahlung im Monat">{F('eigen', 'zuschuss')}<Summe text="Zusammen" wert={eur(v.eigen + v.zuschuss)} />{tipp}</Gruppe>
       <Gruppe>{F('beginn')}</Gruppe></>;
     unten = <>
-      <Gruppe titel="Art der Auszahlung"><Wahl pfad={`${pre}.auszahlung`} label="Auszahlung als" liste={[['rente', 'Rente'], ['kapital', 'Einmalbetrag']]} />{F('rentenfaktor', 'rentenfaktorGarantiert')}</Gruppe>
-      <Gruppe titel="Rendite und Kosten">{F('fondsanteil', 'renditeFonds', 'renditeRest', 'kosten', 'garantie')}{H && <Bisher v={v} />}</Gruppe>
+      <Gruppe titel="Art der Auszahlung"><Wahl pfad={`${pre}.auszahlung`} label="Auszahlung als" liste={[['rente', 'Rente'], ['kapital', 'Einmalbetrag']]} />{F('rentenfaktor')}</Gruppe>
+      <Gruppe titel="Rendite und Kosten"><Schalter pfad={`${pre}.gesamtrendite`} label="Fondsanteil ändert sich laufend" info="fondsvariabel" wert={v.gesamtrendite != null} setzen={an => (an ? Math.round((v.fondsanteil * v.renditeFonds + (100 - v.fondsanteil) * v.renditeRest) / 10) / 10 : null)} />
+        {v.gesamtrendite != null ? <>{F('gesamtrendite')}<Feld pfad={`${pre}.fondsanteil`} label="Zurzeit in Fonds" />{F('kosten')}</> : F('fondsanteil', 'renditeFonds', 'renditeRest', 'kosten')}{H && <Bisher v={v} />}</Gruppe>
+      <Gruppe titel="Was garantiert ist">{F('garantie', 'garantiekapital', 'mindestrente', 'rentenfaktorGarantiert')}</Gruppe>
       <Gruppe titel="Beiträge im Lauf der Zeit">{F('dynamik')}<Pause pre={pre} v={v} />{H && <Datum pfad={`${pre}.seit`} label="Vertrag läuft seit" />}</Gruppe>
-    </>; inhalt = 'Rentenfaktor, Rendite, Kosten, Beitragspause';
+    </>; inhalt = 'Rentenfaktor, Rendite, Kosten, Garantien';
   } else if (v.art === 'depot') {
     oben = <><StandZeile z={z} v={v} />{F('sparrate', 'beginn')}</>;
     unten = <>

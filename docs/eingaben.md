@@ -44,7 +44,7 @@ Das Nettogehalt berechnet die App aus dem Brutto. Es dient nur dem Vergleich und
 | In der Pause zählt noch | 0 %, mit Arbeitslosengeld 80 % | 0 bis 100 % | Rentenpunkte in dieser Zeit |
 | Schwerbehinderung | nein | ja, nein | Beginn ab 62 |
 | Datum des Rentenbriefs | laufendes Jahr | Jahr | richtiger Rentenwert |
-| Kindererziehungszeiten | beim anderen Elternteil | mir, anderer Elternteil | zusätzliche Rentenpunkte |
+| Kindererziehungszeit bei dir | 0 Jahre | 0 bis 3 Jahre | zusätzliche Rentenpunkte |
 
 ## Betriebliche Altersvorsorge
 
@@ -56,6 +56,8 @@ Das Nettogehalt berechnet die App aus dem Brutto. Es dient nur dem Vergleich und
 | **Rentenfaktor** | 27 € je 10.000 € | 15 bis 45 € | Monatsrente |
 | **Fondsanteil** | 50 % | 0 bis 100 % | dieser Teil schwankt mit der Börse |
 | Garantierter Rentenfaktor | 24 € je 10.000 € | 10 bis 45 € | garantierter Betrag |
+| Garantierte Mindestrente, Garantiekapital | keine | aus dem Vertrag | garantierter Betrag, wenn er höher ist |
+| Fondsanteil ändert sich laufend | nein | ja: eine Rendite für den ganzen Vertrag | dynamische Wertsicherung |
 | Garantierte Beiträge | 100 % | 0 bis 100 % | Untergrenze zum Beginn |
 | Rendite der Fonds | 6 % | 0 bis 12 % | Wachstum |
 | Rendite vom Rest | 3 % | 0 bis 8 % | Sicherungsvermögen |

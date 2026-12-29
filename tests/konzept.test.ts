@@ -36,10 +36,13 @@ describe('Rentenreform (Entwurf vom 27.11.2026)', () => {
 describe('Kindererziehungszeiten', () => {
   const p = (t: object, k: object) => r(planMit({ ich: ich(k), vorsorgen: [neueGesetzliche({ id: 'g', rente: 1670, ...t })] })).rente!.punkte - 1670 / 42.52;
   it('0,0833 Punkte je Monat bis zum dritten Geburtstag', () => {
-    expect(p({ erziehungszeiten: 'ich' }, { kinder: 1, alterJuengstes: 1, brutto: 3000 })).toBeCloseTo(24 * 0.0833, 4);
-    expect(p({ erziehungszeiten: 'ich' }, { kinder: 1, alterJuengstes: 3 })).toBeCloseTo(0); expect(p({ erziehungszeiten: 'anderer' }, { kinder: 1, alterJuengstes: 1 })).toBeCloseTo(0);
+    expect(p({ erziehungsjahre: 3 }, { kinder: 1, alterJuengstes: 1, brutto: 3000 })).toBeCloseTo(24 * 0.0833, 4);
+    expect(p({ erziehungsjahre: 3 }, { kinder: 1, alterJuengstes: 3 })).toBeCloseTo(0); expect(p({ erziehungsjahre: 0 }, { kinder: 1, alterJuengstes: 1 })).toBeCloseTo(0);
   });
-  it('höchstens bis zur Beitragsgrenze (Anlage 2b)', () => { expect(p({ erziehungszeiten: 'ich' }, { kinder: 1, alterJuengstes: 1 })).toBeCloseTo(24 * (101400 - 50400) / 51944 / 12, 4); expect(p({ erziehungszeiten: 'ich' }, { kinder: 1, alterJuengstes: 1, brutto: 9000 })).toBeCloseTo(0, 6); });
+  it('geteilt: wer 1,5 von 3 Jahren bekommt, bekommt die Hälfte der restlichen Punkte (§ 56 Abs. 2 SGB VI)', () => {
+    expect(p({ erziehungsjahre: 1.5 }, { kinder: 1, alterJuengstes: 1, brutto: 3000 })).toBeCloseTo(12 * 0.0833, 4);
+  });
+  it('höchstens bis zur Beitragsgrenze (Anlage 2b)', () => { expect(p({ erziehungsjahre: 3 }, { kinder: 1, alterJuengstes: 1 })).toBeCloseTo(24 * (101400 - 50400) / 51944 / 12, 4); expect(p({ erziehungsjahre: 3 }, { kinder: 1, alterJuengstes: 1, brutto: 9000 })).toBeCloseTo(0, 6); });
 });
 
 describe('Annahmen als Test', () => {

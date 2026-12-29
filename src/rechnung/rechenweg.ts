@@ -39,12 +39,13 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
       eingabe('Vertragsguthaben', roh(v.staende.at(-1)?.betrag ?? 0, 0), 'stand');
       eingabe('Dein Anteil im Monat', roh(v.eigen, 0), 'eigen');
       eingabe('Zuschuss vom Arbeitgeber', roh(v.zuschuss, 0), 'zuschuss', `deine Angabe, zusammen ${roh(v.eigen + v.zuschuss, 0)} im Monat`);
-      eingabe('Rendite der Fonds', `${de(v.renditeFonds, 1)} %`, 'renditeFonds', `Annahme für ${de(v.fondsanteil)} % des Guthabens, der Rest mit ${de(v.renditeRest, 1)} %`, 'annahme');
+      if (v.gesamtrendite != null) eingabe('Rendite im ganzen Vertrag', `${de(v.gesamtrendite, 1)} %`, 'gesamtrendite', `Annahme vor ${de(v.kosten, 2)} % Kosten`, 'annahme');
+      else eingabe('Rendite der Fonds', `${de(v.renditeFonds, 1)} %`, 'renditeFonds', `Annahme für ${de(v.fondsanteil)} % des Guthabens, der Rest mit ${de(v.renditeRest, 1)} %`, 'annahme');
       plus('Guthaben zum Beginn', g(d.kapitalBeginn, 0), herkunftKapital(d.kapitalBeginn, 'Beiträge', v.kosten));
       if (v.auszahlung === 'rente') {
         eingabe('Rentenfaktor mit 67', roh(v.rentenfaktor), 'rentenfaktor', 'Monatsrente je 10.000 € Guthaben');
         if (Math.abs(d.rentenfaktor - v.rentenfaktor) > 0.005) plus(`Rentenfaktor mit ${altersText(p.beginn)}`, roh(d.rentenfaktor), 'je Jahr früher oder später 3 % weniger oder mehr', 'annahme');
-        plus('Rente brutto', g(p.brutto), `${g(d.kapitalBeginn, 0)} ÷ 10.000 × ${de(d.rentenfaktor, 2)}`);
+        plus('Rente brutto', g(p.brutto), p.garantiert > d.kapitalBeginn / 1e4 * d.rentenfaktor + 0.005 ? 'die garantierte Rente, weil sie höher ist als Guthaben × Rentenfaktor' : `${g(d.kapitalBeginn, 0)} ÷ 10.000 × ${de(d.rentenfaktor, 2)}`);
       }
     } else if (v.art === 'avd') {
       eingabe('Eigener Beitrag im Monat', roh(v.beitrag, 0), 'beitrag');

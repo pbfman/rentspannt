@@ -106,9 +106,9 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     for (const m of monate) {
       if (grv && m >= rentenAb) { const x = Math.max(0, punkte) * zugang * (m % 12 < 6 ? rentenwert(j - 1) : rentenwert(j)); gib(grv.id, x, 0); }
       for (const s of topfB) {
-        const b = s.b, r = b.fondsanteil / 100 * b.renditeFonds / 100 + (1 - b.fondsanteil / 100) * b.renditeRest / 100 - b.kosten / 100;
+        const b = s.b, r = (b.gesamtrendite != null ? b.gesamtrendite : b.fondsanteil / 100 * b.renditeFonds + (1 - b.fondsanteil / 100) * b.renditeRest) / 100 - b.kosten / 100;
         if (m < ab(b.beginn)) { const vorher = monate.filter(x => x < ab(b.beginn)).length, c = (m < arbeitEnde && !ruht(j, b.id) ? (inPause(b, m) ? b.pause!.beitrag : letztes(j, 'sparrate', b.id) ?? (b.eigen + b.zuschuss) * (1 + b.dynamik / 100) ** (j - hj)) : 0) + einmalIn(j, b.id) / vorher; s.k = (s.k + c / 2) * hoch(r) + c / 2; s.gezahlt += c; }
-        else { if (!s.rente) s.rente = Math.max(s.k, b.garantie / 100 * s.gezahlt) / 1e4 * b.rentenfaktor * (1 + 0.03 * (b.beginn - 67)); s.k = 0; gib(b.id, s.rente, s.rente); }
+        else { if (!s.rente) { const alt = 1 + 0.03 * (b.beginn - 67), zugesagt = b.garantie / 100 * s.gezahlt; s.rente = Math.max(Math.max(s.k, zugesagt) / 1e4 * b.rentenfaktor, zugesagt / 1e4 * b.rentenfaktorGarantiert, b.garantiekapital ? zugesagt / b.garantiekapital * b.mindestrente : 0) * alt; } s.k = 0; gib(b.id, s.rente, s.rente); }
       }
       for (const s of topfR) {
         const b = s.b;
