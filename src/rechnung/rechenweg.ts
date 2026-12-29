@@ -1,5 +1,5 @@
 // Jeder Betrag lässt sich bis zu seiner Formel zurückverfolgen: je Posten eine Liste aus Wert, Rechnung und Herkunft.
-import type { Plan } from '../daten/modell';
+import { planBisZu, type Plan } from '../daten/modell';
 import { wertFuer, type Wert } from '../gesetz';
 import type { Ergebnis, Herkunft, Schritt } from './ergebnis';
 import { altersText, jahreswerte, type Auftrag, type Lauf } from './schleife';
@@ -8,6 +8,9 @@ const de = (x: number, d = 0) =>
   (Math.abs(x) < 1e-9 ? 0 : x)
     .toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d })
     .replace('-', '−');
+
+// Der Rentenwert eines Jahres gilt ab Juli
+const rentenwertSeit = (heute: string) => Number(heute.slice(0, 4)) - (Number(heute.slice(5, 7)) < 7 ? 1 : 0);
 
 export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<string, Schritt[]> {
   const teiler = plan.einstellungen.kaufkraft ? e.preisindex : 1;
@@ -104,16 +107,16 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
           ),
         );
       plus(
-        `Rentenwert ${jahr}`,
+        `Rentenwert ${jahr}, Mittel des Jahres`,
         g(d.rentenwert),
-        `${roh(wertFuer(a.welt.werte, 'rentenwert', 2026))} heute, danach mit angenommener Rentenanpassung`,
+        `${roh(wertFuer(a.welt.werte, 'rentenwert', rentenwertSeit(a.heute)))} heute, danach steigt er jeden Juli mit der angenommenen Rentenanpassung`,
         'annahme',
         { quelle: gesetz('rentenwert').quelle },
       );
       plus(
         'Rente brutto',
         g(p.brutto),
-        `(${de(d.punkteBrief, 2)} + ${de(d.punkteDelta, 2)}) Punkte × ${de(1 + R.prozent / 100, 3)} × ${g(d.rentenwert)}`,
+        `(${de(d.punkteBrief, 2)} ${d.punkteDelta < 0 ? '−' : '+'} ${de(Math.abs(d.punkteDelta), 2)}) Punkte × ${de(1 + R.prozent / 100, 3)} × ${g(d.rentenwert)}`,
       );
     } else if (v.art === 'betrieblich') {
       eingabe('Vertragsguthaben', roh(v.staende.at(-1)?.betrag ?? 0, 0), 'stand');
@@ -175,12 +178,23 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
         { quelle: gesetz('avd.zulage1').quelle },
       );
       plus('Guthaben zum Beginn', g(d.kapitalBeginn, 0), herkunftKapital(d.kapitalBeginn, 'Beiträge', v.kosten));
+      const sofort = r.einmalig.find(x => x.id === p.id)?.brutto ?? 0;
+      const rest = d.kapitalBeginn - sofort;
+      if (sofort)
+        plus('Davon zu Beginn auf einmal', g(-sofort, 0), `${de((sofort / d.kapitalBeginn) * 100)} % vom Guthaben`);
+      if (v.auszahlung === 'rente' && Math.abs(d.rentenfaktor - v.rentenfaktor) > 0.005)
+        plus(
+          `Rentenfaktor mit ${altersText(p.beginn)}`,
+          roh(d.rentenfaktor),
+          `${roh(v.rentenfaktor)} mit 67, je Jahr früher oder später 3 % weniger oder mehr`,
+          'annahme',
+        );
       plus(
         'Rate brutto',
         g(p.brutto),
         v.auszahlung === 'plan'
-          ? `Auszahlplan bis ${v.planBis}: Guthaben geteilt durch die restlichen Monate`
-          : `${g(d.kapitalBeginn, 0)} ÷ 10.000 × ${de(d.rentenfaktor, 2)}`,
+          ? `Auszahlplan bis ${v.planBis}: restliches Guthaben geteilt durch die restlichen Monate`
+          : `${g(rest, 0)} ÷ 10.000 × ${de(d.rentenfaktor, 2)}`,
       );
     } else if (v.art === 'depot') {
       eingabe('Depotwert', roh(v.staende.at(-1)?.betrag ?? 0, 0), 'stand');
@@ -216,7 +230,7 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
         'Rente brutto',
         g(p.brutto),
         v.verwendung === 'uebertragen'
-          ? 'Ins Altersvorsorgedepot übertragen: Auszahlplan bis 95, Guthaben geteilt durch die restlichen Monate'
+          ? `Ins Altersvorsorgedepot übertragen: Auszahlplan bis ${planBisZu(a.entnahme.bis)}, Guthaben geteilt durch die restlichen Monate`
           : `${g(d.kapitalBeginn, 0)} ÷ 10.000 × ${de(d.rentenfaktor, 2)}`,
       );
     } else if (v.art === 'einnahme') {

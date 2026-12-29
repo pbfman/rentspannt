@@ -46,7 +46,7 @@ test('Jede der zehn Simulationen rechnet für sich, „Aktuell“ bleibt unverä
       .getByRole('dialog')
       .getByRole('button', { name: /110 € mehr/ })
       .click();
-    const waehler = page.getByRole('button', { name: new RegExp(`^Simulation ${name} `) });
+    const waehler = page.getByRole('button', { name: new RegExp(`^Simulation ${name} Depot`) });
     if (!(await waehler.isVisible()))
       await page.getByRole('button', { name: 'Einstellen', exact: true }).first().click();
     await expect(waehler).toBeVisible();

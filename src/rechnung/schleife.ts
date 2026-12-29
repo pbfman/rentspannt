@@ -1,15 +1,16 @@
 // Die eigene Jahresschleife. Sie nutzt vom Original nur einzelne Bausteine (Steuer, Rentenwert, AVD, Depot).
 // Gerechnet wird in späteren Beträgen; die Umrechnung in heutige Kaufkraft geschieht über den Preisindex.
-import type {
-  Avd as AvdPosten,
-  Betrieblich,
-  Depot as DepotPosten,
-  Einnahme,
-  Entnahme,
-  Gesetzlich,
-  Ich,
-  Riester,
-  Vorsorge,
+import {
+  planBisZu,
+  type Avd as AvdPosten,
+  type Betrieblich,
+  type Depot as DepotPosten,
+  type Einnahme,
+  type Entnahme,
+  type Gesetzlich,
+  type Ich,
+  type Riester,
+  type Vorsorge,
 } from '../daten/modell';
 import { gueltigeWerte, uebertrage, wertFuer, type Wahl, type Wert } from '../gesetz';
 import { neuerKern, type Avd, type Depot, type Kern, type Steuerprofil, type Tarifjahr } from './kern';
@@ -29,11 +30,11 @@ export interface Welt0 {
 const P = (prozent: number) => prozent / 100;
 export const LETZTES_JAHR = 2140;
 
-// Kern mit den gültigen Gesetzeswerten und den Annahmen einer Person
 // Was ein betrieblicher Vertrag im Jahr nach Kosten bringt, in Prozent
 export const vertragsrendite = (p: Betrieblich) =>
   (p.gesamtrendite ?? (p.fondsanteil * p.renditeFonds + (100 - p.fondsanteil) * p.renditeRest) / 100) - p.kosten;
 
+// Kern mit den gültigen Gesetzeswerten und den Annahmen einer Person
 export function weltAufbauen(ich: Ich, wahl: Wahl, originalRenten = false): Welt0 {
   const werte = gueltigeWerte(wahl);
   const K = uebertrage(neuerKern(), werte);
@@ -316,7 +317,7 @@ export function laufe(a: Auftrag): Lauf {
       beginn: Math.min(70, Math.max(65, uebertrag[0]!.beginn)),
       beitrag: 0,
       auszahlung: 'plan',
-      planBis: 95,
+      planBis: planBisZu(E.bis),
       teil: 0,
       rendite: 6,
       kosten: 0.5,
@@ -634,7 +635,8 @@ export function laufe(a: Auftrag): Lauf {
           const boden = P(p.garantie) * s.gezahlt;
           const wert = Math.max(s.k, boden);
           const alterAb = Math.max(p.beginn, alterHeute);
-          const faktor = p.rentenfaktor * (1 + 0.03 * (alterAb - 67)); // Die Mindestrente aus dem Vertrag gilt für das Garantiekapital aus dem Vertrag; bei anderen Beiträgen ändert sie sich mit
+          const faktor = p.rentenfaktor * (1 + 0.03 * (alterAb - 67));
+          // Die Mindestrente aus dem Vertrag gilt für das Garantiekapital aus dem Vertrag; bei anderen Beiträgen ändert sie sich mit
           const faktorG =
             Math.max(p.rentenfaktorGarantiert, p.garantiekapital > 0 ? (p.mindestrente / p.garantiekapital) * 1e4 : 0) *
             (1 + 0.03 * (alterAb - 67));
@@ -785,8 +787,8 @@ export function laufe(a: Auftrag): Lauf {
         if (p.auszahlung === 'rente') {
           const rest = K.avdValue(avd);
           avdRenteAnteil = rest ? (avd.fv + avd.uv * ertragsanteil(werte, avdAlter(p.beginn))) / rest : 1; // Rente aus Beiträgen ohne Förderung: nur der Ertragsanteil
-          avdRente = (rest / 1e4) * p.rentenfaktor * (1 + 0.03 * (avdAlter(p.beginn) - 67));
-          D(id).rentenfaktor = p.rentenfaktor;
+          D(id).rentenfaktor = p.rentenfaktor * (1 + 0.03 * (avdAlter(p.beginn) - 67));
+          avdRente = (rest / 1e4) * D(id).rentenfaktor;
           Z.auszahlung += rest;
           avd.fv = 0;
           avd.uv = 0;
@@ -1266,7 +1268,9 @@ export function laufe(a: Auftrag): Lauf {
           d.briefWert = briefWert;
           d.punkteBrief = punkteBrief;
           d.punkteDelta = punkteDelta;
-          d.rentenwert = K.SV.rw[j];
+          // Der Rentenwert steigt immer im Juli. Damit sich die Rente nachrechnen lässt, zählt sein Mittel in diesem Jahr.
+          const punkte = Math.max(0, punkteBrief + punkteDelta) * zfRente;
+          d.rentenwert = punkte && Z.brutto ? Z.brutto / punkte : K.SV.rw[j];
         }
       }
     }
