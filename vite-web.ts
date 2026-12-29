@@ -2,6 +2,19 @@
 import { createHash } from 'node:crypto';
 import type { Plugin } from 'vite';
 
+// Setzt die gewählte Ansicht vor dem ersten Bild, sonst blitzt beim Öffnen kurz die Farbe des Geräts auf.
+// Eine eigene kleine Datei, weil die Sicherheitsregeln keine Skripte direkt in der Seite erlauben. Name wie in src/oberflaeche/ansicht.ts.
+export function ansichtPlugin(): Plugin {
+  const quelle = `try{const a=localStorage.getItem('rentspannt-ansicht');if(a==='light'||a==='dark')document.documentElement.dataset.theme=a}catch{}\n`;
+  const datei = `assets/ansicht-${createHash('sha256').update(quelle).digest('hex').slice(0, 8)}.js`;
+  return {
+    name: 'rentspannt-ansicht',
+    apply: 'build',
+    buildStart() { this.emitFile({ type: 'asset', fileName: datei, source: quelle }); },
+    transformIndexHtml: () => [{ tag: 'script', attrs: { src: `./${datei}` }, injectTo: 'head' }],
+  };
+}
+
 export function webPlugin(werteUrl = process.env.VITE_WERTE_URL): Plugin {
   // Im Hintergrund ist nur die Datei mit den Gesetzeswerten erlaubt, sonst keine Verbindung, auch nicht zum eigenen Server
   const quellen = werteUrl ? `${werteUrl} ${werteUrl}.sig` : "'none'";

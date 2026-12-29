@@ -2,7 +2,7 @@
 name: Android-Gerätetest
 on:
   pull_request:
-    paths: ['android/**', 'tests-android/**', 'src/oberflaeche/geraet.ts', 'src/oberflaeche/sperr*', 'src/daten/android.ts', 'capacitor.config.ts', 'package-lock.json', '.github/workflows/android.yml']
+    paths: ['android/**', 'tests-android/**', 'src/oberflaeche/geraet.ts', 'src/oberflaeche/ansicht.ts', 'src/oberflaeche/sperr*', 'src/daten/android.ts', 'capacitor.config.ts', 'package-lock.json', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions:
   contents: read

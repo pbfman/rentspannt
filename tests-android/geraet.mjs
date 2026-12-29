@@ -19,7 +19,12 @@ const stoppe = () => adb('shell', 'am', 'force-stop', PAKET);
 const [geraet] = await _android.devices();
 if (!geraet) throw new Error('Kein Android-Gerät gefunden (adb devices).');
 geraet.setDefaultTimeout(60_000);
-const seite = async () => { const w = await geraet.webView({ pkg: PAKET }); return w.page(); };
+// Nach einem Neustart kennt Playwright kurz noch das Fenster des beendeten Prozesses. Deshalb zählt nur das des laufenden.
+const prozess = () => { try { return Number(adb('shell', 'pidof', PAKET).trim().split(' ')[0]); } catch { return 0; } };
+const seite = async () => {
+  for (const ende = Date.now() + 60_000; Date.now() < ende; await warte(250)) { const pid = prozess(), w = pid && geraet.webViews().find(x => x.pkg() === PAKET && x.pid() === pid); if (w) return w.page(); }
+  throw new Error(`Kein Fenster der App. Abstürze: ${adb('logcat', '-d', '-b', 'crash').slice(0, 1500) || 'keine'}`);
+};
 
 try { adb('uninstall', PAKET); } catch { /* war nicht installiert */ }
 adb('install', '-r', APK);
@@ -73,6 +78,22 @@ p = await seite(); horche(p);
 await p.getByText('Woher das Geld kommt').waitFor();
 await p.locator('#tabs').getByRole('button', { name: 'Aktuell' }).click();
 ok('Eingaben überstehen den Neustart', (await p.locator('.po').filter({ hasText: 'Depot' }).first().textContent()).includes('777 €'));
+
+// Eigene Ansicht: App dunkel auf hellem Gerät. Uhr und Symbole der Statusleiste müssen dabei hell werden.
+const dunkleSymbole = () => { const w = adb('shell', 'dumpsys', 'window', 'windows').split(/\n(?=\s*Window #)/).find(x => x.includes(`${PAKET}/`) && /mAttrs=/.test(x)) ?? ''; return /apr=[A-Z_ ]*LIGHT_STATUS_BARS/.test(w); };
+const waehle = async n => { await p.locator('#tabs').getByRole('button', { name: 'Mehr' }).click(); await p.getByRole('group', { name: 'Ansicht' }).getByRole('button', { name: n, exact: true }).click(); await warte(1200); };
+const hintergrund = () => p.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+await waehle('Hell'); const hell = [await hintergrund(), dunkleSymbole()];
+await waehle('Dunkel'); const dunkel = [await hintergrund(), dunkleSymbole()];
+ok('Ansicht umstellen, Statusleiste zieht mit', hell.join() === 'light,true' && dunkel.join() === 'dark,false', `hell ${hell}, dunkel ${dunkel}`);
+let gehalten = 0;
+for (let i = 0; i < 5; i++) {
+  stoppe(); await warte(200 + i * 300); starte();
+  p = await seite(); horche(p); await p.getByText('Woher das Geld kommt').waitFor(); await warte(1500);
+  if (await hintergrund() === 'dark' && !dunkleSymbole()) gehalten++;
+}
+ok('Ansicht übersteht den Neustart, 5-mal', gehalten === 5 && !adb('logcat', '-d', '-b', 'crash').includes(PAKET), `${gehalten} von 5`);
+await waehle('Automatisch');
 
 // 3 Datenbank ist wirklich verschlüsselt
 const liste = adb('shell', 'run-as', PAKET, 'ls', 'databases').split(/\s+/).filter(f => f.endsWith('.db'));

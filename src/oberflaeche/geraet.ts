@@ -2,6 +2,7 @@
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 import { PrivacyScreen } from '@capacitor-community/privacy-screen';
 import { App } from '@capacitor/app';
+import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 
@@ -12,6 +13,9 @@ export async function teile(name: string, inhalt: string) {
   await Share.share({ title: name, files: [uri] });
 }
 export const raeumeAuf = () => Filesystem.rmdir({ path: ORDNER, directory: Directory.Cache, recursive: true }).catch(() => undefined);
+
+// Uhr und Symbole der Statusleiste bleiben lesbar, auch wenn die App anders aussieht als das Gerät
+export const statusleiste = (a: 'auto' | 'light' | 'dark') => SystemBars.setStyle({ style: a === 'dark' ? SystemBarsStyle.Dark : a === 'light' ? SystemBarsStyle.Light : SystemBarsStyle.Default });
 
 export const sichtschutz = (an: boolean) => (an ? PrivacyScreen.enable() : PrivacyScreen.disable());
 
