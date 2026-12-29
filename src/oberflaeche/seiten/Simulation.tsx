@@ -3,7 +3,7 @@ import { Abschnitt, Icon, InfoKnopf, Klappe, Mehr, Muster } from '../bausteine/B
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { Feld } from '../bausteine/Feld';
 import { FARBE, LANG } from '../felder';
-import { eur, jm, nf, r10 } from '../format';
+import { e1k, eur, jm, nf, r10 } from '../format';
 import { beitragVon, entnahmeName, simName, stilS } from '../namen';
 import { alleVon, setze, weltVon } from '../pfade';
 import { szenarioVon, useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
@@ -86,6 +86,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
   const da = ids.filter(i => C[i]!.posten.length), mitDepot = ids.filter(i => C[i]!.entnahme);
   const jahre = (i: string) => C[i]!.jahre.filter(j => j.alter >= C[i]!.vollAlter - 8);
   const E = (i: string) => plan.entnahmen.find(e => e.id === szenarioVon(plan, i, ui.entnahme))!, gleich = new Set(mitDepot.map(i => E(i).id)).size < 2;
+  const ab = new Set(ids.map(i => C[i]!.vollAlter));
   // Ein Auszahlplan beginnt niedrig und steigt. Dann ist das erste Jahr allein kein fairer Vergleich.
   const steigt = ids.some(i => alleVon(plan, i).some(v => !v.aus && ((v.art === 'avd' && v.auszahlung === 'plan') || (v.art === 'riester' && v.verwendung === 'uebertragen'))));
   const G = steigt ? ids.map(i => gleichmaessig(plan, weltVon(i), ui.entnahme, heute)) : [];
@@ -105,6 +106,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
       <p className="s">{plan.simulationen.length} von {MAX_PLAENE} Simulationen angelegt, bis zu {MAX_ZEIGEN} zeigen wir nebeneinander.</p>
     </section>
     <Abschnitt titel="Netto im Monat">
+      <p className="s">{ab.size < 2 ? `Im ersten Jahr, in dem alles läuft: mit ${H.vollAlter}.` : `Im ersten Jahr, in dem alles läuft: ${ids.map(i => `${nm(i)} mit ${C[i]!.vollAlter}`).join(', ')}.`}</p>
       {ids.map(i => <div className="vb" key={i}><span><Muster s={stilS(i)} /><span className="s">{nm(i)}</span></span><Balken posten={C[i]!.posten.map(p => ({ ...p, netto: p.netto / C[i]!.preisindex }))} mx={mx} wunsch={C[i]!.wunsch / C[i]!.preisindex} /><b>{z(i, C[i]!.nettoImMonat)} €</b></div>)}
       <Legende liste={[...new Set(ids.flatMap(i => C[i]!.posten.map(p => p.art)))].map(a => ({ n: LANG[a]!, f: FARBE[a]! }))} />
       {steigt && <div className="kl">
@@ -119,30 +121,21 @@ export function SimVergleich({ breit }: { breit: boolean }) {
         {zeile('Steuern', i => ganz(i, -C[i]!.steuer))}
         {zeile('Kranken- und Pflegekasse', i => ganz(i, -C[i]!.krankenkasse))}
         <tr className="su"><td>Netto</td>{ids.map(i => <td key={i}>{ganz(i, C[i]!.nettoImMonat)}</td>)}</tr>
+        {ids.length > 1 && zeile('Gegenüber aktuell', i => { if (i === 'H') return '–'; const d = Math.round(real(i, C[i]!.nettoImMonat)) - Math.round(real('H', H.nettoImMonat)); return (d > 0 ? '+' : '') + nf(d); })}
       </tbody></table></div>
       <Mehr k="abzs" titel="Abzüge je Vorsorge">{() => <>{ids.map(i => <div className="sp" key={i}><p className="ti"><Muster s={stilS(i)} /><b>{i === 'H' ? 'Aktuell' : `${i}: ${simName(plan, plan.simulationen.find(s => s.id === i)!)}`}</b></p><AbzugTabelle e={C[i]!} /></div>)}<p className="s">{ABZUG_TEXT}</p></>}</Mehr>
     </Abschnitt>
     <Abschnitt titel="Wenn die Börse schwankt" info="boerse">
-      <p className="s">Netto in € im Monat.</p>
+      <p className="s">Netto in € im Monat. Der farbige Balken umfasst 80 von 100 Börsenverläufen. Je 10 laufen noch schlechter oder noch besser, auch sie zählen beim Wunsch mit.</p>
       {ids.map(i => { const v = spannen[i], c = C[i]!; if (!v) return <p className="s" key={i} role="status">{nm(i)}: wird gerechnet …</p>; return <div className="bo" key={i} style={{ ['--f' as string]: `var(${stilS(i).f})` }}>
-        <div className="row"><span className="ti"><Muster s={stilS(i)} /><b>{nm(i)}</b></span><span className="s">reicht in {v.treffer} von 100</span></div>
-        <div className="bb" role="img" aria-label={`Schlecht ${z(i, v.schlecht)}, erwartet ${z(i, c.nettoImMonat)}, gut ${z(i, v.gut)} Euro`}>
+        <div className="row"><span className="ti"><Muster s={stilS(i)} /><b>{nm(i)}</b></span><span className="s">Wunsch erreicht in {v.treffer} von 100</span></div>
+        <div className="bb" role="img" aria-label={`Sicher ${z(i, c.sicher)}, schlecht ${z(i, v.schlecht)}, erwartet ${z(i, c.nettoImMonat)}, gut ${z(i, v.gut)} Euro`}>
           <i className="si" style={{ width: `${pc(i, c.sicher)}%` }} /><i className="sp" style={{ left: `${pc(i, v.schlecht)}%`, width: `${pc(i, v.gut - v.schlecht)}%` }} /><i className="er" style={{ left: `${pc(i, c.nettoImMonat)}%` }} /><i className="wu" style={{ left: `${pc(i, c.wunsch)}%` }} />
         </div>
-        <div className="bz"><span>schlecht <b>{z(i, v.schlecht)}</b></span><span>erwartet <b>{z(i, c.nettoImMonat)}</b></span><span>gut <b>{z(i, v.gut)}</b></span></div>
+        <div className="bz"><span>sicher <b>{z(i, c.sicher)}</b></span><span>schlecht <b>{z(i, v.schlecht)}</b></span><span>erwartet <b>{z(i, c.nettoImMonat)}</b></span><span>gut <b>{z(i, v.gut)}</b></span></div>
       </div>; })}
       <div className="ml"><span><i style={{ background: 'var(--edge)' }} />sicher</span><span><i style={{ background: 'var(--s1)', width: 22 }} />schlecht bis gut</span><span><i className="ek" />erwartet</span><span><i style={{ background: 'var(--ab)', width: 4 }} />Wunsch</span></div>
     </Abschnitt>
-    <Abschnitt titel="Zahlen nebeneinander"><div className="sc"><table><thead><tr><th />{ids.map(i => <th key={i}><Muster s={stilS(i)} />{nm(i)}</th>)}</tr></thead><tbody>
-      {zeile('Netto, €', i => z(i, C[i]!.nettoImMonat))}
-      {zeile('Unterschied, €', i => { if (i === 'H') return '–'; const d = r10(real(i, C[i]!.nettoImMonat)) - r10(real('H', H.nettoImMonat)); return (d >= 0 ? '+' : '') + nf(d); })}
-      {zeile('Sicher, €', i => z(i, C[i]!.sicher))}
-      {zeile('Schlecht, €', i => (spannen[i] ? z(i, spannen[i]!.schlecht) : '…'))}
-      {zeile('Gut, €', i => (spannen[i] ? z(i, spannen[i]!.gut) : '…'))}
-      {zeile('Kapital, T€', i => nf(real(i, C[i]!.kapital) / 1000))}
-      {zeile('Wunsch erreicht', i => (spannen[i] ? `${spannen[i]!.treffer} %` : '…'))}
-      {zeile('Alles läuft ab', i => C[i]!.vollAlter)}
-    </tbody></table></div></Abschnitt>
     {!!da.length && <>
       <Abschnitt titel="Einkommen im Alter" info="einkommen">
         <Diagramm id="veink" o={(() => { const x0 = Math.min(...da.map(i => jahre(i)[0]!.alter)), x1 = Math.max(...da.map(i => jahre(i).at(-1)!.alter + 1)); return { titel: 'Einkommen im Vergleich', monat: true, stufen: true, rechts: true, wunsch: plan.einstellungen.kaufkraft ? plan.ich.wunsch : 0, x0, x1, serien: da.map(i => ({ x0: jahre(i)[0]!.alter, y: jahre(i).map(j => kk(j.netto, j.preisindex)), ...stilS(i), n: nm(i) })) }; })()} />
@@ -150,9 +143,9 @@ export function SimVergleich({ breit }: { breit: boolean }) {
         {da.map(i => <PlanEnde key={i} z={i} />)}
       </Abschnitt>
       {Math.max(...da.map(i => C[i]!.vollAlter)) > H.jahre[0]!.alter && <Abschnitt titel="So wächst dein Kapital">
-        <p className="s">Bis zum Beginn aller Auszahlungen.</p>
+        <p className="s">Bis zum Beginn aller Auszahlungen, darunter das Guthaben zu diesem Zeitpunkt.</p>
         <Diagramm id="vkap" o={{ titel: 'Kapital im Vergleich', x0: H.alterHeute, x1: Math.max(...da.map(i => C[i]!.vollAlter)), serien: da.map(i => ({ x0: C[i]!.alterHeute, y: C[i]!.jahre.filter(j => j.alter <= Math.max(...da.map(k => C[k]!.vollAlter))).map(j => kk(j.posten.reduce((s, p) => s + p.stand, 0), j.preisindex)), ...stilS(i), n: nm(i) })) }} />
-        <Legende liste={legende} />
+        <Legende liste={legende.map((l, n) => ({ ...l, n: `${l.n} ${e1k(real(ids[n]!, C[ids[n]!]!.kapital))}` }))} />
       </Abschnitt>}
     </>}
     {!!mitDepot.length && <Abschnitt titel="Entnahme aus dem Depot">

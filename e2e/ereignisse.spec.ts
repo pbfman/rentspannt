@@ -6,7 +6,7 @@ const zuAnnahmen = async (page: Page) => { await reiter(page, 'Aktuell'); await 
 const zurSimulation = async (page: Page) => { await reiter(page, 'Simulation'); if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen', exact: true }).click(); };
 const neu = (page: Page, art: keyof typeof NAMEN) => page.getByLabel('Ereignis hinzufügen').selectOption(art);
 const netto = async (page: Page) => { await reiter(page, 'Übersicht'); return Number((await page.locator('.big').first().textContent())!.replace(/\D/g, '')); };
-const simNetto = async (page: Page) => { await reiter(page, 'Simulation'); if (istHandy(page)) await page.getByRole('button', { name: 'Vergleichen', exact: true }).first().click(); const t = page.locator('tr', { hasText: 'Netto, €' }).locator('td'); return [await t.nth(1).textContent(), await t.nth(2).textContent()].map(x => Number(x!.replace(/\D/g, ''))); };
+const simNetto = async (page: Page) => { await reiter(page, 'Simulation'); if (istHandy(page)) await page.getByRole('button', { name: 'Vergleichen', exact: true }).first().click(); const t = page.locator('.lg button b'); return [await t.nth(0).textContent(), await t.nth(1).textContent()].map(x => Number(x!.replace(/\D/g, ''))); };
 
 for (const art of Object.keys(NAMEN) as (keyof typeof NAMEN)[]) test(`Ereignis „${NAMEN[art]}“ in „Aktuell“: anlegen, ändern, abschalten, löschen, rückgängig`, async ({ page }) => {
   await beispiel(page); const basis = await netto(page), n = NAMEN[art], wert = { arbeitszeit: 'Neue Arbeitszeit', gehalt: 'Mehr oder weniger Gehalt', sparrate: 'Neuer Beitrag im Monat', einmalzahlung: 'Betrag', ruhen: '' }[art];
