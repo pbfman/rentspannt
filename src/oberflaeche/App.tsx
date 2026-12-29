@@ -126,7 +126,7 @@ function Leiste() {
   const s = plan.simulationen.find(x => x.id === ui.sim)!;
   if (ui.tab === 'sim' && ui.simT === 'e' && (plan.vorsorgen.length || !istLeer(s))) {
     const e = ergebnis(ui.sim);
-    const h = ergebnis('H');
+    const h = ergebnis('aktuell');
     const d = r10(e.nettoImMonat / e.preisindex) - r10(h.nettoImMonat / h.preisindex);
     return (
       <div id="leiste">
@@ -164,7 +164,7 @@ function Reiter({ breit, schmal }: { breit: boolean; schmal: boolean }) {
   const { plan, ui, zeige, setBlatt } = useApp();
   const ergebnis = useErgebnisse();
   const kk = useKk();
-  const e = breit && !schmal && plan.vorsorgen.length ? ergebnis('H') : null;
+  const e = breit && !schmal && plan.vorsorgen.length ? ergebnis('aktuell') : null;
   const d = e ? r10(kk(e.wunsch, e.preisindex)) - r10(kk(e.nettoImMonat, e.preisindex)) : 0;
   return (
     <nav id="tabs" aria-label="Bereiche">

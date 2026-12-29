@@ -90,5 +90,5 @@ export interface Stil {
   d: string;
 }
 const stil = (i: number): Stil => ({ f: `--s${(i % 5) + 1}`, d: STRICH[(i + Math.floor(i / 5) * 2) % 5]! });
-export const stilS = (id: string): Stil => (id === 'H' ? { f: '--c1', d: '' } : stil('ABCDEFGHIJ'.indexOf(id)));
+export const stilS = (id: string): Stil => (id === 'aktuell' ? { f: '--c1', d: '' } : stil('ABCDEFGHIJ'.indexOf(id)));
 export const stilP = (id: number): Stil => (id === 1 ? { f: '--c1', d: '' } : stil(id - 2));

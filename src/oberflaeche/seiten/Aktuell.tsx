@@ -63,7 +63,7 @@ export function ListeAktuell({ aktiv }: { aktiv?: string }) {
         ))}
       </div>
       {!!plan.vorsorgen.length && (
-        <button type="button" className="bt v d" onClick={() => setBlatt({ t: 'posten', k: 'H' })}>
+        <button type="button" className="bt v d" onClick={() => setBlatt({ t: 'posten', k: 'aktuell' })}>
           + Vorsorge hinzufügen
         </button>
       )}
@@ -113,7 +113,7 @@ const HERKUNFT = {
 
 function Rechenweg({ id }: { id: string }) {
   const { plan, aendere, setBlatt } = useApp();
-  const e = useErgebnisse()('H');
+  const e = useErgebnisse()('aktuell');
   const kk = useKk();
   const zeilen: Schritt[] = e.rechenweg[id] ?? [];
   const v = plan.vorsorgen.find(x => x.id === id)!;
@@ -167,7 +167,7 @@ function Rechenweg({ id }: { id: string }) {
         </button>
       );
     const m = r.feld ? FELDER[`${v.art}.${r.feld}`] : undefined;
-    const pfad = `H.post.${id}.${r.feld}`;
+    const pfad = `aktuell.post.${id}.${r.feld}`;
     const x = m ? lies(plan, pfad) : null;
     if (!m || typeof x !== 'number') return null;
     return (
@@ -321,11 +321,11 @@ function Rechenweg({ id }: { id: string }) {
 
 export function Detail({ id }: { id: string }) {
   const { plan } = useApp();
-  const e = useErgebnisse()('H');
+  const e = useErgebnisse()('aktuell');
   const kk = useKk();
   const v = plan.vorsorgen.find(x => x.id === id);
   const topf = v?.art === 'betrieblich' || v?.art === 'avd';
-  const spanne = useSpannen(topf ? ['H'] : []).H;
+  const spanne = useSpannen(topf ? ['aktuell'] : []).aktuell;
   if (!v) return null;
   const x = e.posten.find(p => p.id === id);
   const einmal = e.einmalig.filter(l => l.id === id);
@@ -356,7 +356,7 @@ export function Detail({ id }: { id: string }) {
           <p className="s">„geschätzt“ hat die App angenommen. Trägst du deinen Wert ein, verschwindet der Hinweis.</p>
         )}
         <div className="ang">
-          <Felder z="H" v={v} tipp={v.art === 'betrieblich' && spart ? <Wirkung id={id} /> : undefined} />
+          <Felder z="aktuell" v={v} tipp={v.art === 'betrieblich' && spart ? <Wirkung id={id} /> : undefined} />
           {v.art === 'betrieblich' && (
             <Auf
               k={`vb${id}`}
@@ -637,7 +637,7 @@ export function Ich() {
     <>
       <div>
         <Datum
-          pfad="H.ich.geburtsdatum"
+          pfad="aktuell.ich.geburtsdatum"
           label="Geburtsdatum"
           hinweis={`${alterAm(m.geburtsdatum, heute)} Jahre alt. Reguläre Rente mit ${jm(G.regel)}, ab ${monatName(beginnMonat(m.geburtsdatum, G.regel))}.`}
         />
@@ -674,12 +674,12 @@ export function Ich() {
         )}
         <div>
           <Feld
-            pfad="H.ich.brutto"
+            pfad="aktuell.ich.brutto"
             hinweis={pa ? 'dein Gehalt davor oder danach' : m.status === 'selbst' ? 'dein Gewinn vor Steuern' : ''}
           />
           {pa && grv && (
             <Feld
-              pfad={`H.post.${grv.id}.pause.jahre`}
+              pfad={`aktuell.post.${grv.id}.pause.jahre`}
               hinweis={
                 m.status === 'alg'
                   ? '80 % der Rentenbeiträge laufen weiter'
@@ -687,9 +687,9 @@ export function Ich() {
               }
             />
           )}
-          <Feld pfad="H.ich.arbeitBis" />
-          <Feld pfad="H.ich.gehaelter" />
-          <Feld pfad="H.ich.arbeitszeit" />
+          <Feld pfad="aktuell.ich.arbeitBis" />
+          <Feld pfad="aktuell.ich.gehaelter" />
+          <Feld pfad="aktuell.ich.arbeitszeit" />
         </div>
         {verdient && m.brutto > 0 && (
           <p className="kl">
@@ -700,10 +700,10 @@ export function Ich() {
       </Abschnitt>
       <Abschnitt titel="Familie und Abzüge">
         <div>
-          <Feld pfad="H.ich.kinder" />
-          {m.kinder > 0 && <Feld pfad="H.ich.alterJuengstes" />}
+          <Feld pfad="aktuell.ich.kinder" />
+          {m.kinder > 0 && <Feld pfad="aktuell.ich.alterJuengstes" />}
           <Schalter
-            pfad="H.ich.verheiratet"
+            pfad="aktuell.ich.verheiratet"
             label="Verheiratet"
             dabei={(p, an) => {
               if (an && p.ich.steuerklasse === 1) p.ich.steuerklasse = 4;
@@ -716,21 +716,21 @@ export function Ich() {
             </p>
           )}
           <Wahl
-            pfad="H.ich.kvAlter"
+            pfad="aktuell.ich.kvAlter"
             label="Krankenkasse im Alter"
             liste={[
               ['gesetzlich', 'gesetzlich'],
               ['privat', 'privat'],
             ]}
           />
-          {m.kvAlter === 'privat' && <Feld pfad="H.ich.pkvBeitrag" />}
-          <Schalter pfad="H.ich.kirche" label="Kirchensteuer" />
+          {m.kvAlter === 'privat' && <Feld pfad="aktuell.ich.pkvBeitrag" />}
+          <Schalter pfad="aktuell.ich.kirche" label="Kirchensteuer" />
           <Wahl
-            pfad="H.ich.bundesland"
+            pfad="aktuell.ich.bundesland"
             label="Bundesland"
             liste={[['', 'keine Angabe'], ...BUNDESLAENDER.map(b => [b, b] as const)]}
           />
-          <Feld pfad="H.ich.steuerklasse" />
+          <Feld pfad="aktuell.ich.steuerklasse" />
         </div>
       </Abschnitt>
     </>
@@ -748,31 +748,31 @@ export function Annahmen() {
   const rest = (
     <>
       <Gruppe titel="Gehalt und Rente">
-        <Feld pfad="H.ich.gehaltPlus" />
-        <Feld pfad="H.ich.lohnPlus" />
-        <Feld pfad="H.ich.rentenPlus" />
+        <Feld pfad="aktuell.ich.gehaltPlus" />
+        <Feld pfad="aktuell.ich.lohnPlus" />
+        <Feld pfad="aktuell.ich.rentenPlus" />
       </Gruppe>
       <Gruppe titel="Steuern und Beiträge">
-        <Schalter pfad="H.ich.steuergrenzenWachsen" label="Steuergrenzen wachsen mit der Inflation" />
-        {plan.ich.kvAlter === 'gesetzlich' && <Feld pfad="H.ich.zusatzbeitrag" />}
+        <Schalter pfad="aktuell.ich.steuergrenzenWachsen" label="Steuergrenzen wachsen mit der Inflation" />
+        {plan.ich.kvAlter === 'gesetzlich' && <Feld pfad="aktuell.ich.zusatzbeitrag" />}
         <p className="s">
           Rentenbeitrag laut Vorausberechnung: {saetze}. Krankenkasse und Pflege werden in der Rechnung jedes Jahr etwas
           teurer, um 0,03 und 0,02 Punkte.
         </p>
       </Gruppe>
       <Gruppe titel="Wenn sich Gesetze ändern">
-        <Feld pfad="H.ich.avdFoerderungBis" />
-        <Feld pfad="H.ich.kapSteuerAb" />
-        {plan.ich.kapSteuerAb != null && <Feld pfad="H.ich.kapSteuerSatz" />}
+        <Feld pfad="aktuell.ich.avdFoerderungBis" />
+        <Feld pfad="aktuell.ich.kapSteuerAb" />
+        {plan.ich.kapSteuerAb != null && <Feld pfad="aktuell.ich.kapSteuerSatz" />}
       </Gruppe>
     </>
   );
   return (
     <>
       <div>
-        <Feld pfad="H.ich.wunsch" />
-        <Feld pfad="H.ich.wunschAlter" />
-        <Feld pfad="H.ich.inflation" />
+        <Feld pfad="aktuell.ich.wunsch" />
+        <Feld pfad="aktuell.ich.wunschAlter" />
+        <Feld pfad="aktuell.ich.inflation" />
       </div>
       {paket}
       {plan.einstellungen.experte ? (
@@ -790,7 +790,7 @@ export function Annahmen() {
       )}
       <p className="s">Rendite und Kosten stehen bei der jeweiligen Vorsorge.</p>
       <Abschnitt titel="Ereignisse">
-        <Ereignisse z="H" />
+        <Ereignisse z="aktuell" />
       </Abschnitt>
     </>
   );

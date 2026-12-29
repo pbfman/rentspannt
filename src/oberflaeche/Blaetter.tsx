@@ -1,7 +1,7 @@
 // Die Blätter, die von unten aufgehen (am Desktop in der Mitte).
 import { raeumeEreignisse } from '../daten/ereignisse';
 import { useState } from 'react';
-import { istLeer, leereSimulation, MAX_PLAENE, type Art, type Plan } from '../daten/modell';
+import { istLeer, leereSimulation, MAX_PLAENE, type Art, type Plan, type SimId, type Welt } from '../daten/modell';
 import { mitBeginn, type Aenderung } from '../rechnung';
 import { freieSim, legeEntnahmeAn, legeSimAn, merkeZeig, neuerPosten, platzFuerSim } from './aktionen';
 import { Blatt, Icon, Muster } from './bausteine/Basis';
@@ -52,7 +52,7 @@ function Inhalt({ zu }: { zu: () => void }) {
   if (b.t === 'info') {
     let eintrag = INFO[b.k!]!;
     if (b.k === 'betrag') {
-      const e = ergebnis('H');
+      const e = ergebnis('aktuell');
       const jahr = e.jahre.find(j => j.preisindex === e.preisindex)?.jahr;
       const netto = (b.betrag as number | undefined) ?? e.nettoImMonat;
       eintrag = [
@@ -98,13 +98,13 @@ function Inhalt({ zu }: { zu: () => void }) {
       </Blatt>
     );
   if (b.t === 'posten') {
-    const z = b.k!;
+    const z = b.k as Welt;
     const sim = plan.simulationen.find(s => s.id === z);
     const da = [...plan.vorsorgen, ...(sim?.dazu ?? [])];
     const hat = (a: Art) => da.some(v => v.art === a);
     const waehle = (art: Art) => {
       const p = neuerPosten(art, plan, heute, plan.ich.wunschAlter, ui.entnahme);
-      if (z === 'H') {
+      if (z === 'aktuell') {
         aendere(q => {
           q.vorsorgen.push(p);
           if (art === 'avd') {
@@ -131,8 +131,8 @@ function Inhalt({ zu }: { zu: () => void }) {
     ];
     return (
       <Blatt titel="Was kommt dazu?" zu={zu}>
-        <p className="s">{z === 'H' ? 'Nur eintragen, was du wirklich hast.' : 'Nur für die Simulation.'}</p>
-        {z === 'H' && (
+        <p className="s">{z === 'aktuell' ? 'Nur eintragen, was du wirklich hast.' : 'Nur für die Simulation.'}</p>
+        {z === 'aktuell' && (
           <CsvImport
             geburtsdatum={plan.ich.geburtsdatum}
             titel="Aus rentenuebersicht.de übernehmen"
@@ -216,7 +216,7 @@ function Inhalt({ zu }: { zu: () => void }) {
       </Blatt>
     );
   if (b.t === 'simneu') {
-    const e = ergebnis('H');
+    const e = ergebnis('aktuell');
     const d = plan.vorsorgen.find(v => v.art === 'depot');
     const ab = e.vollAlter;
     const leer: Aenderung = { ich: {}, vorsorgen: {}, dazu: [] };
@@ -323,7 +323,7 @@ function Inhalt({ zu }: { zu: () => void }) {
               key={l.id}
               aria-checked={l.an}
               onClick={() => {
-                zeige(S ? { sim: String(l.id) } : { entnahme: +l.id });
+                zeige(S ? { sim: l.id as SimId } : { entnahme: +l.id });
                 zu();
               }}
             >

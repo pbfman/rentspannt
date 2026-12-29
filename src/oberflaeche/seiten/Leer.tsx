@@ -9,7 +9,7 @@ export function Leer() {
       <button type="button" className="bt h v" onClick={() => zeige({ start: 'wiz', wizVoll: false })}>
         Assistent starten
       </button>
-      <button type="button" className="bt v" onClick={() => setBlatt({ t: 'posten', k: 'H' })}>
+      <button type="button" className="bt v" onClick={() => setBlatt({ t: 'posten', k: 'aktuell' })}>
         Vorsorge hinzufügen
       </button>
     </>

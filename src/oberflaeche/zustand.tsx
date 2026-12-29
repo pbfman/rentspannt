@@ -1,6 +1,6 @@
 // Plan (gespeichert) und Bedienzustand (flüchtig). Ergebnisse werden nie gespeichert, sondern neu gerechnet.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { MAX_ZEIGEN, neuerPlan, type Plan, type Welt } from '../daten/modell';
+import { MAX_ZEIGEN, neuerPlan, type Plan, type SimId, type Welt } from '../daten/modell';
 import { ablage, ladePlan } from '../daten/speicher';
 import { migriere } from '../daten/migration';
 import { heuteIso, rechne, type Ergebnis, type Spanne } from '../rechnung';
@@ -17,12 +17,12 @@ export interface Ui {
   wizVoll: boolean;
   tab: Tab;
   stack: Seite[];
-  sim: string;
+  sim: SimId;
   simT: 'e' | 'v';
   entnahme: number;
   entT: 'e' | 'v';
-  basis: string;
-  zeigS: string[];
+  basis: Welt;
+  zeigS: SimId[];
   zeigP: number[];
   offen: Record<string, boolean>;
   zu: Record<string, boolean>;
@@ -57,7 +57,7 @@ const START: Ui = {
   simT: 'e',
   entnahme: 1,
   entT: 'e',
-  basis: 'H',
+  basis: 'aktuell',
   zeigS: [],
   zeigP: [1],
   offen: {},
@@ -165,7 +165,7 @@ export function Anbieter({ children }: { children: ReactNode }) {
     ...ui,
     sim: plan.simulationen.some(s => s.id === ui.sim) ? ui.sim : plan.simulationen[0]!.id,
     entnahme: plan.entnahmen.some(e => e.id === ui.entnahme) ? ui.entnahme : plan.entnahmen[0]!.id,
-    basis: ui.basis === 'H' || plan.simulationen.some(s => s.id === ui.basis) ? ui.basis : 'H',
+    basis: ui.basis === 'aktuell' || plan.simulationen.some(s => s.id === ui.basis) ? ui.basis : 'aktuell',
   };
   // Das Szenario für „Aktuell“ gehört zum Plan, damit nach dem Neuladen dieselbe Zahl dasteht
   useEffect(() => {
@@ -201,16 +201,16 @@ export function ergebnisVon(plan: Plan, welt: Welt, entnahme: number, heute: str
   return e;
 }
 // Eine Simulation kann ein eigenes Entnahme-Szenario haben, sonst gilt das von „Aktuell“
-export const szenarioVon = (plan: Plan, z: string, aktuell: number): number => {
-  const s = z === 'H' ? undefined : plan.simulationen.find(x => x.id === z);
+export const szenarioVon = (plan: Plan, z: Welt, aktuell: number): number => {
+  const s = z === 'aktuell' ? undefined : plan.simulationen.find(x => x.id === z);
   return s?.entnahme !== undefined && plan.entnahmen.some(e => e.id === s.entnahme) ? s.entnahme : aktuell;
 };
 
 export function useErgebnisse() {
   const { plan, heute, ui } = useApp();
   return useCallback(
-    (z: string, entnahme: number = szenarioVon(plan, z, ui.entnahme)) =>
-      ergebnisVon(plan, z === 'H' ? 'aktuell' : (z as Welt), entnahme, heute),
+    (z: Welt, entnahme: number = szenarioVon(plan, z, ui.entnahme)) =>
+      ergebnisVon(plan, z, entnahme, heute),
     [plan, heute, ui.entnahme],
   );
 }
@@ -236,9 +236,9 @@ function useLangsam<T>(f: (weg: AbortSignal) => Promise<T>, abhaengig: unknown[]
 }
 // Ohne Angabe rechnet jede Welt mit ihrem eigenen Entnahme-Szenario. Beim Ändern bleibt der letzte Stand kurz stehen, aber nur,
 // solange er zu demselben Szenario und denselben Jahren gehört. Sonst träfen alte Verläufe auf Jahre, die es nicht mehr gibt.
-export function useSpannen(welten: string[], entnahme?: number): Record<string, Spanne> {
+export function useSpannen(welten: Welt[], entnahme?: number): Partial<Record<Welt, Spanne>> {
   const { plan, heute, ui } = useApp();
-  const sz = (z: string) => entnahme ?? szenarioVon(plan, z, ui.entnahme);
+  const sz = (z: Welt) => entnahme ?? szenarioVon(plan, z, ui.entnahme);
   const kennung = welten.map(z => `${z}.${sz(z)}`).join();
   const wert = useLangsam(
     async weg =>
@@ -246,7 +246,7 @@ export function useSpannen(welten: string[], entnahme?: number): Record<string, 
         await Promise.all(
           welten.map(
             async z =>
-              [`${z}.${sz(z)}`, await verlaeufe(plan, z === 'H' ? 'aktuell' : (z as Welt), sz(z), heute, weg)] as const,
+              [`${z}.${sz(z)}`, await verlaeufe(plan, z, sz(z), heute, weg)] as const,
           ),
         ),
       ),
@@ -255,7 +255,7 @@ export function useSpannen(welten: string[], entnahme?: number): Record<string, 
   return Object.fromEntries(
     welten.flatMap(z => {
       const v = wert?.[`${z}.${sz(z)}`];
-      const jahre = v && ergebnisVon(plan, z === 'H' ? 'aktuell' : (z as Welt), sz(z), heute).jahre;
+      const jahre = v && ergebnisVon(plan, z, sz(z), heute).jahre;
       return v && v.jahre.length === jahre!.length && v.jahre[0]?.alter === jahre![0]?.alter ? [[z, v]] : [];
     }),
   );

@@ -61,7 +61,7 @@ export function Fangnetz({ children }: { children: ReactNode }) {
           entnahme: plan.entnahmen[0]!.id,
           zeigS: [],
           zeigP: [plan.entnahmen[0]!.id],
-          basis: 'H',
+          basis: 'aktuell',
         });
       }}
       sichern={() => void exportiere(plan).then(t => herunterladen(`rentspannt-${heute}.json`, 'application/json', t))}

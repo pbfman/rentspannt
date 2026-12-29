@@ -35,6 +35,33 @@ test('Zehn Simulationen anlegen, fünf liegen nebeneinander', async ({ page }) =
   await expect(page.getByText(/Bis zu 5 nebeneinander/)).toBeVisible();
 });
 
+// Bis zum 29.12.2026 hieß „Aktuell“ intern „H“, genau wie die achte Simulation. Sie zeigte und änderte die echten Daten.
+test('Jede der zehn Simulationen rechnet für sich, „Aktuell“ bleibt unverändert', async ({ page }) => {
+  await beispiel(page);
+  const vorher = await grosserBetrag(page);
+  await reiter(page, 'Simulation');
+  for (const name of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J']) {
+    await page.locator('#kopf .nb').click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /110 € mehr/ })
+      .click();
+    const waehler = page.getByRole('button', { name: new RegExp(`^Simulation ${name} `) });
+    if (!(await waehler.isVisible()))
+      await page.getByRole('button', { name: 'Einstellen', exact: true }).first().click();
+    await expect(waehler).toBeVisible();
+    await page.getByRole('switch', { name: 'Depot mitrechnen' }).click();
+    await expect(page.getByText('ausgeblendet')).toBeVisible();
+  }
+  if (istHandy(page)) await page.getByRole('button', { name: 'Vergleichen', exact: true }).first().click();
+  const werte = (await page.locator('.lg button b').allTextContents()).map(t => t.replace(/[^\d]/g, ''));
+  expect(werte).toHaveLength(11);
+  expect(werte[0]).toBe(vorher);
+  for (const w of werte.slice(1)) expect(Number(w)).toBeLessThan(Number(vorher));
+  await reiter(page, 'Übersicht');
+  expect(await grosserBetrag(page)).toBe(vorher);
+});
+
 test('Posten ausblenden, ändern und beste Aufteilung', async ({ page }) => {
   await beispiel(page);
   await reiter(page, 'Simulation');

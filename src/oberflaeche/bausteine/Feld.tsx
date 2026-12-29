@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Plan } from '../../daten/modell';
+import type { Plan, Welt } from '../../daten/modell';
 import { alterAm, wertHeute } from '../../rechnung';
 import { FELDER, JAHRESZAHL, NULLBAR, startwert, type Meta } from '../felder';
 import { dauer, nf, zahl } from '../format';
@@ -23,9 +23,10 @@ const idVon = (pfad: string) => `f-${pfad.replace(/\./g, '-')}`;
 
 function useFeld(pfad: string) {
   const { plan, aendere, heute } = useApp();
-  const ergebnis = useErgebnisse();
+  const rechne = useErgebnisse();
+  const ergebnis = (w: Welt | 'P', entnahme?: number) => rechne(w === 'P' ? 'aktuell' : w, entnahme);
   const t = pfad.split('.');
-  const z = t[0]!;
+  const z = t[0] as Welt | 'P';
   const istPost = t[1] === 'post';
   const art = istPost ? (lies(plan, `${z}.post.${t[2]}.art`) as string) : z === 'P' ? 'P' : 'ich';
   const feld = istPost ? t.slice(3).join('.') : t[2]!;
@@ -37,7 +38,7 @@ function useFeld(pfad: string) {
     if (feld.startsWith('pause.'))
       wert = feld === 'pause.ab' ? Math.max(alterAm(plan.ich.geburtsdatum, heute) + 1, 40) : 0;
     else if (feld === 'arbeitBis') {
-      wert = ergebnis(z === 'P' ? 'H' : z).arbeitBis;
+      wert = ergebnis(z).arbeitBis;
       auto = 'bis zur gesetzlichen Rente';
     } else if (feld === 'sparBis') {
       wert = ergebnis(z).arbeitBis;
@@ -46,7 +47,7 @@ function useFeld(pfad: string) {
       wert = 2.8;
       auto = 'laut Annahmen: 2,8 % bis 2040, dann 2,6 %';
     } else if (z === 'P' && feld === 'ab') {
-      wert = ergebnis('H', +t[1]!).entnahme?.ab ?? 67;
+      wert = ergebnis('aktuell', +t[1]!).entnahme?.ab ?? 67;
       auto = 'wie beim Depot';
     } else if (z === 'P' && feld === 'rendite') {
       wert = (plan.vorsorgen.find(v => v.art === 'depot') as { rendite?: number } | undefined)?.rendite ?? 6;
@@ -113,12 +114,12 @@ export function Feld({ pfad, hinweis, label }: { pfad: string; hinweis?: ReactNo
     (z === 'P' && (feld === 'ab' || feld === 'rendite')) ||
     (art === 'einnahme' && feld === 'bis');
   const roh = lies(plan, pfad);
-  const aktuell = z !== 'H' && z !== 'P' ? lies(plan, `H${pfad.slice(z.length)}`) : undefined;
-  const neu = z !== 'H' && z !== 'P' && JSON.stringify(aktuell ?? null) !== JSON.stringify(roh ?? null);
+  const aktuell = z !== 'aktuell' && z !== 'P' ? lies(plan, `aktuell${pfad.slice(z.length)}`) : undefined;
+  const neu = z !== 'aktuell' && z !== 'P' && JSON.stringify(aktuell ?? null) !== JSON.stringify(roh ?? null);
   const t = pfad.split('.');
   const geschaetzt =
-    z === 'H' && t[1] === 'post' && plan.vorsorgen.find(v => v.id === t[2])?.geschaetzt.includes(t[3]!);
-  const standard = z === 'H' || z === 'P' ? startwert(art, feld) : undefined;
+    z === 'aktuell' && t[1] === 'post' && plan.vorsorgen.find(v => v.id === t[2])?.geschaetzt.includes(t[3]!);
+  const standard = z === 'aktuell' || z === 'P' ? startwert(art, feld) : undefined;
   const krumm = einheit === 'J.' && !Number.isInteger(wert);
   return (
     <div className={`fe${neu ? ' neu' : ''}`}>
@@ -195,7 +196,7 @@ export function Wahl({
   const z = pfad.split('.')[0]!;
   const id = idVon(pfad);
   const wert = lies(plan, pfad);
-  const neu = z !== 'H' && z !== 'P' && lies(plan, `H${pfad.slice(z.length)}`) !== wert;
+  const neu = z !== 'aktuell' && z !== 'P' && lies(plan, `aktuell${pfad.slice(z.length)}`) !== wert;
   return (
     <div className={`fe${neu ? ' neu' : ''}`}>
       <span className="la">

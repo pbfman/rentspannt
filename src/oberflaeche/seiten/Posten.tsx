@@ -14,16 +14,16 @@ import { Sparplaene } from './Sparplaene';
 
 // Letzter Stand, bis heute hochgerechnet, genau wie in der Rechnung
 export function useStandJetzt() {
-  const e = useErgebnisse()('H');
+  const e = useErgebnisse()('aktuell');
   return (v: Vorsorge) => e.posten.find(p => p.id === v.id)?.standJetzt ?? v.staende.at(-1)?.betrag ?? 0;
 }
 
-function StandZeile({ z, v }: { z: string; v: Vorsorge }) {
+function StandZeile({ z, v }: { z: Welt; v: Vorsorge }) {
   const { heute, setBlatt, plan } = useApp();
   const jetzt = useStandJetzt();
   const [n] = STAND[v.art]!;
   const s = v.staende.at(-1);
-  if (z === 'H') {
+  if (z === 'aktuell') {
     const hoch = s && monateZwischen(s.am, heute) ? `, hochgerechnet ${eur(jetzt(v))}` : '';
     return (
       <button type="button" className="ze" onClick={() => setBlatt({ t: 'stand', k: v.id })}>
@@ -63,7 +63,7 @@ function Pause({ pre, v }: { pre: string; v: Vorsorge }) {
   );
 }
 
-function Rentenbeginn({ z, v }: { z: string; v: Extract<Vorsorge, { art: 'gesetzlich' }> }) {
+function Rentenbeginn({ z, v }: { z: Welt; v: Extract<Vorsorge, { art: 'gesetzlich' }> }) {
   const { plan, heute, aendere, zeige } = useApp();
   const ergebnis = useErgebnisse();
   const kk = useKk();
@@ -162,7 +162,7 @@ function Rentenbeginn({ z, v }: { z: string; v: Extract<Vorsorge, { art: 'gesetz
     <>
       <Feld pfad={`${pre}.beginn`} hinweis={text} />
       <Auf
-        k={(z === 'H' ? 'mo' : 'smo') + v.id}
+        k={(z === 'aktuell' ? 'mo' : 'smo') + v.id}
         art="frage"
         icon="frage"
         titel="Welche Möglichkeiten habe ich?"
@@ -190,15 +190,15 @@ function Bisher({ v }: { v: Vorsorge }) {
   );
 }
 
-const ergebnisVonProbe = (p: Plan, z: string, heute: string) =>
-  rechne(p, z === 'H' ? 'aktuell' : (z as Welt), 1, heute);
+const ergebnisVonProbe = (p: Plan, z: Welt, heute: string) =>
+  rechne(p, z, 1, heute);
 
 // tipp: Hinweis zur Einzahlung, steht gleich unter der Summe
-export function Felder({ z, v, tipp }: { z: string; v: Vorsorge; tipp?: React.ReactNode }) {
+export function Felder({ z, v, tipp }: { z: Welt; v: Vorsorge; tipp?: React.ReactNode }) {
   const { plan } = useApp();
   const ergebnis = useErgebnisse();
   const pre = `${z}.post.${v.id}`;
-  const H = z === 'H';
+  const H = z === 'aktuell';
   const F = (...namen: string[]) => namen.map(f => <Feld key={f} pfad={`${pre}.${f}`} />);
   const kind = (lies(plan, `${z}.ich.kinder`) as number) > 0;
   let oben: React.ReactNode;

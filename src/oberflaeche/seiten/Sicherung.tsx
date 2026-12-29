@@ -55,7 +55,7 @@ function useLaden() {
     notiere(`${heute} ${fingerabdruck(neu)}`);
     halteFest();
     setBlatt(null);
-    zeige({ start: null, sim: neu.simulationen[0]!.id, entnahme: neu.einstellungen.szenario, zeigS: [], basis: 'H' });
+    zeige({ start: null, sim: neu.simulationen[0]!.id, entnahme: neu.einstellungen.szenario, zeigS: [], basis: 'aktuell' });
     melde('Sicherung geladen.', 'Rückgängig', () => {
       ersetze(alt);
       notiere(vorher);

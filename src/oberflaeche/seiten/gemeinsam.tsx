@@ -1,5 +1,5 @@
 // Bausteine, die Übersicht, Simulation und Entnahme teilen.
-import { planBisZu, type Entnahme } from '../../daten/modell';
+import { planBisZu, type Entnahme, type Welt } from '../../daten/modell';
 import type { Ergebnis, Spanne } from '../../rechnung';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { FARBE, KURZ, LANG } from '../felder';
@@ -114,7 +114,7 @@ export const ABZUG_TEXT =
   'Kranken/Pflege sind die Beiträge zur Kranken- und Pflegeversicherung. Beiträge zur Renten- und Arbeitslosenversicherung fallen auf Renten nicht an.';
 
 // Endet der Auszahlplan vor dem Entnahmeplan, knickt das Einkommen ab. Das soll niemand für einen Rechenfehler halten.
-export function PlanEnde({ z }: { z: string }) {
+export function PlanEnde({ z }: { z: Welt }) {
   const { plan, ui, aendere } = useApp();
   const E = plan.entnahmen.find(e => e.id === szenarioVon(plan, z, ui.entnahme))!;
   const alle = alleVon(plan, z).filter(v => !v.aus);
@@ -125,10 +125,10 @@ export function PlanEnde({ z }: { z: string }) {
   return (
     <div className="sp">
       <p>
-        {z === 'H' ? '' : `${z}: `}Das Altersvorsorgedepot zahlt nur bis {v.planBis}, danach fehlt dieses Geld.
+        {z === 'aktuell' ? '' : `${z}: `}Das Altersvorsorgedepot zahlt nur bis {v.planBis}, danach fehlt dieses Geld.
       </p>
       <button type="button" className="tx" onClick={() => aendere(p => setze(p, `${z}.post.${v.id}.planBis`, bis))}>
-        Auszahlplan {z === 'H' ? '' : `von ${z} `}bis {bis} verlängern
+        Auszahlplan {z === 'aktuell' ? '' : `von ${z} `}bis {bis} verlängern
       </button>
     </div>
   );

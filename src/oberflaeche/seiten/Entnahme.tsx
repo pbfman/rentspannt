@@ -1,4 +1,4 @@
-import { MAX_PLAENE, MAX_ZEIGEN, type Entnahme as Szenario } from '../../daten/modell';
+import { MAX_PLAENE, MAX_ZEIGEN, type Entnahme as Szenario, type SimId, type Welt } from '../../daten/modell';
 import type { Ergebnis, Spanne } from '../../rechnung';
 import { neuerPosten } from '../aktionen';
 import { Abschnitt, InfoKnopf, Klappe, Muster, Segment } from '../bausteine/Basis';
@@ -23,8 +23,8 @@ function BasisWahl() {
       <label className="s" htmlFor="basis">
         Rechnet mit den Zahlen von
       </label>
-      <select id="basis" value={ui.basis} onChange={e => zeige({ basis: e.target.value })}>
-        <option value="H">Aktuell</option>
+      <select id="basis" value={ui.basis} onChange={e => zeige({ basis: e.target.value as Welt })}>
+        <option value="aktuell">Aktuell</option>
         {plan.simulationen.map(s => (
           <option key={s.id} value={s.id}>
             Simulation {s.id}: {simName(plan, s)}
@@ -51,11 +51,11 @@ function SimOhneDepot() {
       <button
         type="button"
         className="bt h v"
-        onClick={() => zeige({ tab: 'sim', stack: [], sim: ui.basis, simT: 'e' })}
+        onClick={() => zeige({ tab: 'sim', stack: [], sim: ui.basis as SimId, simT: 'e' })}
       >
         Simulation {ui.basis} ansehen
       </button>
-      <button type="button" className="bt v" onClick={() => zeige({ basis: 'H' })}>
+      <button type="button" className="bt v" onClick={() => zeige({ basis: 'aktuell' })}>
         Zurück zu „Aktuell“
       </button>
     </>
@@ -69,7 +69,7 @@ function Grundlage({ e }: { e: Ergebnis }) {
   const s = plan.simulationen.find(x => x.id === ui.basis);
   if (!s) return null;
   const a = e.entnahme!;
-  const h = ergebnis('H', ui.entnahme).entnahme;
+  const h = ergebnis('aktuell', ui.entnahme).entnahme;
   const gleich =
     h && Math.abs(a.kapital - h.kapital) < 0.5 && Math.abs(a.monatNetto - h.monatNetto) < 0.5 && a.ab === h.ab;
   return (
@@ -511,7 +511,7 @@ export function EntVergleich({ breit }: { breit: boolean }) {
   );
 }
 
-function useVerlaeufeJe(id: string, L: Szenario[]): Record<number, Spanne | undefined> {
+function useVerlaeufeJe(id: Welt, L: Szenario[]): Record<number, Spanne | undefined> {
   // React erlaubt Haken nicht in Schleifen. Mehr als fünf Szenarien zeigen wir nie nebeneinander (MAX_ZEIGEN)
   const werte = [
     useSpannen(L[0] ? [id] : [], L[0]?.id ?? 1)[id],

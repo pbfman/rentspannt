@@ -65,7 +65,7 @@ test('Simulation ohne Depot: die Entnahme sagt das, statt mit „Aktuell“ weit
     await page.getByRole('button', { name: 'Einstellen', exact: true }).click();
   }
   await page.getByRole('button', { name: 'Zurück zu „Aktuell“' }).click();
-  await expect(basis(page)).toHaveValue('H');
+  await expect(basis(page)).toHaveValue('aktuell');
   await expect(imMonat(page)).toBeVisible();
   // Und der Weg zur Simulation, um das Depot dort wieder einzuschalten
   await basis(page).selectOption('A');
@@ -87,7 +87,7 @@ test('Simulation mit anderem Depot: die Entnahme rechnet mit deren Zahlen und ne
   await expect(imMonat(page)).not.toHaveText(vorher);
   await expect(page.getByText(/^Gerechnet mit Simulation A/)).toBeVisible();
   await expect(page.getByText('Dein Depot ist dort genau wie aktuell.')).toHaveCount(0);
-  await basis(page).selectOption('H');
+  await basis(page).selectOption('aktuell');
   await expect(imMonat(page)).toHaveText(vorher);
 });
 

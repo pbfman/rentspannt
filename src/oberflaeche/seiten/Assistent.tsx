@@ -405,7 +405,7 @@ export function Assistent() {
       tab: 'ov',
       stack: [],
       sim: neu.simulationen[0]!.id,
-      basis: 'H',
+      basis: 'aktuell',
       zeigS: [],
       simT: 'e',
       entT: 'e',

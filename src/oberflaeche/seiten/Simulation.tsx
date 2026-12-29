@@ -1,22 +1,22 @@
-import { istLeer, MAX_PLAENE, MAX_ZEIGEN, type Vorsorge } from '../../daten/modell';
+import { istLeer, MAX_PLAENE, MAX_ZEIGEN, type SimId, type Vorsorge, type Welt } from '../../daten/modell';
 import { Abschnitt, Icon, InfoKnopf, Klappe, Mehr, Muster } from '../bausteine/Basis';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { Feld } from '../bausteine/Feld';
 import { FARBE, LANG } from '../felder';
 import { e1k, eur, jm, nf, r10 } from '../format';
 import { beitragVon, entnahmeName, simName, stilS } from '../namen';
-import { alleVon, setze, weltVon } from '../pfade';
+import { alleVon, setze } from '../pfade';
 import { szenarioVon, useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
 import { Balken } from './Balken';
 import { ABZUG_TEXT, AbzugTabelle, PlanEnde, SzenarioWahl, Vorschlaege } from './gemeinsam';
-import { gleichmaessig } from '../../rechnung';
+import { gleichmaessig, type Ergebnis } from '../../rechnung';
 import { Leer } from './Leer';
 import { Felder } from './Posten';
 import { Ereignisse } from './Ereignisse';
 import { Waehler } from './Waehler';
 import { raeumeEreignisse } from '../../daten/ereignisse';
 
-function Karte({ z, v }: { z: string; v: Vorsorge }) {
+function Karte({ z, v }: { z: Welt; v: Vorsorge }) {
   const { plan, ui, zeige, aendere, melde } = useApp();
   const s = plan.simulationen.find(x => x.id === z)!;
   const offen = !!ui.offen[`p${v.id}`];
@@ -86,7 +86,7 @@ function Karte({ z, v }: { z: string; v: Vorsorge }) {
 }
 
 // Welches Entnahme-Szenario diese Simulation rechnet. Wie überall in der Simulation: „wie Aktuell“, bis man etwas ändert.
-function EntnahmeWahl({ z }: { z: string }) {
+function EntnahmeWahl({ z }: { z: Welt }) {
   const { plan, ui, aendere, zeige } = useApp();
   const s = plan.simulationen.find(x => x.id === z)!;
   const hier = plan.entnahmen.find(e => e.id === ui.entnahme)!;
@@ -192,7 +192,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
   const zs = (ui.zeigS.length ? ui.zeigS : belegt.map(s => s.id))
     .filter(i => belegt.some(s => s.id === i))
     .slice(0, MAX_ZEIGEN);
-  const ids = ['H', ...zs];
+  const ids: Welt[] = ['aktuell', ...zs];
   const spannen = useSpannen(ids);
   if (!belegt.length)
     return (
@@ -210,18 +210,18 @@ export function SimVergleich({ breit }: { breit: boolean }) {
         </Abschnitt>
       </>
     );
-  const C = Object.fromEntries(ids.map(i => [i, ergebnis(i)]));
-  const H = C.H!;
-  const nm = (i: string) => (i === 'H' ? 'Aktuell' : i);
-  const real = (i: string, x: number) => kk(x, C[i]!.preisindex);
-  const z = (i: string, x: number) => nf(r10(real(i, x)));
-  const ganz = (i: string, x: number) => nf(Math.round(real(i, x)));
-  const mx = Math.max(H.wunsch / H.preisindex, ...ids.map(i => C[i]!.nettoImMonat / C[i]!.preisindex)) * 1.03;
+  const C = Object.fromEntries(ids.map(i => [i, ergebnis(i)])) as Record<Welt, Ergebnis>;
+  const H = C.aktuell;
+  const nm = (i: Welt) => (i === 'aktuell' ? 'Aktuell' : i);
+  const real = (i: Welt, x: number) => kk(x, C[i].preisindex);
+  const z = (i: Welt, x: number) => nf(r10(real(i, x)));
+  const ganz = (i: Welt, x: number) => nf(Math.round(real(i, x)));
+  const mx = Math.max(H.wunsch / H.preisindex, ...ids.map(i => C[i].nettoImMonat / C[i].preisindex)) * 1.03;
   const gm =
-    Math.max(H.wunsch / H.preisindex, ...ids.map(i => (spannen[i]?.gut ?? C[i]!.nettoImMonat) / C[i]!.preisindex)) *
+    Math.max(H.wunsch / H.preisindex, ...ids.map(i => (spannen[i]?.gut ?? C[i].nettoImMonat) / C[i].preisindex)) *
     1.03;
-  const pc = (i: string, x: number) => (x / C[i]!.preisindex / gm) * 100;
-  const zeile = (t: string, f: (i: string) => React.ReactNode) => (
+  const pc = (i: Welt, x: number) => (x / C[i].preisindex / gm) * 100;
+  const zeile = (t: string, f: (i: Welt) => React.ReactNode) => (
     <tr>
       <td>{t}</td>
       {ids.map(i => (
@@ -230,12 +230,12 @@ export function SimVergleich({ breit }: { breit: boolean }) {
     </tr>
   );
   const legende = ids.map(i => ({ n: nm(i), ...stilS(i), linie: true }));
-  const da = ids.filter(i => C[i]!.posten.length);
-  const mitDepot = ids.filter(i => C[i]!.entnahme);
-  const jahre = (i: string) => C[i]!.jahre.filter(j => j.alter >= C[i]!.vollAlter - 8);
-  const E = (i: string) => plan.entnahmen.find(e => e.id === szenarioVon(plan, i, ui.entnahme))!;
+  const da = ids.filter(i => C[i].posten.length);
+  const mitDepot = ids.filter(i => C[i].entnahme);
+  const jahre = (i: Welt) => C[i].jahre.filter(j => j.alter >= C[i].vollAlter - 8);
+  const E = (i: Welt) => plan.entnahmen.find(e => e.id === szenarioVon(plan, i, ui.entnahme))!;
   const gleich = new Set(mitDepot.map(i => E(i).id)).size < 2;
-  const ab = new Set(ids.map(i => C[i]!.vollAlter));
+  const ab = new Set(ids.map(i => C[i].vollAlter));
   // Ein Auszahlplan beginnt niedrig und steigt. Dann ist das erste Jahr allein kein fairer Vergleich.
   const steigt = ids.some(i =>
     alleVon(plan, i).some(
@@ -244,8 +244,8 @@ export function SimVergleich({ breit }: { breit: boolean }) {
         ((v.art === 'avd' && v.auszahlung === 'plan') || (v.art === 'riester' && v.verwendung === 'uebertragen')),
     ),
   );
-  const G = steigt ? ids.map(i => gleichmaessig(plan, weltVon(i), ui.entnahme, heute)) : [];
-  const umschalten = (id: string) => {
+  const G = steigt ? ids.map(i => gleichmaessig(plan, i, ui.entnahme, heute)) : [];
+  const umschalten = (id: SimId) => {
     if (zs.includes(id)) return zeige({ zeigS: zs.filter(x => x !== id) });
     if (zs.length >= MAX_ZEIGEN) return melde(`Bis zu ${MAX_ZEIGEN} nebeneinander. Blende zuerst eine Linie aus.`);
     zeige({ zeigS: [...zs, id].sort() });
@@ -256,9 +256,9 @@ export function SimVergleich({ breit }: { breit: boolean }) {
         {breit && <h2>Aktuell und Simulationen im Vergleich</h2>}
         <div className="lg">
           <button type="button" role="checkbox" aria-checked="true" disabled>
-            <Muster s={stilS('H')} />
+            <Muster s={stilS('aktuell')} />
             <span>Aktuell</span>
-            <b>{z('H', H.nettoImMonat)} €</b>
+            <b>{z('aktuell', H.nettoImMonat)} €</b>
           </button>
           {belegt.map(s => (
             <button
@@ -286,7 +286,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
         <p className="s">
           {ab.size < 2
             ? `Im ersten Jahr, in dem alles läuft: mit ${H.vollAlter}.`
-            : `Im ersten Jahr, in dem alles läuft: ${ids.map(i => `${nm(i)} mit ${C[i]!.vollAlter}`).join(', ')}.`}
+            : `Im ersten Jahr, in dem alles läuft: ${ids.map(i => `${nm(i)} mit ${C[i].vollAlter}`).join(', ')}.`}
         </p>
         {ids.map(i => (
           <div className="vb" key={i}>
@@ -295,15 +295,15 @@ export function SimVergleich({ breit }: { breit: boolean }) {
               <span className="s">{nm(i)}</span>
             </span>
             <Balken
-              posten={C[i]!.posten.map(p => ({ ...p, netto: p.netto / C[i]!.preisindex }))}
+              posten={C[i].posten.map(p => ({ ...p, netto: p.netto / C[i].preisindex }))}
               mx={mx}
-              wunsch={C[i]!.wunsch / C[i]!.preisindex}
+              wunsch={C[i].wunsch / C[i].preisindex}
             />
-            <b>{z(i, C[i]!.nettoImMonat)} €</b>
+            <b>{z(i, C[i].nettoImMonat)} €</b>
           </div>
         ))}
         <Legende
-          liste={[...new Set(ids.flatMap(i => C[i]!.posten.map(p => p.art)))].map(a => ({ n: LANG[a]!, f: FARBE[a]! }))}
+          liste={[...new Set(ids.flatMap(i => C[i].posten.map(p => p.art)))].map(a => ({ n: LANG[a]!, f: FARBE[a]! }))}
         />
         {steigt && (
           <div className="kl">
@@ -342,19 +342,19 @@ export function SimVergleich({ breit }: { breit: boolean }) {
               </tr>
             </thead>
             <tbody>
-              {zeile('Vor Abzügen', i => ganz(i, C[i]!.bruttoImMonat))}
-              {zeile('Steuern', i => ganz(i, -C[i]!.steuer))}
-              {zeile('Kranken- und Pflegekasse', i => ganz(i, -C[i]!.krankenkasse))}
+              {zeile('Vor Abzügen', i => ganz(i, C[i].bruttoImMonat))}
+              {zeile('Steuern', i => ganz(i, -C[i].steuer))}
+              {zeile('Kranken- und Pflegekasse', i => ganz(i, -C[i].krankenkasse))}
               <tr className="su">
                 <td>Netto</td>
                 {ids.map(i => (
-                  <td key={i}>{ganz(i, C[i]!.nettoImMonat)}</td>
+                  <td key={i}>{ganz(i, C[i].nettoImMonat)}</td>
                 ))}
               </tr>
               {ids.length > 1 &&
                 zeile('Gegenüber aktuell', i => {
-                  if (i === 'H') return '–';
-                  const d = Math.round(real(i, C[i]!.nettoImMonat)) - Math.round(real('H', H.nettoImMonat));
+                  if (i === 'aktuell') return '–';
+                  const d = Math.round(real(i, C[i].nettoImMonat)) - Math.round(real('aktuell', H.nettoImMonat));
                   return (d > 0 ? '+' : '') + nf(d);
                 })}
             </tbody>
@@ -368,7 +368,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
                   <p className="ti">
                     <Muster s={stilS(i)} />
                     <b>
-                      {i === 'H'
+                      {i === 'aktuell'
                         ? 'Aktuell'
                         : `${i}: ${simName(
                             plan,
@@ -376,7 +376,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
                           )}`}
                     </b>
                   </p>
-                  <AbzugTabelle e={C[i]!} />
+                  <AbzugTabelle e={C[i]} />
                 </div>
               ))}
               <p className="s">{ABZUG_TEXT}</p>
@@ -391,7 +391,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
         </p>
         {ids.map(i => {
           const v = spannen[i];
-          const c = C[i]!;
+          const c = C[i];
           if (!v)
             return (
               <p className="s" key={i} role="status">
@@ -483,7 +483,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
               <PlanEnde key={i} z={i} />
             ))}
           </Abschnitt>
-          {Math.max(...da.map(i => C[i]!.vollAlter)) > H.jahre[0]!.alter && (
+          {Math.max(...da.map(i => C[i].vollAlter)) > H.jahre[0]!.alter && (
             <Abschnitt titel="So wächst dein Kapital">
               <p className="s">Bis zum Beginn aller Auszahlungen, darunter das Guthaben zu diesem Zeitpunkt.</p>
               <Diagramm
@@ -491,10 +491,10 @@ export function SimVergleich({ breit }: { breit: boolean }) {
                 o={{
                   titel: 'Kapital im Vergleich',
                   x0: H.alterHeute,
-                  x1: Math.max(...da.map(i => C[i]!.vollAlter)),
+                  x1: Math.max(...da.map(i => C[i].vollAlter)),
                   serien: da.map(i => ({
-                    x0: C[i]!.alterHeute,
-                    y: C[i]!.jahre.filter(j => j.alter <= Math.max(...da.map(k => C[k]!.vollAlter))).map(j =>
+                    x0: C[i].alterHeute,
+                    y: C[i].jahre.filter(j => j.alter <= Math.max(...da.map(k => C[k].vollAlter))).map(j =>
                       kk(
                         j.posten.reduce((s, p) => s + p.stand, 0),
                         j.preisindex,
@@ -506,7 +506,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
                 }}
               />
               <Legende
-                liste={legende.map((l, n) => ({ ...l, n: `${l.n} ${e1k(real(ids[n]!, C[ids[n]!]!.kapital))}` }))}
+                liste={legende.map((l, n) => ({ ...l, n: `${l.n} ${e1k(real(ids[n]!, C[ids[n]!].kapital))}` }))}
               />
             </Abschnitt>
           )}
@@ -528,7 +528,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
           <Diagramm
             id="vent"
             o={(() => {
-              const von = (i: string) => C[i]!.entnahme!.ab;
+              const von = (i: Welt) => C[i].entnahme!.ab;
               const x0 = Math.min(...mitDepot.map(von));
               return {
                 titel: 'Depot in der Rente im Vergleich',
@@ -538,8 +538,8 @@ export function SimVergleich({ breit }: { breit: boolean }) {
                 serien: mitDepot.map(i => ({
                   x0: von(i),
                   y: [
-                    kk(C[i]!.entnahme!.kapital, C[i]!.entnahme!.preisindex),
-                    ...C[i]!.entnahme!.verlauf.filter(q => q.alter >= von(i) && q.alter < E(i).bis).map(q =>
+                    kk(C[i].entnahme!.kapital, C[i].entnahme!.preisindex),
+                    ...C[i].entnahme!.verlauf.filter(q => q.alter >= von(i) && q.alter < E(i).bis).map(q =>
                       kk(q.stand, q.preisindex),
                     ),
                   ],

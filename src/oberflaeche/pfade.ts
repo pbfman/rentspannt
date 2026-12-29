@@ -1,9 +1,8 @@
-// Lesen und Setzen über Pfade wie „H.ich.inflation“, „A.post.d1.sparrate“, „P.1.bis“.
-// H ist „Aktuell“, A bis J sind Simulationen (nur Abweichungen), P die Entnahme-Szenarien.
-import { istLeer, type Plan, type Simulation, type SimId, type Vorsorge, type Welt } from '../daten/modell';
+// Lesen und Setzen über Pfade wie „aktuell.ich.inflation“, „A.post.d1.sparrate“, „P.1.bis“.
+// Vorne steht die Welt: „aktuell“ oder eine Simulation A bis J (nur Abweichungen). P sind die Entnahme-Szenarien.
+import { istLeer, type Plan, type Simulation, type Vorsorge, type Welt } from '../daten/modell';
 import { lage } from '../daten/welt';
 
-export const weltVon = (z: string): Welt => (z === 'H' ? 'aktuell' : (z as SimId));
 type Objekt = Record<string, unknown>;
 const hole = (o: unknown, weg: string[]) => weg.reduce<unknown>((x, k) => (x as Objekt | undefined)?.[k], o);
 
@@ -14,15 +13,15 @@ export function lies(plan: Plan, pfad: string): unknown {
       plan.entnahmen.find(e => e.id === +a),
       [b],
     );
-  const l = lage(plan, weltVon(z));
+  const l = lage(plan, z as Welt);
   if (a === 'ich') return hole(l.ich, [b]);
-  const v = l.vorsorgen.find(x => x.id === b) ?? alleVon(plan, z).find(x => x.id === b);
+  const v = l.vorsorgen.find(x => x.id === b) ?? alleVon(plan, z as Welt).find(x => x.id === b);
   if (f[0] === 'aus') return !!(v as Objekt | undefined)?.aus;
   return hole(v, f);
 }
 
-export function alleVon(plan: Plan, z: string): Vorsorge[] {
-  const s = z === 'H' ? undefined : plan.simulationen.find(x => x.id === z);
+export function alleVon(plan: Plan, z: Welt): Vorsorge[] {
+  const s = z === 'aktuell' ? undefined : plan.simulationen.find(x => x.id === z);
   if (!s) return plan.vorsorgen;
   return [...plan.vorsorgen, ...s.dazu].map(v => ({ ...v, ...s.vorsorgen[v.id] }) as Vorsorge);
 }
@@ -36,7 +35,7 @@ export function setze(plan: Plan, pfad: string, wert: unknown): void {
     (plan.entnahmen.find(e => e.id === +a) as unknown as Objekt)[b] = wert;
     return;
   }
-  if (z === 'H') {
+  if (z === 'aktuell') {
     if (a === 'ich') {
       (plan.ich as unknown as Objekt)[b] = wert;
       return;

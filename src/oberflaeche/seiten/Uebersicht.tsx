@@ -47,8 +47,8 @@ export function useUebersicht() {
   const { plan, ui, zeige } = useApp();
   const ergebnis = useErgebnisse();
   const kk = useKk();
-  const e = ergebnis('H');
-  const v = useSpannen(plan.vorsorgen.length ? ['H'] : []).H;
+  const e = ergebnis('aktuell');
+  const v = useSpannen(plan.vorsorgen.length ? ['aktuell'] : []).aktuell;
   const E = plan.entnahmen.find(x => x.id === ui.entnahme)!;
   const schaetz = useGeschaetzt();
   const alt = neuerungen(plan.gesetz).filter(x => !x.an).length;
@@ -234,7 +234,7 @@ export function useUebersicht() {
     eink: (
       <Abschnitt titel="Dein Einkommen im Alter" info="einkommen">
         <EinkommenDiagramm e={e} v={v} />
-        <PlanEnde z="H" />
+        <PlanEnde z="aktuell" />
       </Abschnitt>
     ),
     kapital:

@@ -1,6 +1,6 @@
 // Ereignisse: Was sich ab einem bestimmten Alter ändert. In „Aktuell“ steht, was schon feststeht, in einer Simulation das „Was wäre, wenn“.
 import { brauchtVertrag, passendeVertraege, raeumeEreignisse } from '../../daten/ereignisse';
-import { neueId, type Ereignis, type Plan } from '../../daten/modell';
+import { neueId, type Ereignis, type Plan, type Welt } from '../../daten/modell';
 import { alterAm } from '../../rechnung';
 import { Icon } from '../bausteine/Basis';
 import { nf } from '../format';
@@ -31,9 +31,9 @@ const FRAGE: Record<Ereignis['art'], string> = {
   ruhen: '',
 };
 
-export function Ereignisse({ z }: { z: string }) {
+export function Ereignisse({ z }: { z: Welt }) {
   const { plan, heute, aendere, melde, ersetze } = useApp();
-  const H = z === 'H';
+  const H = z === 'aktuell';
   const alter = alterAm(plan.ich.geburtsdatum, heute);
   const sim = plan.simulationen.find(s => s.id === z);
   const vertraege = alleVon(plan, z);
