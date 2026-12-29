@@ -32,7 +32,7 @@ Handy und Desktop zeigen dieselben Inhalte, nur anders angeordnet. Am Desktop li
 
 Assistent beim ersten Start · Ein Thema pro Schritt, Schätzwerte erlaubt. Kenner können ihn überspringen.\
 Aktuell: deine echten Daten · Über mich · Geburtsdatum, Kinder, Gehalt · Gesetzliche Rente · aus dem Rentenbrief oder geschätzt · Betriebliche Altersvorsorge und AVD · eine Detailseite je Vertrag · Depot · Stand und Sparrate je Depot · Wunsch und Annahmen · Wunschbetrag, Inflation, Löhne\
-Ergebnis und Ausprobieren · Übersicht · Netto im Monat, Lücke, Vorschläge · Simulation · Posten ausblenden, ändern, dazustellen · Beste Aufteilung (Plus) · Depot, AVD und bAV automatisch verteilt · Entnahme · Depot aufbrauchen, erhalten oder fester Betrag · Wenn die Börse schwankt · schlecht, erwartet und gut im Vergleich\
+Ergebnis und Ausprobieren · Übersicht · Netto im Monat, Lücke, Vorschläge · Simulation · Posten ausblenden, ändern, dazustellen · Beste Aufteilung · Depot, AVD und bAV automatisch verteilt · Entnahme · Depot aufbrauchen, erhalten oder fester Betrag · Wenn die Börse schwankt · schlecht, erwartet und gut im Vergleich\
 Rechenweg als Tabelle · Jeder Posten mit Wert, Formel und Herkunft, dazu jedes Jahr als Zeile. · Eigene Eingaben lassen sich direkt in der Tabelle ändern.
 
 ### Assistent
@@ -472,19 +472,11 @@ Daraus folgt für uns: klein bleiben und zuerst liefern, was beiden fehlt. Das s
 
 ## Finanzierung
 
-Alle Berechnungen sind kostenlos, ohne Werbung und ohne Begrenzung bei Depots. Geld kostet nur „Plus“: einmal 6,99 €, für immer. Die Regel lautet: Eins nach dem anderen ist frei, mehrere gleichzeitig ist Plus.
+Alle Funktionen sind für alle da, ohne Werbung und ohne Begrenzung. Ein „Plus“ gibt es seit dem 29. Dezember 2026 nicht mehr.
 
-| Funktion | Kostenlos | Plus |
-| --- | --- | --- |
-| Vorsorgearten und Depots | alle, beliebig viele | alle, beliebig viele |
-| Simulationen gleichzeitig | 1 | bis zu 10 anlegen, 5 nebeneinander vergleichen |
-| Entnahmepläne gleichzeitig | 1, alle Arten | bis zu 10 anlegen, 5 nebeneinander vergleichen |
-| Gute und schlechte Börse, Monte Carlo | ja | ja |
-| Beste Aufteilung finden | nein | ja |
-| Rechenweg, Export, neue Werte, App-Sperre | ja | ja |
-
-- **Play Store:** Plus läuft über die Abrechnung von Google. [Links zu anderen Bezahlwegen](https://support.google.com/googleplay/android-developer/answer/9858738) sind dort nicht erlaubt.
-- **Webseite und Docker:** Plus ist dort frei. Mit der offenen Lizenz (AGPL) darf ohnehin jeder die App selbst bauen, bezahlt wird die bequeme Version aus dem Store.
+- **Webseite und Docker:** kostenlos.
+- **Android-App im Play Store:** einmalig 6,99 €. Sie schützt die Zahlen zusätzlich (Sperre, Verschlüsselung, Bildschirmschutz), und der Kauf unterstützt die Entwicklung. Verkauf, Mehrwertsteuer und Belege übernimmt Google.
+- **Quelltext:** offen (AGPL). Jeder darf die App selbst bauen.
 - **Hinweise in der App:** keine Beratung, keine Produktempfehlung, Ergebnisse ohne Gewähr.
 
 ## Etappen
@@ -494,7 +486,7 @@ Alle Berechnungen sind kostenlos, ohne Werbung und ohne Begrenzung bei Depots. G
 3. **Version 1 als Webseite und Docker:** alle Bereiche aus dem Prototyp mit echter Rechnung, danach Riester, weitere Einnahmen, Leitplanken und Ereignisse
 4. **Vergleich mit anderen Rechnern:** Abweichungen erklären oder beheben
 5. **Veröffentlichung als Open Source:** Projektseite, Webversion und Wertedatei bei netcup, automatische Suche nach neuen Werten
-6. **Android-App im Play Store:** Verschlüsselung, App-Sperre, Plus
+6. **Android-App im Play Store:** Verschlüsselung, App-Sperre
 7. **Version 2:** weitere Vorsorgearten
 
 Bauplan für den Agenten mit Technik, Rechenregeln und Arbeitspaketen: [Umsetzung](umsetzung.md)
@@ -515,7 +507,7 @@ Bei der DENIC fand sich am 27. Dezember 2026 kein Eintrag für rentspannt.de und
 - **Neue Werte:** automatische Suche und Veröffentlichung, Rückfrage nur bei Widersprüchen
 - **Hosting:** Webhosting und Domain bei netcup
 - **Lizenz:** AGPL 3.0 oder neuer, Name und Logo ausgenommen (bis 29. Dezember 2026 MIT)
-- **Finanzierung:** Rechnen kostenlos, „Plus“ einmalig 6,99 € für mehrere Pläne gleichzeitig und „Beste Aufteilung finden“
+- **Finanzierung:** Webseite kostenlos, Android-App einmalig 6,99 €
 - **Plattform:** Webseite, Docker und Android, iOS später
 - Darstellung: „Aktuell“ ist durchgezogen, alles Abweichende gestrichelt
 - Börse in der Rente: Crash und schwache Jahre stellt man je Entnahme-Szenario ein

@@ -1,4 +1,4 @@
-import { beispiel, expect, grosserBetrag, istHandy, plusAn, reiter, test } from './hilfen';
+import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
 
 test('Ein Vorschlag legt eine Simulation an, „Aktuell“ bleibt unverändert', async ({ page }) => {
   await beispiel(page);
@@ -7,17 +7,15 @@ test('Ein Vorschlag legt eine Simulation an, „Aktuell“ bleibt unverändert',
   await expect(page.getByText('Zahlen nebeneinander')).toBeVisible();
   await reiter(page, 'Übersicht');
   expect(await grosserBetrag(page)).toBe(vorher);
-  // Der zweite Vorschlag überschreibt nichts, sondern fragt
+  // Der zweite Vorschlag überschreibt nichts, sondern liegt daneben
   await page.getByRole('button', { name: /Alles erst ab/ }).click();
-  await expect(page.getByRole('dialog')).toContainText('Daneben anlegen?');
-  await page.getByRole('button', { name: /Simulation A ersetzen/ }).click();
-  await page.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(page.locator('.lg button').filter({ hasText: 'AVD' })).toBeVisible();
+  await expect(page.getByText('Simulation B angelegt.')).toBeVisible();
+  await expect(page.locator('.lg button').filter({ hasText: 'AVD' })).toBeVisible(); await expect(page.locator('.lg button').filter({ hasText: /Alles ab/ })).toBeVisible();
 });
 
 test('Zehn Simulationen anlegen, fünf liegen nebeneinander', async ({ page }) => {
   await beispiel(page);
-  await plusAn(page);
+ 
   await reiter(page, 'Simulation');
   if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen' }).click();
   for (let i = 0; i < 10; i++) {
@@ -38,7 +36,7 @@ test('Posten ausblenden, ändern und beste Aufteilung', async ({ page }) => {
   await reiter(page, 'Simulation');
   await page.getByRole('switch', { name: 'Depot mitrechnen' }).click();
   await expect(page.getByText('ausgeblendet')).toBeVisible();
-  await plusAn(page);
+ 
   await reiter(page, 'Simulation');
   if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen' }).click();
   await page.getByRole('button', { name: /Beste Aufteilung finden/ }).click();
@@ -48,7 +46,7 @@ test('Posten ausblenden, ändern und beste Aufteilung', async ({ page }) => {
 });
 
 test('Simulation mit eigenem Entnahme-Szenario: rechnet damit, „Aktuell“ bleibt, löschen räumt auf', async ({ page }) => {
-  await beispiel(page); await plusAn(page);
+  await beispiel(page);
   await reiter(page, 'Entnahme'); await page.locator('#kopf .nb').click(); await page.getByRole('dialog').getByRole('button', { name: 'Kapital erhalten' }).click();
   await reiter(page, 'Übersicht'); await page.locator('#szov').selectOption('1'); await expect(page.locator('.big').first()).toContainText('2.850');
   await reiter(page, 'Simulation'); if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen', exact: true }).click();
@@ -66,7 +64,7 @@ test('Simulation mit eigenem Entnahme-Szenario: rechnet damit, „Aktuell“ ble
 });
 
 test('Zwei Fenster mit verschiedenen Szenarien überschreiben sich nicht endlos', async ({ page, context }) => {
-  await beispiel(page); await plusAn(page); await reiter(page, 'Entnahme'); await page.locator('#kopf .nb').click(); await page.getByRole('dialog').getByRole('button', { name: 'Kapital erhalten' }).click(); await page.waitForTimeout(300);
+  await beispiel(page); await reiter(page, 'Entnahme'); await page.locator('#kopf .nb').click(); await page.getByRole('dialog').getByRole('button', { name: 'Kapital erhalten' }).click(); await page.waitForTimeout(300);
   const zwei = await context.newPage(); await zwei.goto('./'); await expect(zwei.locator('#szov')).toBeVisible();
   await reiter(page, 'Übersicht'); await page.locator('#szov').selectOption('1'); await expect(zwei.locator('#szov')).toHaveValue('1');
   await zwei.evaluate(() => { const w = window as unknown as { n: number }; w.n = 0; new BroadcastChannel('rentspannt').onmessage = () => { w.n++; }; });

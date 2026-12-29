@@ -29,7 +29,6 @@ function useLaden() {
   const { plan, heute, ersetze, zeige, setBlatt, melde } = useApp();
   return async (text: string, passwort: string) => {
     const neu = await importiere(text, passwort), alt = plan, vorher = lies(GESICHERT, '');
-    if (ANDROID) neu.einstellungen.plus = false;
     ersetze(neu); notiere(`${heute} ${fingerabdruck(neu)}`); halteFest(); setBlatt(null);
     zeige({ start: null, sim: neu.simulationen[0]!.id, entnahme: neu.einstellungen.szenario, zeigS: [], basis: 'H' });
     melde('Sicherung geladen.', 'Rückgängig', () => { ersetze(alt); notiere(vorher); });

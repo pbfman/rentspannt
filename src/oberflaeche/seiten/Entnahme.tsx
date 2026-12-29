@@ -1,7 +1,7 @@
 import { MAX_PLAENE, MAX_ZEIGEN, type Entnahme as Szenario } from '../../daten/modell';
 import type { Ergebnis, Spanne } from '../../rechnung';
 import { neuerPosten } from '../aktionen';
-import { Abschnitt, InfoKnopf, Klappe, Muster, PlusMarke, Segment } from '../bausteine/Basis';
+import { Abschnitt, InfoKnopf, Klappe, Muster, Segment } from '../bausteine/Basis';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { Feld } from '../bausteine/Feld';
 import { e10, e1k, eur, jm, nf, r10 } from '../format';
@@ -102,8 +102,8 @@ export function EntVergleich({ breit }: { breit: boolean }) {
   const zs = ui.zeigP.filter(i => plan.entnahmen.some(e => e.id === i)).slice(0, MAX_ZEIGEN), L = plan.entnahmen.filter(e => zs.includes(e.id));
   const C = (e: Szenario) => ergebnis(id, e.id), spannen = useVerlaeufeJe(id, L);
   if (!ergebnis(id).entnahme) return breit ? null : <><BasisWahl /><section className="ab"><SimOhneDepot /></section></>;
-  if (!plan.einstellungen.plus && plan.entnahmen.length < 2) return <section className="ab oz"><h2>Mehrere Szenarien nebeneinander</h2><p>Lege zum Beispiel „Aufbrauchen“ neben „Aufbrauchen mit Crash“ und sieh beide im selben Diagramm und in einer Tabelle.</p>
-    <button type="button" className="bt h v" onClick={() => setBlatt({ t: 'plus', text: `Kostenlos gibt es ein Entnahme-Szenario. Mit Plus legst du bis zu ${MAX_PLAENE} an und siehst bis zu ${MAX_ZEIGEN} nebeneinander.` })}>Weiteres Szenario anlegen <PlusMarke /></button></section>;
+  if (plan.entnahmen.length < 2) return <section className="ab oz"><h2>Mehrere Szenarien nebeneinander</h2><p>Lege zum Beispiel „Aufbrauchen“ neben „Aufbrauchen mit Crash“ und sieh beide im selben Diagramm und in einer Tabelle.</p>
+    <button type="button" className="bt h v" onClick={() => setBlatt({ t: 'planneu' })}>Weiteres Szenario anlegen</button></section>;
   const umschalten = (i: number) => {
     if (zs.includes(i)) return zeige({ zeigP: zs.filter(x => x !== i) });
     if (zs.length >= MAX_ZEIGEN) return melde(`Bis zu ${MAX_ZEIGEN} nebeneinander. Blende zuerst eine Linie aus.`);

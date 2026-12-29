@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { istLeer } from '../daten/modell';
 import { Blaetter } from './Blaetter';
 import { etwasOffen, Sperre } from './sperre';
-import { Icon, PlusMarke } from './bausteine/Basis';
+import { Icon } from './bausteine/Basis';
 import { Logo } from './bausteine/Logo';
 import { e10, eur, pm, r10 } from './format';
 import { platzFuerSim } from './aktionen';
@@ -12,7 +12,7 @@ import { Annahmen, Detail, Geschaetzt, Ich, ListeAktuell } from './seiten/Aktuel
 import { Assistent } from './seiten/Assistent';
 import { EntEinstellen, EntVergleich, Entnahme, KeinDepot } from './seiten/Entnahme';
 import { Leer } from './seiten/Leer';
-import { BesteSeite, GesetzeSeite, MehrSeite, PlusSeite, Ueber } from './seiten/Mehr';
+import { BesteSeite, GesetzeSeite, MehrSeite, Ueber } from './seiten/Mehr';
 import { SimEinstellen, SimVergleich, Simulation } from './seiten/Simulation';
 import { LokalHinweis } from './seiten/Lokal';
 import { SicherHinweis, SicherPunkt } from './seiten/Sicherung';
@@ -43,7 +43,6 @@ function useSeite() {
       case 'annahmen': return { titel: 'Wunsch und Annahmen', inhalt: <Annahmen /> };
       case 'est': return { titel: 'Geschätzte Werte', inhalt: <Geschaetzt /> };
       case 'neu': return { titel: 'Gesetze und neue Werte', inhalt: <GesetzeSeite /> };
-      case 'plus': return { titel: 'Plus', inhalt: <PlusSeite /> };
       case 'best': return { titel: 'Beste Aufteilung', inhalt: <BesteSeite /> };
       case 'ueber': return { titel: 'Über die App', inhalt: <Ueber /> };
       default: return { titel: '', inhalt: null };
@@ -59,16 +58,15 @@ const Papierkorb = ({ s }: { s: Seite }) => {
 // Kopfzeile: Titel, Zurück und „+ Neu“
 function Kopf({ oben, unter, breit }: { oben: Seite; unter: boolean; breit: boolean }) {
   const { plan, zeige, setBlatt, melde } = useApp(), seite = useSeite();
-  const plus = plan.einstellungen.plus, hatDepot = plan.vorsorgen.some(v => v.art === 'depot');
-  const simNeu = () => (platzFuerSim(plan) ? setBlatt({ t: 'simneu' }) : plus ? melde('Mehr als 10 Simulationen gehen nicht. Lösche zuerst eine.') : setBlatt({ t: 'plus', text: 'Kostenlos gibt es eine Simulation, die du mit „Aktuell“ vergleichst. Mit Plus legst du bis zu 10 an und siehst bis zu 5 nebeneinander.' }));
-  const planNeu = () => (plus ? setBlatt({ t: 'planneu' }) : setBlatt({ t: 'plus', text: 'Kostenlos gibt es ein Entnahme-Szenario. Mit Plus legst du bis zu 10 an, zum Beispiel mit und ohne Crash, und siehst bis zu 5 nebeneinander.' }));
+  const hatDepot = plan.vorsorgen.some(v => v.art === 'depot');
+  const simNeu = () => (platzFuerSim(plan) ? setBlatt({ t: 'simneu' }) : melde('Mehr als 10 Simulationen gehen nicht. Lösche zuerst eine.'));
   return <header id="kopf">
     {unter && <button type="button" className="bk" aria-label="Zurück" onClick={() => zeige(u => ({ stack: u.stack.slice(0, -1) }))}><Icon name="back" /></button>}
     {!unter && !breit && <Logo />}
     <h1>{seite(oben).titel}</h1>
     <Papierkorb s={oben} />
-    {!unter && oben.p === 'sim' && plan.vorsorgen.length > 0 && <button type="button" className="nb" onClick={simNeu}>+ Neu {!platzFuerSim(plan) && !plus && <PlusMarke />}</button>}
-    {!unter && oben.p === 'ent' && hatDepot && <button type="button" className="nb" onClick={planNeu}>+ Neu {!plus && <PlusMarke />}</button>}
+    {!unter && oben.p === 'sim' && plan.vorsorgen.length > 0 && <button type="button" className="nb" onClick={simNeu}>+ Neu</button>}
+    {!unter && oben.p === 'ent' && hatDepot && <button type="button" className="nb" onClick={() => setBlatt({ t: 'planneu' })}>+ Neu</button>}
   </header>;
 }
 

@@ -12,7 +12,7 @@ const voll = (): Plan => {
   p.vorsorgen.push(neueBetriebliche({ id: 'b', staende: stand(5000), pause: { ab: 40, jahre: 2, beitrag: 10 } }));
   p.simulationen = [{ ...leereSimulation('A'), name: 'Mehr sparen', ich: { inflation: 3 }, vorsorgen: { d: { sparrate: 500 }, b: { aus: true } }, dazu: [neuesDepot({ id: 'x' })] }];
   p.entnahmen = [neueEntnahme(1), neueEntnahme(3, { art: 'fest', boerse: 'crash' })];
-  p.gesetz.entwuerfe = ['est.tarif@2027']; p.einstellungen.plus = true;
+  p.gesetz.entwuerfe = ['est.tarif@2027'];
   return p;
 };
 
@@ -58,4 +58,9 @@ describe('Fingerabdruck der Sicherung', () => {
     expect(fingerabdruck({ ...p, einstellungen: { ...p.einstellungen, experte: true } })).toBe(a);
     expect(fingerabdruck({ ...p, ich: { ...p.ich, brutto: p.ich.brutto + 1 } })).not.toBe(a);
   });
+});
+
+it('Sicherungen aus der Zeit mit „Plus“ lassen sich weiter laden, der Schalter verschwindet', async () => {
+  const p = voll(), alt = JSON.parse(await exportiere(p)); alt.plan.einstellungen.plus = true;
+  expect(await importiere(JSON.stringify(alt))).toEqual(p);
 });

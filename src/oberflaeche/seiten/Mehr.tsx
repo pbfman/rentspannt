@@ -4,12 +4,12 @@ import kernLizenz from '../../../kern/vorsorgeplan/LICENSE?raw';
 import reactLizenz from '../../../node_modules/react/LICENSE?raw';
 import interLizenz from '../../../node_modules/@fontsource/inter/LICENSE?raw';
 import outfitLizenz from '../../../node_modules/@fontsource/outfit/LICENSE?raw';
-import { MAX_PLAENE, MAX_ZEIGEN, neuerPlan, type Plan } from '../../daten/modell';
+import { neuerPlan, type Plan } from '../../daten/modell';
 import { ablage } from '../../daten/speicher';
 import { MITGELIEFERT, neuerungen, type Wert } from '../../gesetz';
 import { grenzenVon } from '../../rechnung';
 import { RENTENREFORM, schalteEntwurf, STEUERREFORM, suche } from '../gesetze';
-import { Abschnitt, InfoKnopf, Mehr as Aufklappen, PlusMarke, Segment } from '../bausteine/Basis';
+import { Abschnitt, InfoKnopf, Mehr as Aufklappen, Segment } from '../bausteine/Basis';
 import { lies, merke, SCHUTZ, SPERRE } from '../sperre';
 import { eur, nf, pm, r10, tag } from '../format';
 import { ergebnisVon, useApp, useBeste } from '../zustand';
@@ -108,18 +108,6 @@ export function GesetzeSeite() {
   </>;
 }
 
-export function PlusSeite() {
-  const { plan, aendere } = useApp(), an = plan.einstellungen.plus;
-  return <>
-    <h2 style={{ fontSize: 26 }}>Vergleichen statt merken</h2>
-    <p>Eins nach dem anderen ist kostenlos. Mit Plus siehst du mehrere Pläne gleichzeitig.</p>
-    <table><thead><tr><th /><th>Kostenlos</th><th>Plus</th></tr></thead><tbody>{[['Simulationen', '1', `bis ${MAX_PLAENE}`], ['Entnahme-Szenarien', '1', `bis ${MAX_PLAENE}`], ['Nebeneinander vergleichen', 'mit „Aktuell“', `bis ${MAX_ZEIGEN}`], ['Beste Aufteilung finden', '–', 'ja'], ['Gute und schlechte Börse, Crash', 'ja', 'ja'], ['Rechenweg, Export, neue Werte', 'ja', 'ja']].map(r => <tr key={r[0]}><td>{r[0]}</td><td>{r[1]}</td><td><b>{r[2]}</b></td></tr>)}</tbody></table>
-    {ANDROID && !an ? <p className="kl">Plus kostet einmal 6,99 € über den Play Store. Der Kauf ist in dieser Version noch nicht verfügbar.</p>
-      : <button type="button" className={`bt ${an ? '' : 'h'} v`} onClick={() => aendere(p => { p.einstellungen.plus = !an; })}>{an ? 'Plus wieder ausschalten' : 'Plus einschalten'}</button>}
-    {!ANDROID && <p className="s">In der Webversion und im eigenen Docker ist Plus frei.</p>}
-  </>;
-}
-
 export function BesteSeite() {
   const { plan } = useApp(), b = useBeste(), anlegen = useSimAnlegen();
   if (!plan.vorsorgen.some(v => v.art === 'depot' && !v.aus)) return <p>Dafür brauchst du mindestens ein Depot.</p>;
@@ -180,7 +168,6 @@ export function MehrSeite() {
     <Darstellung />
     <section className="ab">
       <button type="button" className="lk" onClick={() => push('neu')}><span>Gesetze und neue Werte {wartet > 0 && <span className="pl">{wartet} neu</span>}</span></button>
-      <button type="button" className="lk" onClick={() => push('plus')}><span>Plus {E.plus ? <span className="tag">eingeschaltet</span> : <PlusMarke />}</span></button>
       <button type="button" className="lk" onClick={() => setBlatt({ t: 'wizfrage' })}>Assistent noch einmal starten</button>
       <button type="button" className="lk" onClick={() => push('ueber')}>Über die App</button>
     </section>

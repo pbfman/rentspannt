@@ -43,9 +43,9 @@ export function DepotDiagramm({ e, v, E, id }: { e: Ergebnis; v: Spanne | undefi
 
 // Legt eine Simulation an, ohne eine vorhandene zu überschreiben
 export function useSimAnlegen() {
-  const { plan, aendere, zeige, setBlatt, melde, ui } = useApp();
+  const { plan, aendere, zeige, melde, ui } = useApp();
   return (aenderung: Aenderung) => {
-    if (!platzFuerSim(plan)) return plan.einstellungen.plus ? melde('Mehr als 10 Simulationen gehen nicht. Lösche zuerst eine.') : setBlatt({ t: 'belegt', neu: aenderung });
+    if (!platzFuerSim(plan)) return melde('Mehr als 10 Simulationen gehen nicht. Lösche zuerst eine.');
     const probe = structuredClone(plan), id = legeSimAn(probe, aenderung)!;
     aendere(p => { p.simulationen = probe.simulationen; });
     zeige({ tab: 'sim', stack: [], sim: id, simT: 'v', zeigS: merkeZeig(ui.zeigS, id) });

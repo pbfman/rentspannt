@@ -17,8 +17,11 @@ cd android && ./gradlew assembleDebug     # braucht Java 21 und das Android-SDK
 ## Noch nicht erledigt
 
 - [ ] **Test auf einem echten Gerät.** Im Emulator (Android 14 und 16) bedient ein Skript die App bei jeder Änderung am Android-Teil: Start, Speicher, Neustart, Zurück-Taste, Sperre mit PIN, Bildschirmschutz und Teilen (`tests-android/geraet.mjs`). Fingerabdruck und Gesicht gehen dort nicht. Unter Android 11 mit alter WebView prüft es nur den Hinweis auf das Update.
-- [ ] **Kauf von Plus.** Es gibt noch keine Play-Abrechnung; die App zeigt das an. Dafür braucht es das Entwicklerkonto und ein Produkt im Play Store.
 - [ ] Paketname `dev.broesamle.rentspannt` bestätigen. Nach der Veröffentlichung lässt er sich nicht mehr ändern.
 - [ ] Icon und Startbild (aus `public/icon.svg`) auf dem Gerät ansehen.
-- [ ] Signierschlüssel und Release-Build.
-- [ ] Die Play-Store-Seite braucht die Datenschutzerklärung unter einer erreichbaren Adresse.
+- [ ] In den Play Store laden, siehe [play-store.md](play-store.md).
+
+## Verkaufsfassung
+
+1. Auf GitHub die Aktion [Android-Verkaufsfassung](https://github.com/pbfman/rentspannt/actions/workflows/android-verkauf.yml) starten. Sie baut `app-release.aab` mit einer neuen Nummer, noch ohne Unterschrift.
+2. Mit `tools/unterschreiben.sh` unterschreiben. Der Hochlade-Schlüssel liegt außerhalb des Repositorys. Geht er verloren, lässt er sich bei Google zurücksetzen, denn den eigentlichen App-Schlüssel verwahrt Google.

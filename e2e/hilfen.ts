@@ -20,10 +20,5 @@ export async function beispiel(page: Page) {
   await page.getByRole('button', { name: 'Mit Beispieldaten ansehen' }).click();
   await expect(page.getByText('Woher das Geld kommt')).toBeVisible();
 }
-export async function plusAn(page: Page) {
-  await reiter(page, 'Mehr');
-  await page.getByRole('button', { name: /^Plus/ }).click();
-  await page.getByRole('button', { name: 'Plus einschalten' }).click();
-}
 export const istHandy = (page: Page) => page.viewportSize()!.width < 820;
 export const grosserBetrag = async (page: Page) => (await page.locator('.big').first().textContent())!.replace(/[^\d]/g, '');

@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "dev.broesamle.rentspannt"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Jede Fassung im Play Store braucht eine höhere Nummer; die Aktion „Android-Verkaufsfassung“ zählt sie hoch
+        versionCode((System.getenv('RENTSPANNT_NUMMER') ?: '1') as int)
+        versionName new groovy.json.JsonSlurper().parse(file('../../package.json')).version
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -25,7 +26,10 @@ android {
     buildTypes {
         release {
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Nur für die Probe im Emulator. Die echte Fassung wird erst nach dem Bauen mit dem Hochlade-Schlüssel unterschrieben.
+            if (project.hasProperty('probe')) signingConfig signingConfigs.debug
         }
     }
 }
