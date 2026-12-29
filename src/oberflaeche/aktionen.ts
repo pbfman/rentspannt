@@ -89,7 +89,8 @@ export function legeSimAn(entwurf: Plan, inhalt: Aenderung | Simulation | null):
 export const merkeZeig = <T>(liste: T[], id: T): T[] =>
   liste.includes(id) ? liste : [...liste.slice(liste.length >= MAX_ZEIGEN ? 1 : 0), id];
 
-export function legeEntnahmeAn(entwurf: Plan, art: string, ab: number, vorlage: number): number | null {
+export type NeuesSzenario = 'kopie' | 'crash' | 'spaeter' | 'erhalten' | 'fest' | 'prozent';
+export function legeEntnahmeAn(entwurf: Plan, art: NeuesSzenario, ab: number, vorlage: number): number | null {
   if (entwurf.entnahmen.length >= MAX_PLAENE) return null;
   const id = Array.from({ length: MAX_PLAENE }, (_, i) => i + 1).find(i => !entwurf.entnahmen.some(e => e.id === i))!;
   const basis = entwurf.entnahmen.find(e => e.id === vorlage)!;
@@ -98,11 +99,7 @@ export function legeEntnahmeAn(entwurf: Plan, art: string, ab: number, vorlage: 
       ? { ...structuredClone(basis), id, name: undefined }
       : neueEntnahme(
           id,
-          art === 'crash'
-            ? { boerse: 'crash', crashAlter: ab + 1 }
-            : art === 'spaeter'
-              ? { ab: ab + 3 }
-              : { art: art as 'erhalten' },
+          art === 'crash' ? { boerse: 'crash', crashAlter: ab + 1 } : art === 'spaeter' ? { ab: ab + 3 } : { art },
         );
   entwurf.entnahmen = [...entwurf.entnahmen, e].sort((a, b) => a.id - b.id);
   return id;

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
+import { aufTag, beispiel, expect, HEUTE, grosserBetrag, istHandy, reiter, test } from './hilfen';
 
 // Wer den Browser wechselt oder leert, landet auf der Startseite. Genau dort muss das Laden zu finden sein.
 test('Umzug in einen anderen Browser: sichern, dort auf der Startseite laden', async ({ page, browser }) => {
@@ -23,6 +23,7 @@ test('Umzug in einen anderen Browser: sichern, dort auf der Startseite laden', a
     locale: 'de-DE',
   });
   const p2 = await neu.newPage();
+  await aufTag(p2, HEUTE);
   await p2.goto('./');
   await p2.getByLabel('Sicherung laden').setInputFiles(pfad);
   await p2.getByLabel('Diese Sicherung braucht ein Passwort').fill('falsch');
@@ -92,6 +93,7 @@ test('Simulationen und Szenarien sind in der Sicherung dabei', async ({ page, br
   ]);
   const neu = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: page.viewportSize() });
   const p2 = await neu.newPage();
+  await aufTag(p2, HEUTE);
   await p2.goto('./');
   await p2.getByLabel('Sicherung laden').setInputFiles(await datei.path());
   await reiter(p2, 'Simulation');

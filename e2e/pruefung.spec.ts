@@ -1,4 +1,4 @@
-import { aufTag, beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
+import { aufTag, beispiel, expect, grosserBetrag, HEUTE, istHandy, reiter, test } from './hilfen';
 
 const zurueck = async (page: import('@playwright/test').Page) => {
   if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
@@ -66,6 +66,7 @@ test('Zwei Fenster überschreiben sich nicht mit altem Stand', async ({ page, co
   await beispiel(page);
   await page.waitForTimeout(300);
   const zwei = await context.newPage();
+  await aufTag(zwei, HEUTE);
   await zwei.goto(page.url());
   await reiter(zwei, 'Mehr');
   await zwei.getByRole('button', { name: 'wie später auf dem Konto' }).click();

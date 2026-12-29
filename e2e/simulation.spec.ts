@@ -1,4 +1,4 @@
-import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
+import { aufTag, beispiel, expect, grosserBetrag, HEUTE, istHandy, reiter, test } from './hilfen';
 
 test('Ein Vorschlag legt eine Simulation an, „Aktuell“ bleibt unverändert', async ({ page }) => {
   await beispiel(page);
@@ -121,6 +121,7 @@ test('Zwei Fenster mit verschiedenen Szenarien überschreiben sich nicht endlos'
   await page.getByRole('dialog').getByRole('button', { name: 'Kapital erhalten' }).click();
   await page.waitForTimeout(300);
   const zwei = await context.newPage();
+  await aufTag(zwei, HEUTE);
   await zwei.goto('./');
   await expect(zwei.locator('#szov')).toBeVisible();
   await reiter(page, 'Übersicht');

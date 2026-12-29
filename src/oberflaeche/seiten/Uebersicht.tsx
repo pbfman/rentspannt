@@ -7,7 +7,7 @@ import { FARBE, KURZ, LANG } from '../felder';
 import { e10, e1k, eur, jm, r10 } from '../format';
 import { entnahmeName } from '../namen';
 import { useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
-import { useGeschaetzt } from './Aktuell';
+import { useGeschaetzt } from './Geschaetzt';
 import { Balken, Saeulen } from './Balken';
 import { neuerungen } from '../../gesetz';
 import {
