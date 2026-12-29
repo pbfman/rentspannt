@@ -1,5 +1,5 @@
 // Plan (gespeichert) und Bedienzustand (flüchtig). Ergebnisse werden nie gespeichert, sondern neu gerechnet.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MAX_ZEIGEN, neuerPlan, type Plan, type SimId, type Welt } from '../daten/modell';
 import { ablage, ladePlan } from '../daten/speicher';
 import { migriere } from '../daten/migration';
@@ -73,7 +73,7 @@ export function Anbieter({ children }: { children: ReactNode }) {
   const [meldung, setMeldung] = useState<Meldung | null>(null);
   const [geladen, setGeladen] = useState(false);
   const [speicherFehler, setSpeicherFehler] = useState('');
-  const heute = useMemo(heuteIso, []);
+  const [heute, setHeute] = useState(heuteIso);
   const gespeichert = useRef<Plan | null>(null);
   const anfang = useRef(plan);
   const kanal = useRef<BroadcastChannel | null>(null);
@@ -141,6 +141,13 @@ export function Anbieter({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Die App bleibt oft tagelang offen. Kommt sie wieder nach vorn, gilt der neue Tag.
+  useEffect(() => {
+    const f = () => setHeute(heuteIso());
+    document.addEventListener('visibilitychange', f);
+    return () => document.removeEventListener('visibilitychange', f);
+  }, []);
+
   const aendere = useCallback(
     (f: (p: Plan) => void) =>
       setPlan(p => {
@@ -166,6 +173,7 @@ export function Anbieter({ children }: { children: ReactNode }) {
     sim: plan.simulationen.some(s => s.id === ui.sim) ? ui.sim : plan.simulationen[0]!.id,
     entnahme: plan.entnahmen.some(e => e.id === ui.entnahme) ? ui.entnahme : plan.entnahmen[0]!.id,
     basis: ui.basis === 'aktuell' || plan.simulationen.some(s => s.id === ui.basis) ? ui.basis : 'aktuell',
+    zeigP: ui.zeigP.length && !plan.entnahmen.some(e => ui.zeigP.includes(e.id)) ? [plan.entnahmen[0]!.id] : ui.zeigP,
   };
   // Das Szenario für „Aktuell“ gehört zum Plan, damit nach dem Neuladen dieselbe Zahl dasteht
   useEffect(() => {

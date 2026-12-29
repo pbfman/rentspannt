@@ -19,7 +19,7 @@ const notiere = (wert: string) => {
 export const vergissSicherung = () => notiere('');
 
 function useStand() {
-  const { plan, heute } = useApp();
+  const { plan } = useApp();
   const roh = useSyncExternalStore(
     f => {
       hoerer.add(f);
@@ -32,7 +32,11 @@ function useStand() {
   const jetzt = useMemo(() => fingerabdruck(plan), [plan]);
   const [am, abdruck] = roh.split(' ');
   // Unveränderte Beispieldaten und ein leerer Plan brauchen keine Sicherung
-  const beispiel = useMemo(() => !am && fingerabdruck(beispielPlan(heute)) === jetzt, [am, jetzt, heute]);
+  const beispielTag = plan.vorsorgen.at(-1)?.staende[0]?.am;
+  const beispiel = useMemo(
+    () => !am && !!beispielTag && fingerabdruck(beispielPlan(beispielTag)) === jetzt,
+    [am, jetzt, beispielTag],
+  );
   return {
     am: am || null,
     gleich: abdruck === jetzt,

@@ -1,7 +1,7 @@
 // Schritt für Schritt vom Eintrag bis zum Netto, dazu die Werte Jahr für Jahr. Beides lässt sich als CSV speichern.
 import type { Schritt } from '../../rechnung';
 import { Eingabe, Mehr } from '../bausteine/Basis';
-import { herunterladen } from '../datei';
+import { csv, herunterladen } from '../datei';
 import { FELDER, KURZ } from '../felder';
 import { nf, zahl } from '../format';
 import { lies, setze } from '../pfade';
@@ -49,19 +49,18 @@ export function Rechenweg({ id }: { id: string }) {
         ['Steuer', 'Steuer im Monat', p => -p.steuer],
         ['Netto/Monat', 'Netto im Monat', p => p.netto],
       ];
-  const zelle = (s: string) => (/[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+  const speichere = (name: string, tabelle: (string | number)[][]) =>
+    void herunterladen(`rentspannt-${KURZ[v.art]}-${name}.csv`, 'text/csv', csv(tabelle));
   const wegCsv = () =>
-    void herunterladen(
-      `rentspannt-${KURZ[v.art]}-rechenweg.csv`,
-      'text/csv',
-      '\ufeff' +
-        [
-          ['Schritt', 'Wert', 'So gerechnet', 'Herkunft', 'Quelle'],
-          ...zeilen.map(r => [r.label, r.wert, r.formel, HERKUNFT[r.herkunft], r.quelle ?? '']),
-        ]
-          .map(z => z.map(zelle).join(';'))
-          .join('\r\n'),
-    );
+    speichere('rechenweg', [
+      ['Schritt', 'Wert', 'So gerechnet', 'Herkunft', 'Quelle'],
+      ...zeilen.map(r => [r.label, r.wert, r.formel, HERKUNFT[r.herkunft], r.quelle ?? '']),
+    ]);
+  const jahreCsv = () =>
+    speichere('jahre', [
+      ['Alter', 'Jahr', ...spalten.map(s => s[1])],
+      ...jahre.map(({ j, p }) => [j.alter, j.jahr, ...spalten.map(s => kk(s[2](p), j.preisindex))]),
+    ]);
   // Eigene Angaben lassen sich gleich hier ändern
   const aendern = (r: Schritt) => {
     if (r.feld === 'stand')
@@ -137,22 +136,6 @@ export function Rechenweg({ id }: { id: string }) {
     ],
     ['abzug', 'Das geht davon ab'],
   ];
-  const csv = () =>
-    void herunterladen(
-      `rentspannt-${KURZ[v.art]}-jahre.csv`,
-      'text/csv',
-      '﻿' +
-        [
-          ['Alter', 'Jahr', ...spalten.map(s => s[1])].join(';'),
-          ...jahre.map(({ j, p }) =>
-            [
-              j.alter,
-              j.jahr,
-              ...spalten.map(s => s[2](p)).map(x => kk(x, j.preisindex).toFixed(2).replace('.', ',')),
-            ].join(';'),
-          ),
-        ].join('\r\n'),
-    );
   return (
     <>
       <div className="zettel">
@@ -212,7 +195,7 @@ export function Rechenweg({ id }: { id: string }) {
                   ? 'Alle Beträge in heutiger Kaufkraft, deshalb wächst der Stand langsamer als die Rendite.'
                   : 'Beträge, wie sie dann auf dem Konto stehen.'}
               </p>
-              <button type="button" className="tx" onClick={csv}>
+              <button type="button" className="tx" onClick={jahreCsv}>
                 Jahre als CSV speichern
               </button>
             </>
