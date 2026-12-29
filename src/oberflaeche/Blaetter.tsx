@@ -42,7 +42,7 @@ function Inhalt({ zu }: { zu: () => void }) {
   if (b.t === 'info') {
     let eintrag = INFO[b.k!]!;
     if (b.k === 'betrag') {
-      const e = ergebnis('H'), jahr = e.jahre.find(j => j.preisindex === e.preisindex)?.jahr, netto = e.nettoImMonat;
+      const e = ergebnis('H'), jahr = e.jahre.find(j => j.preisindex === e.preisindex)?.jahr, netto = (b.betrag as number | undefined) ?? e.nettoImMonat;
       eintrag = ['In heutiger Kaufkraft', plan.einstellungen.kaufkraft ? `So viel kannst du dir nach heutigen Preisen leisten. Auf dem Konto stehen ${jahr} dann etwa ${e10(netto)}, weil bis dahin alles teurer wird.` : `Gerade siehst du den Betrag, der ${jahr} auf dem Konto steht. Nach heutigen Preisen sind das ${e10(netto / e.preisindex)}.`,
         `Realer Wert, mit ${nf(plan.ich.inflation, 1)} % Inflation im Jahr bis ${jahr} zurückgerechnet. Umstellen kannst du die Anzeige unter „Mehr“.`];
     }

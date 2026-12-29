@@ -11,10 +11,11 @@ const PFADE: Record<string, string> = {
 };
 export const Icon = ({ name, d }: { name?: string; d?: string }) => <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={d ?? PFADE[name!]} /></svg>;
 
-export function InfoKnopf({ k }: { k?: string }) {
+// betrag: der Betrag, neben dem der Knopf steht (nur für die Erklärung „In heutiger Kaufkraft“)
+export function InfoKnopf({ k, betrag }: { k?: string; betrag?: number }) {
   const { setBlatt } = useApp();
   if (!k) return null;
-  return <button type="button" className="i" aria-label={`Erklärung${INFO[k] ? `: ${INFO[k][0]}` : ''}`} onClick={() => setBlatt({ t: 'info', k })}>i</button>;
+  return <button type="button" className="i" aria-label={`Erklärung${INFO[k] ? `: ${INFO[k][0]}` : ''}`} onClick={() => setBlatt({ t: 'info', k, betrag })}>i</button>;
 }
 
 export const Muster = ({ s }: { s: Stil }) => <svg className="sw" viewBox="0 0 26 8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke={`var(${s.f})`} strokeDasharray={s.d || undefined} /></svg>;
@@ -86,4 +87,13 @@ export function Blatt({ titel, zu, children }: { titel: ReactNode; zu: () => voi
 export function Eingabe({ wert, fertig, ...rest }: { wert: string; fertig: (text: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onBlur'>) {
   const [t, setT] = useState<string | null>(null);
   return <input {...rest} value={t ?? wert} onChange={e => setT(e.target.value)} onBlur={() => { if (t !== null) fertig(t); setT(null); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
+}
+
+// Datum tippen: Der Browser meldet dabei Zwischenstände wie das Jahr 199. Sie bleiben stehen, übernommen wird erst ein mögliches Datum.
+export function DatumEingabe({ wert, fertig, max, ...rest }: { wert: string; fertig: (v: string | undefined) => void; max: string; id: string; style?: React.CSSProperties }) {
+  const [t, setT] = useState<string | null>(null), geht = (v: string) => v >= '1930-01-01' && v <= max, jahr = Number((t ?? '').split('-')[0]);
+  return <>
+    <input type="date" {...rest} min="1930-01-01" max={max} value={t ?? wert} onChange={e => { const v = e.target.value; setT(v); if (geht(v)) fertig(v); }} onBlur={() => { if (t && !geht(t)) return; if (t === '') fertig(undefined); setT(null); }} />
+    {t && !geht(t) && jahr >= 1000 && <span className="s datumfehler" role="alert">Bitte ein Datum zwischen 1930 und heute.</span>}
+  </>;
 }

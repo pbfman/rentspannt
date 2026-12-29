@@ -2,7 +2,6 @@
 import { useId, useMemo, useState, useSyncExternalStore } from 'react';
 import { brauchtPasswort, exportiere, importiere } from '../../daten/austausch';
 import { fingerabdruck } from '../../daten/fingerabdruck';
-import { Icon } from '../bausteine/Basis';
 import { herunterladen } from '../datei';
 import { tag } from '../format';
 import { lies, merke } from '../sperre';
@@ -66,7 +65,7 @@ export function Sicherung() {
     melde(passwort ? 'Verschlüsselte Sicherung gespeichert.' : 'Sicherung gespeichert.');
   };
   return <>
-    <p>Mit einer Sicherung kannst du {ANDROID ? 'auf ein anderes Gerät' : 'in einen anderen Browser oder auf ein anderes Gerät'} umziehen.</p>
+    <p>Mit einer Sicherung kannst du {ANDROID ? 'auf ein anderes Gerät' : 'in einen anderen Browser oder auf ein anderes Gerät'} umziehen. Dabei sind alle Angaben, Simulationen, Entnahme-Szenarien und Einstellungen.</p>
     {!ANDROID && <p className="s">Sie hilft auch, wenn du deine Browserdaten löschst. Safari räumt von selbst auf, wenn du länger nicht hier warst.</p>}
     <div className="sp"><label htmlFor={id} className="s">Passwort für die Datei (freiwillig)</label><div className="gr"><input id={id} type="password" autoComplete="new-password" value={passwort} onChange={e => setPasswort(e.target.value)} /></div></div>
     <button type="button" className="bt h v" onClick={() => void sichern()}>Als Datei sichern</button>
@@ -76,8 +75,8 @@ export function Sicherung() {
   </>;
 }
 
-// Kleiner Knopf auf „Aktuell“: sagt ohne Mahnung, ob die Sicherung noch passt
+// Zeile auf „Aktuell“: sagt ohne Mahnung, ob die Sicherung noch passt
 export function SicherKnopf() {
   const { setBlatt } = useApp(), { am, gleich } = useStand();
-  return <button type="button" className="lokal" onClick={() => setBlatt({ t: 'sicherung' })}><Icon name="sichern" />{!am ? 'Sichern' : gleich ? `Gesichert am ${tag(am)}` : 'Änderungen sichern'}</button>;
+  return <button type="button" className="lk" onClick={() => setBlatt({ t: 'sicherung' })}><span>Sichern und laden<br /><span className="s">{!am ? 'Als Datei, für einen anderen Browser oder ein anderes Gerät' : `Gesichert am ${tag(am)}${gleich ? '' : ', seitdem geändert'}`}</span></span></button>;
 }

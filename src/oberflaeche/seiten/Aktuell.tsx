@@ -12,7 +12,7 @@ import { beitragVon } from '../namen';
 import { useApp, useErgebnisse, useKk, ergebnisVon, useLohnt, useSpannen } from '../zustand';
 import { Felder, useStandJetzt } from './Posten';
 import { Leer } from './Leer';
-import { LokalKnopf } from './Lokal';
+import { LokalHinweis } from './Lokal';
 import { SicherKnopf } from './Sicherung';
 import { herunterladen } from '../datei';
 
@@ -22,7 +22,6 @@ export function ListeAktuell({ aktiv }: { aktiv?: string }) {
   const m = plan.ich;
   return <>
     <p className="s">Deine echte Vorsorge, so wie sie jetzt ist. Ausprobieren kannst du unter „Simulation“.</p>
-    <div className="marken"><LokalKnopf />{!!plan.vorsorgen.length && <SicherKnopf />}</div>
     {!plan.vorsorgen.length && <Leer />}
     <div>{plan.vorsorgen.map(v => <button type="button" className="po" key={v.id} aria-current={aktiv === v.id || undefined} onClick={() => gehe('detail', v.id)}>
       <i style={{ background: `var(${FARBE[v.art]})` }} />
@@ -35,7 +34,9 @@ export function ListeAktuell({ aktiv }: { aktiv?: string }) {
       <button type="button" className="lk" onClick={() => gehe('ich')}><span>Über mich<br /><span className="s">{alterAm(m.geburtsdatum, heute)} Jahre, {STATUS.find(s => s[0] === m.status)![1]}, {eur(m.brutto)} brutto</span></span></button>
       <button type="button" className="lk" onClick={() => gehe('annahmen')}><span>Wunsch und Annahmen<br /><span className="s">{eur(m.wunsch)} netto, {nf(m.inflation, 1)} % Inflation</span></span></button>
       {!!schaetz.length && <button type="button" className="lk" onClick={() => gehe('est')}>{schaetz.length} Werte sind geschätzt</button>}
+      {!!plan.vorsorgen.length && <SicherKnopf />}
     </section>
+    {window.innerWidth < 820 && <LokalHinweis />}
   </>;
 }
 
@@ -50,7 +51,7 @@ function Rechenweg({ id }: { id: string }) {
   const spalten: [string, string, (p: P) => number][] = topf ? [
     ['Einzahlung', 'Einzahlung im Jahr', p => p.einzahlung], ...(v.art === 'avd' ? [['Zulagen', 'Zulagen im Jahr', p => p.zulage] as [string, string, (p: P) => number]] : []), ...(v.art === 'depot' ? [['Zufluss', 'Zufluss aus anderer Vorsorge im Jahr', p => p.zufluss] as [string, string, (p: P) => number]] : []),
     ['Rendite', 'Rendite im Jahr', p => p.rendite], ['Kosten', 'Kosten im Jahr', p => -p.kosten], ['Auszahlung', 'Auszahlung im Jahr', p => -p.auszahlung], ['Steuern', 'Steuern im Jahr', p => -p.steuerJahr], ['Stand', 'Stand am Jahresende', p => p.stand], ['Netto/Monat', 'Netto im Monat', p => p.netto],
-  ] : [['Brutto/Monat', 'Brutto im Monat', p => p.brutto], ['Kasse', 'Kranken- und Pflegekasse im Monat', p => -p.krankenkasse], ['Steuer', 'Steuer im Monat', p => -p.steuer], ['Netto/Monat', 'Netto im Monat', p => p.netto]];
+  ] : [['Brutto/Monat', 'Brutto im Monat', p => p.brutto], ['Kranken/Pflege', 'Kranken- und Pflegeversicherung im Monat', p => -p.krankenkasse], ['Steuer', 'Steuer im Monat', p => -p.steuer], ['Netto/Monat', 'Netto im Monat', p => p.netto]];
   const zelle = (s: string) => (/[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   const wegCsv = () => void herunterladen(`rentspannt-${KURZ[v.art]}-rechenweg.csv`, 'text/csv', '\ufeff' + [['Schritt', 'Wert', 'So gerechnet', 'Herkunft', 'Quelle'], ...zeilen.map(r => [r.label, r.wert, r.formel, HERKUNFT[r.herkunft], r.quelle ?? ''])].map(z => z.map(zelle).join(';')).join('\r\n'));
   // Eigene Angaben lassen sich gleich hier ändern
@@ -95,7 +96,7 @@ export function Detail({ id }: { id: string }) {
   const x = e.posten.find(p => p.id === id), einmal = e.einmalig.filter(l => l.id === id);
   const spart = topf && e.alterHeute < Math.min(e.posten.find(p => p.id === id)?.beginn ?? 0, e.arbeitBis);
   return <>
-    {x && <div className="row" style={{ alignItems: 'flex-end' }}><div><p>Bringt dir netto im Monat</p><p className="big">{e10(kk(x.netto, e.preisindex))}<InfoKnopf k="betrag" /></p></div><span className="tag">ab {jm(x.beginn)}</span></div>}
+    {x && <div className="row" style={{ alignItems: 'flex-end' }}><div><p>Bringt dir netto im Monat</p><p className="big">{e10(kk(x.netto, e.preisindex))}<InfoKnopf k="betrag" betrag={x.netto} /></p></div><span className="tag">ab {jm(x.beginn)}</span></div>}
     {topf && x && x.kapital > 0 && <Dreifach e={e} x={x} spanne={spanne} />}
     {einmal.map(l => <p className="kl" key={l.alter}>Einmalig {eur(Math.round(kk(l.netto, l.preisindex) / 1000) * 1000)} nach Abzügen mit {l.alter}{l.insDepot ? '. Wir rechnen das Geld in deinem Depot weiter.' : '.'}</p>)}
     <Abschnitt titel="Angaben">{!!v.geschaetzt.length && <p className="s">„geschätzt“ hat die App angenommen. Trägst du deinen Wert ein, verschwindet der Hinweis.</p>}<div className="ang"><Felder z="H" v={v} tipp={v.art === 'betrieblich' && spart ? <Wirkung id={id} /> : undefined} /></div></Abschnitt>

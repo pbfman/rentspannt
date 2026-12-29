@@ -2,7 +2,7 @@
 import type { Riester, Vorsorge } from '../../daten/modell';
 import { beginnMonat, bisherigeRendite, monateZwischen, rechne } from '../../rechnung';
 import type { Plan, Welt } from '../../daten/modell';
-import { Auf, Gruppe, InfoKnopf, Summe, Tipp } from '../bausteine/Basis';
+import { Auf, DatumEingabe, Gruppe, InfoKnopf, Summe, Tipp } from '../bausteine/Basis';
 import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
 import { STAND } from '../felder';
 import { reformAn } from '../gesetze';
@@ -145,7 +145,7 @@ export function StandBlatt({ id }: { id: string }) {
   return <>
     <p>{hilfe} <InfoKnopf k={info} /></p>
     <div className="sp"><label htmlFor="ns"><b>{titel}: Betrag</b></label><div className="gr"><input id="ns" inputMode="decimal" value={betrag} onChange={ev => setBlatt({ t: 'stand', k: id, betrag: ev.target.value, am })} /><span className="s">€</span></div></div>
-    <div className="sp"><label htmlFor="nd"><b>Stand vom</b></label><div className="gr"><input type="date" id="nd" max={heute} value={am} onChange={ev => setBlatt({ t: 'stand', k: id, betrag, am: ev.target.value || heute })} /></div><p className="s">Das Datum aus dem Brief oder der App, nicht der Tag, an dem du es einträgst.</p></div>
+    <div className="sp"><label htmlFor="nd"><b>Stand vom</b></label><div className="gr"><DatumEingabe id="nd" max={heute} wert={am} fertig={v => setBlatt({ t: 'stand', k: id, betrag, am: v ?? heute })} /></div><p className="s">Das Datum aus dem Brief oder der App, nicht der Tag, an dem du es einträgst.</p></div>
     {rendite != null && <p className="kl">Bisher rund <b>{nf(rendite * 100, 1)} % im Jahr</b>. <span className="s">Geschätzt aus gleichmäßigen Beiträgen, keine Prognose.</span></p>}
     {v.staende.length > 1 && <p className="s">Früher: {v.staende.slice(0, -1).slice(-3).reverse().map(h => `${eur(h.betrag)} am ${tag(h.am)}`).join(', ')}</p>}
     <button type="button" className="bt h v" onClick={speichern}>Speichern</button>

@@ -2,13 +2,13 @@
 import { useMemo, useState } from 'react';
 import { leereSimulation, neueBetriebliche, neueGesetzliche, neuesAvd, neuesDepot, neuesIch, type Plan, type Status, type Vorsorge } from '../../daten/modell';
 import { alterAm, beginnMonat, grenzenVon, nettoHeute, schaetzeRente } from '../../rechnung';
-import { InfoKnopf, Segment } from '../bausteine/Basis';
+import { DatumEingabe, InfoKnopf, Segment } from '../bausteine/Basis';
 import { STATUS } from '../felder';
 import { eur, jm, monatName, nf, zahl } from '../format';
 import { useApp } from '../zustand';
 import type { Fund } from '../../daten/rentenuebersicht';
 import { CsvImport, fundText } from './CsvImport';
-import { LokalKnopf } from './Lokal';
+import { LokalHinweis } from './Lokal';
 
 type Werte = Record<string, string | number | undefined>;
 const FELD: Record<string, [frage: string, einheit: string, hilfe?: string, info?: string]> = {
@@ -130,7 +130,7 @@ export function Assistent() {
     const hilfe = k === 'brutto' && w.status !== 'angestellt' ? (pause ? 'Damit rechnen wir danach weiter.' : 'Ungefähr reicht.') : hilfe0;
     if (k === 'geb') {
       const x = w.geb as string | undefined, G = x ? grenzenVon(x, plan) : null;
-      return <div className="sp" key={k}><label htmlFor="w-geb"><b>{frage}</b></label><div className="gr"><input type="date" id="w-geb" max={heute} value={x ?? ''} onChange={e => { const v = e.target.value; setze('geb', v && v <= heute && v > '1930' ? v : undefined); }} /></div>
+      return <div className="sp" key={k}><label htmlFor="w-geb"><b>{frage}</b></label><div className="gr"><DatumEingabe id="w-geb" max={heute} wert={x ?? ''} fertig={v => setze('geb', v)} /></div>
         <p className="s">{x && G ? `${alterAm(x, heute)} Jahre alt. Reguläre Rente mit ${jm(G.regel)}, ab ${monatName(beginnMonat(x, G.regel))}.` : 'Davon hängt ab, wann du in Rente gehen kannst.'}</p></div>;
     }
     const x = w[k] as number | undefined, fest = ['kinder', 'kidAge', 'ret'].includes(k), g = schaetz(k) as number;
@@ -138,7 +138,7 @@ export function Assistent() {
       <div className="ti"><label htmlFor={`w-${k}`}><b>{frage}</b></label><InfoKnopf k={info} /></div>
       {hilfe && <p className="s">{hilfe}</p>}
       <div className="gr"><input id={`w-${k}`} inputMode="decimal" autoComplete="off" value={roh[k] ?? (x == null ? '' : nf(x, 2))} placeholder={nf(g, 2)} onChange={e => { const s = e.target.value; setRoh(r => ({ ...r, [k]: s })); setze(k, zahl(s, 0, GRENZEN[k] ?? 5e6) ?? undefined); }} onBlur={() => setRoh(r => ({ ...r, [k]: undefined }))} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span className="s">{einheit}</span></div>
-      {['bStand', 'dStand', 'aStand'].includes(k) && <div className="row"><label className="s" htmlFor={`w-${k}D`}>Stand vom</label><input type="date" style={{ width: 168 }} id={`w-${k}D`} max={heute} value={(w[`${k}D`] as string) || heute} onChange={e => setze(`${k}D`, e.target.value)} /></div>}
+      {['bStand', 'dStand', 'aStand'].includes(k) && <div className="row"><label className="s" htmlFor={`w-${k}D`}>Stand vom</label><DatumEingabe style={{ width: 168 }} id={`w-${k}D`} max={heute} wert={(w[`${k}D`] as string) || heute} fertig={v => setze(`${k}D`, v)} /></div>}
       {x == null && !fest && <p className="s">Leer lassen geht auch: Dann schätzen wir {nf(g, 2)} {einheit}.</p>}
     </div>;
   };
@@ -147,7 +147,6 @@ export function Assistent() {
     <div className="pg" aria-hidden="true">{SCHRITTE.map((_, j) => <i key={j} className={j < i ? 'y' : j === i ? 'n' : ''} />)}</div>
     <div className="row"><span className="s">Schritt {i + 1} von {SCHRITTE.length}</span><button type="button" className="tx" onClick={() => zeige({ start: null, tab: 'vor', stack: [] })}>Gleich zu den Details</button></div>
     <h2 style={{ fontSize: 26 }}>{s.titel}</h2>
-    <LokalKnopf />
     {i === 1 && <>
       <p><b>Was trifft gerade auf dich zu?</b></p>
       <div className="g2">{STATUS.map(([k, t]) => <button type="button" className="bt" key={k} aria-pressed={w.status === k} onClick={() => setze('status', k)}>{t}</button>)}</div>
@@ -162,5 +161,6 @@ export function Assistent() {
       <button type="button" className="bt" onClick={() => { setOffen(false); if (i) setI(i - 1); else zeige({ start: plan.vorsorgen.length ? null : 'welcome' }); }}>Zurück</button>
       <button type="button" className="bt h" onClick={() => { setOffen(false); if (i < SCHRITTE.length - 1) setI(i + 1); else fertig(); }}>{i < SCHRITTE.length - 1 ? 'Weiter' : 'Ergebnis ansehen'}</button>
     </div>
+    <LokalHinweis />
   </>;
 }
