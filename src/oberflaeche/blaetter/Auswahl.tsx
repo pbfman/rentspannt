@@ -173,7 +173,9 @@ export function NameBlatt({ b, zu }: BlattProps) {
           }
           onChange={e => setName(e.target.value)}
           onKeyDown={e => {
-            if (e.key === 'Enter') speichern();
+            if (e.key !== 'Enter') return;
+            e.preventDefault(); // sonst löst die Taste den Knopf aus, der nach dem Schließen den Fokus bekommt
+            speichern();
           }}
         />
       </div>

@@ -78,6 +78,11 @@ export function StandBlatt({ id }: { id: string }) {
             inputMode="decimal"
             value={betrag}
             onChange={ev => setBlatt({ t: 'stand', k: id, betrag: ev.target.value, am })}
+            onKeyDown={ev => {
+              if (ev.key !== 'Enter') return;
+              ev.preventDefault();
+              speichern();
+            }}
           />
           <span className="s">€</span>
         </div>

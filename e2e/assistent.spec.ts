@@ -42,7 +42,8 @@ test('Aktuell: ändern, Stand eintragen, Vorsorge hinzufügen und löschen', asy
   await expect.poll(() => grosserBetrag(page)).not.toBe(netto);
   await page.getByRole('button', { name: /Depotwert aktuell/ }).click();
   await page.getByLabel('Depotwert: Betrag').fill('31000');
-  await page.getByRole('button', { name: 'Speichern' }).click();
+  await page.getByLabel('Depotwert: Betrag').press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Depotwert aktuell/ })).toContainText('31.000 €');
   if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
   await page.getByRole('button', { name: '+ Vorsorge hinzufügen' }).click();
