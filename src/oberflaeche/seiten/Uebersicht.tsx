@@ -33,7 +33,7 @@ export function useUebersicht() {
   const [alleJahre, setAlle] = useState(false);
   if (!e.posten.length) return null;
   const bisVon = (id: string) => { const v = plan.vorsorgen.find(x => x.id === id); return v?.art === 'einnahme' && v.bis != null ? `bis ${v.bis}` : 'lebenslang'; };
-  const N = (x: number) => e10(kk(x, e.preisindex)), wu = e.wunsch, fehlt = r10(kk(wu, e.preisindex)) - r10(kk(e.nettoImMonat, e.preisindex)), mx = Math.max(e.nettoImMonat, wu, 1);
+  const N = (x: number) => e10(kk(x, e.preisindex)), wu = e.wunsch, fehlt = r10(kk(wu, e.preisindex)) - r10(kk(e.nettoImMonat, e.preisindex)), mx = Math.max(e.nettoImMonat, wu, 1) * 1.04;
   const ph = phasen(e), boerse = e.posten.some(p => p.art !== 'gesetzlich' && p.art !== 'einnahme'), kap = e.posten.filter(p => ['betrieblich', 'avd', 'depot', 'riester'].includes(p.art));
   const gehe = (p: string, x?: string) => zeige(u => ({ tab: 'vor', stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p, x }] }));
   // Stand am Jahresende; die letzte Zeile ist das Guthaben beim Beginn der Auszahlungen
@@ -52,7 +52,7 @@ export function useUebersicht() {
       </div>
       <div className="sp">
         <Balken posten={e.posten} mx={mx} wunsch={wu} />
-        <p className="s">{fehlt > 0 ? 'Der leere Teil fehlt bis zu deinem Wunsch. ' : 'Der orange Strich ist dein Wunsch. '}{plan.einstellungen.kaufkraft ? 'In heutiger Kaufkraft.' : 'Wie später auf dem Konto.'}</p>
+        <p className="s">Der orange Strich ist dein Wunsch. {plan.einstellungen.kaufkraft ? 'In heutiger Kaufkraft.' : 'Wie später auf dem Konto.'}</p>
         {ph.length > 1 && <div className="kl">{ph.map((q, i) => <div className="row" key={q.von}><span>{i === ph.length - 1 ? `Ab ${q.von}` : q.von === q.bis ? `Mit ${q.von}` : `Von ${q.von} bis ${q.bis}`}</span><b>{e10(kk(q.netto, q.preis))}</b></div>)}</div>}
         {alt > 0 && <button type="button" className="lk" onClick={() => gehe('neu')}><span>Rechnet mit altem Recht<br /><span className="s">{alt === 1 ? 'Ein neuer Wert wartet' : `${alt} neue Werte warten`} auf deinen Haken.</span></span></button>}
         {e.entnahme && <SzenarioWahl id="szov" />}

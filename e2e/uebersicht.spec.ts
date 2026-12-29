@@ -52,11 +52,14 @@ test('Erklärung zum Betrag nennt den Betrag dieser Vorsorge, nicht die Summe al
   expect(new Set(einzeln).size).toBe(3); expect(Math.abs(einzeln.reduce((a, b) => a + b, 0) - alle)).toBeLessThanOrEqual(20);
 });
 
-test('Der Balken ist voll, sobald der Wunsch erreicht ist, sonst fehlt genau die Lücke', async ({ page }) => {
+test('Der Balken lässt rechts etwas Luft, damit der Wunschstrich immer frei steht', async ({ page }) => {
   await beispiel(page);
   const voll = () => page.locator('.bar').first().evaluate(b => [...b.querySelectorAll('i')].reduce((s, i) => s + i.getBoundingClientRect().width, 0) / b.getBoundingClientRect().width);
-  expect(await voll()).toBeCloseTo(2850 / 3000, 2);
+  expect(await voll()).toBeCloseTo(2850 / 3000 / 1.04, 2); await expect(page.getByText(/Der orange Strich ist dein Wunsch/)).toBeVisible();
   await reiter(page, 'Aktuell'); await page.getByRole('button', { name: /^Wunsch und Annahmen/ }).click(); await page.getByRole('textbox', { name: 'Wunsch netto im Monat' }).fill('2000'); await page.keyboard.press('Enter');
-  await reiter(page, 'Übersicht'); expect(await voll()).toBeCloseTo(1, 2);
-  await page.getByRole('button', { name: 'Abzüge je Vorsorge' }).click(); await expect(page.getByRole('columnheader', { name: 'Kranken/Pflege' })).toBeVisible();
+  await reiter(page, 'Übersicht'); expect(await voll()).toBeCloseTo(1 / 1.04, 2);
+});
+
+test('Abzüge je Vorsorge: Kranken- und Pflegeversicherung beim Namen', async ({ page }) => {
+  await beispiel(page); await page.getByRole('button', { name: 'Abzüge je Vorsorge' }).click(); await expect(page.getByRole('columnheader', { name: 'Kranken/Pflege' })).toBeVisible();
 });

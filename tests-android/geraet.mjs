@@ -22,7 +22,7 @@ geraet.setDefaultTimeout(60_000);
 // Nach einem Neustart kennt Playwright kurz noch das Fenster des beendeten Prozesses. Deshalb zählt nur das des laufenden.
 const prozess = () => { try { return Number(adb('shell', 'pidof', PAKET).trim().split(' ')[0]); } catch { return 0; } };
 const seite = async () => {
-  for (const ende = Date.now() + 60_000; Date.now() < ende; await warte(250)) { const pid = prozess(), w = pid && geraet.webViews().find(x => x.pkg() === PAKET && x.pid() === pid); if (w) return w.page(); }
+  for (const ende = Date.now() + 60_000; Date.now() < ende; await warte(250)) { const pid = prozess(), w = pid && geraet.webViews().find(x => x.pkg() === PAKET && x.pid() === pid); if (w) { try { return await w.page(); } catch { /* Fenster schließt gerade, gleich noch einmal. Ein Absturz steht im Protokoll und fällt unten auf. */ } } }
   throw new Error(`Kein Fenster der App. Abstürze: ${adb('logcat', '-d', '-b', 'crash').slice(0, 1500) || 'keine'}`);
 };
 
