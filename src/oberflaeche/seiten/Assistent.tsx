@@ -1,8 +1,9 @@
 // Jede Vorsorge beginnt mit „Nein“. Jedes Feld darf leer bleiben, dann schätzt die App.
+import { raeumeEreignisse } from '../../daten/ereignisse';
 import { useMemo, useState } from 'react';
 import { leereSimulation, neueBetriebliche, neueGesetzliche, neuesAvd, neuesDepot, neuesIch, type Plan, type Status, type Vorsorge } from '../../daten/modell';
 import { alterAm, beginnMonat, grenzenVon, nettoHeute, schaetzeRente } from '../../rechnung';
-import { DatumEingabe, InfoKnopf, Segment } from '../bausteine/Basis';
+import { Auf, DatumEingabe, InfoKnopf, Segment } from '../bausteine/Basis';
 import { STATUS } from '../felder';
 import { eur, jm, monatName, nf, zahl } from '../format';
 import { useApp } from '../zustand';
@@ -26,6 +27,7 @@ const SCHRITTE: { titel: string; felder: string[]; weitere?: string[]; tor?: 'g'
   { titel: 'Altersvorsorgedepot', felder: ['aBeitrag', 'aStand'], tor: 'a', frage: 'Hast du schon ein Altersvorsorgedepot?', hilfe: 'Das neue, vom Staat geförderte Depot (AVD). Es startet 2027.' },
   { titel: 'Dein Wunsch', felder: ['wunsch', 'ret'] },
 ];
+const KURZFRAGE: Record<string, string> = { vj: 'Versicherungsjahre', bFaktor: 'Rentenfaktor', bFonds: 'Fondsanteil', dTer: 'Kosten', dDyn: 'jährliche Steigerung' };
 const GRENZEN: Record<string, number> = { kinder: 8, kidAge: 17, ret: 75, bFonds: 100, vj: 50, pauseJ: 40, dTer: 5, dDyn: 10 };
 
 function anfang(plan: Plan, auchGeschaetzt = false): Werte {
@@ -45,7 +47,6 @@ export function Assistent() {
   const { plan, heute, ui, zeige, ersetze, melde } = useApp();
   const [i, setI] = useState(0);
   const [w, setW] = useState<Werte>(() => (ui.wizVoll ? anfang(plan) : { status: 'angestellt', g: 0, b: 0, d: 0, a: 0 }));
-  const [offen, setOffen] = useState(false);
   // Was gerade im Feld steht. Gerechnet wird schon beim Tippen, damit beim Verlassen nichts mehr springt.
   const [roh, setRoh] = useState<Record<string, string | undefined>>({});
   const setze = (k: string, v: string | number | undefined) => setW(x => ({ ...x, [k]: v }));
@@ -117,6 +118,7 @@ export function Assistent() {
     neu.vorsorgen = [...posten, ...uebrig, ...weitere];
     if (!ui.wizVoll) { neu.simulationen = [leereSimulation('A')]; neu.entnahmen = [neu.entnahmen[0]!]; neu.entnahmen[0]!.ab = null; }
     else neu.simulationen = neu.simulationen.map(s => ({ ...s, vorsorgen: Object.fromEntries(Object.entries(s.vorsorgen).filter(([id]) => neu.vorsorgen.some(p => p.id === id))) }));
+    raeumeEreignisse(neu);
     ersetze(neu);
     zeige({ start: null, tab: 'ov', stack: [], sim: neu.simulationen[0]!.id, basis: 'H', zeigS: [], simT: 'e', entT: 'e' });
     const n = neu.vorsorgen.reduce((s, p) => s + p.geschaetzt.length, 0);
@@ -156,10 +158,10 @@ export function Assistent() {
     {s.tor === 'g' && <CsvImport geburtsdatum={(w.geb as string | undefined) ?? null} fertig={uebernimm} />}
     {an && s.felder.filter(k => k !== 'kidAge' || (wert('kinder') as number) > 0).map(feld)}
     {s.tor === 'b' && an && <p className="kl">Zusammen fließen <b>{eur((wert('bEigen') as number) + (wert('bAg') as number))}</b> im Monat in den Vertrag.</p>}
-    {s.weitere && an && <><button type="button" className="kt z" aria-expanded={offen} onClick={() => setOffen(!offen)}><b>Weitere Angaben</b></button>{offen && s.weitere.map(feld)}</>}
+    {s.weitere && an && <Auf k={`wiz${i}`} art="angaben" icon="regler" titel="Weitere Angaben" unter={s.weitere.map(k => KURZFRAGE[k] ?? FELD[k]![0]).join(', ')}>{() => <div className="sp innen">{s.weitere!.map(feld)}</div>}</Auf>}
     <div className="row">
-      <button type="button" className="bt" onClick={() => { setOffen(false); if (i) setI(i - 1); else zeige({ start: plan.vorsorgen.length ? null : 'welcome' }); }}>Zurück</button>
-      <button type="button" className="bt h" onClick={() => { setOffen(false); if (i < SCHRITTE.length - 1) setI(i + 1); else fertig(); }}>{i < SCHRITTE.length - 1 ? 'Weiter' : 'Ergebnis ansehen'}</button>
+      <button type="button" className="bt" onClick={() => { if (i) setI(i - 1); else zeige({ start: plan.vorsorgen.length ? null : 'welcome' }); }}>Zurück</button>
+      <button type="button" className="bt h" onClick={() => { if (i < SCHRITTE.length - 1) setI(i + 1); else fertig(); }}>{i < SCHRITTE.length - 1 ? 'Weiter' : 'Ergebnis ansehen'}</button>
     </div>
     <LokalHinweis />
   </>;

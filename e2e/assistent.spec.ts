@@ -53,7 +53,7 @@ test('Aktuell: ändern, Stand eintragen, Vorsorge hinzufügen und löschen', asy
   await expect(page.getByText('Gelöscht.')).toBeVisible();
 });
 
-test('Über mich, Annahmen, Ereignisse und geschätzte Werte', async ({ page }) => {
+test('Über mich, Annahmen und geschätzte Werte', async ({ page }) => {
   await beispiel(page);
   await reiter(page, 'Aktuell');
   await page.getByRole('button', { name: /Über mich/ }).click();
@@ -61,8 +61,8 @@ test('Über mich, Annahmen, Ereignisse und geschätzte Werte', async ({ page }) 
   await expect(page.getByText('nicht mehr in die gesetzliche Rente')).toBeVisible();
   if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
   await page.getByRole('button', { name: /Wunsch und Annahmen/ }).click();
-  await page.getByLabel('Ereignis hinzufügen').selectOption('einmalzahlung');
-  await expect(page.getByRole('switch', { name: 'Einmalzahlung mitrechnen' })).toBeVisible();
+  await page.getByRole('button', { name: /^Weitere Annahmen/ }).click();
+  for (const h of ['Gehalt und Rente', 'Steuern und Beiträge', 'Wenn sich Gesetze ändern']) await expect(page.getByRole('heading', { name: h })).toBeVisible();
   if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
   await page.getByRole('button', { name: /Werte sind geschätzt/ }).click();
   await expect(page.getByText('Die wichtigsten zuerst.')).toBeVisible();

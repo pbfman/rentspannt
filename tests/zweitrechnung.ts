@@ -1,7 +1,7 @@
 // Zweite, unabhängige Rechnung: aus Gesetz und Bauplan neu geschrieben, Monat für Monat und ohne Rechenkern und ohne src/rechnung.
 // Sie teilt mit der App nur die Wertedatei und das Datenmodell. Weichen beide ab, steckt in einer ein Fehler.
 import datei from '../werte/2027-01.json';
-import type { Avd, Betrieblich, Depot, Einnahme, Gesetzlich, Plan, Riester } from '../src/daten/modell';
+import type { Avd, Betrieblich, Depot, Einnahme, Ereignis, Gesetzlich, Plan, Riester } from '../src/daten/modell';
 
 type W = { id: string; jahr: number; wert: number | Record<string, number>; status: string };
 const alle = (datei.werte as unknown as W[]).filter(w => w.status !== 'entwurf');
@@ -40,8 +40,9 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
   const rentenwert = (j: number) => { let r = G('rentenwert'); for (let x = letzter('rentenwert').jahr + 1; x <= j; x++) r *= 1 + (ich.rentenPlus ?? (x <= 2040 ? 2.8 : 2.6)) / 100; return j <= letzter('rentenwert').jahr ? G('rentenwert', j) : r; };
   const punkteMonat = (umgewandelt: number, f = 1) => { const bbg = G('rv.beitragsgrenze', hj); return Math.min(bbg, Math.max(0, ich.brutto * f * ich.gehaelter - Math.min(umgewandelt * 12, bbg * G('bav.svfrei', hj)))) / G('entgelt.durchschnitt', hj) / 12; };
   // Ereignisse gelten ab dem Kalenderjahr, in dem das Alter erreicht wird
-  const ev = ich.ereignisse.filter(e => e.an), alterIm = (j: number) => j - gj, letztes = (j: number, art: string, id?: string) => ev.filter(e => e.art === art && e.vorsorge === id && alterIm(j) >= e.ab).at(-1)?.wert;
-  const ruht = (j: number, id: string) => ev.some(e => e.art === 'ruhen' && e.vorsorge === id && alterIm(j) >= e.ab), einmalIn = (j: number, id: string) => ev.filter(e => e.art === 'einmalzahlung' && e.vorsorge === id && e.ab === alterIm(j)).reduce((s, e) => s + e.wert, 0);
+  const jetzt = hj - gj - (heute.slice(5) < ich.geburtsdatum.slice(5) ? 1 : 0), ev = ich.ereignisse.filter(e => e.an && !(e.ab < jetzt)), alterIm = (j: number) => j - gj;
+  const letztes = (j: number, art: string, id?: string) => ev.filter(e => e.art === art && e.vorsorge === id && alterIm(j) >= e.ab).reduce<Ereignis | undefined>((x, e) => (!x || e.ab >= x.ab ? e : x), undefined)?.wert;
+  const ruht = (j: number, id: string) => ev.some(e => e.art === 'ruhen' && e.vorsorge === id && alterIm(j) >= e.ab), einmalIn = (j: number, id: string) => ev.filter(e => e.art === 'einmalzahlung' && e.vorsorge === id && (e.ab === alterIm(j) || (j === hj && e.ab === jetzt))).reduce((s, e) => s + e.wert, 0);
   const gehaltF = (j: number) => (letztes(j, 'arbeitszeit') ?? ich.arbeitszeit) / ich.arbeitszeit * ev.filter(e => e.art === 'gehalt' && alterIm(j) >= e.ab).reduce((s, e) => s * (1 + e.wert / 100), 1);
   const inPause = (v: { pause?: { ab: number; jahre: number } }, m: number) => !!v.pause && m >= ab(v.pause.ab) && m < ab(v.pause.ab + v.pause.jahre);
   let punkte = grv ? grv.rente / G('rentenwert', Math.min(grv.briefJahr, hj) - (grv.briefHalbjahr === 1 ? 1 : 0)) : 0;
@@ -112,7 +113,7 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
       }
       for (const s of topfR) {
         const b = s.b;
-        if (m < ab(b.beginn)) { const c = b.verwendung === 'behalten' && m < arbeitEnde ? b.beitrag + b.zulageImJahr / 12 : 0; s.k = (s.k + c / 2) * hoch((b.rendite - b.kosten) / 100) + c / 2; s.gezahlt += c; }
+        if (m < ab(b.beginn)) { const vorher = monate.filter(x => x < ab(b.beginn)).length, c = (b.verwendung === 'behalten' && m < arbeitEnde && !ruht(j, b.id) ? (letztes(j, 'sparrate', b.id) ?? b.beitrag) + b.zulageImJahr / 12 : 0) + einmalIn(j, b.id) / vorher; s.k = (s.k + c / 2) * hoch((b.rendite - b.kosten) / 100) + c / 2; s.gezahlt += c; }
         else { if (!s.rente) s.rente = Math.max(s.k, s.gezahlt) / 1e4 * b.rentenfaktor; s.k = 0; gib(b.id, s.rente, s.rente); }
       }
       if (avd) {

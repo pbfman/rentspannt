@@ -1,6 +1,7 @@
 // Macht aus fremden Daten (Import, alter Speicher) einen gültigen Plan: Jedes Objekt entsteht aus den Startwerten,
 // übernommen werden nur bekannte Felder mit passendem Typ.
 import { pruefeDatei, type Wertedatei } from '../gesetz';
+import { raeumeEreignisse } from './ereignisse';
 import {
   leereSimulation, neueBetriebliche, neueEinnahme, neueEntnahme, neueGesetzliche, neuerPlan, neuesAvd, neuesDepot, neuesIch, neuesRiester,
   MAX_PLAENE, SIM_IDS, type Ereignis, type Ich, type Plan, type Simulation, type Vorsorge,
@@ -121,9 +122,12 @@ export function planAus(x: unknown): Plan {
     const hier = new Map(neu); kennungen(dazu, new Set(belegt), hier);
     const alle = [...p.vorsorgen, ...dazu];
     const vorsorgen = istObjekt(s.vorsorgen) ? Object.fromEntries(Object.entries(s.vorsorgen).flatMap(([id, a]) => { const v = alle.find(q => q.id === (hier.get(id) ?? id)); return v ? [[v.id, abweichung(v, a)]] : []; })) : {};
-    const ich = abweichung(p.ich, s.ich) as Partial<Ich>;
-    if (ich.ereignisse) ich.ereignisse = verweise(ereignisseAus(ich.ereignisse));
+    const { ereignisse: kopie, ...ich } = abweichung(p.ich, s.ich) as Partial<Ich>;
     const sim: Simulation = { ...leereSimulation(s.id as Simulation['id']), ich, vorsorgen, dazu };
+    // Bis Dezember 2026 hielt eine Simulation eine Kopie aller Ereignisse. Übrig bleibt, was sie ein- oder ausgeschaltet hat.
+    if (kopie) sim.ereignisAn = Object.fromEntries(ereignisseAus(kopie).map(e => [e.id, e.an]));
+    if (istObjekt(s.ereignisAn)) sim.ereignisAn = Object.fromEntries(Object.entries(s.ereignisAn).filter((x): x is [string, boolean] => typeof x[1] === 'boolean'));
+    if (Array.isArray(s.ereignisseDazu)) sim.ereignisseDazu = ereignisseAus(s.ereignisseDazu).map((e, i) => ({ ...e, id: p.ich.ereignisse.some(x => x.id === e.id) ? `${e.id}-${i}` : e.id, ...(e.vorsorge === undefined ? {} : { vorsorge: hier.get(e.vorsorge) ?? e.vorsorge }) }));
     if (typeof s.name === 'string') sim.name = s.name.slice(0, 40);
     if (typeof s.entnahme === 'number') sim.entnahme = s.entnahme;
     return sim;
@@ -144,5 +148,6 @@ export function planAus(x: unknown): Plan {
   }
   p.einstellungen = uebernehme(p.einstellungen, x.einstellungen);
   if (!p.entnahmen.some(e => e.id === p.einstellungen.szenario)) p.einstellungen.szenario = p.entnahmen[0]!.id;
+  raeumeEreignisse(p);
   return p;
 }

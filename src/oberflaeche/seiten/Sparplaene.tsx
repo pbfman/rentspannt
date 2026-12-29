@@ -1,5 +1,5 @@
 import type { Depot } from '../../daten/modell';
-import { Eingabe, Icon, Mehr } from '../bausteine/Basis';
+import { Auf, Eingabe, Icon } from '../bausteine/Basis';
 import { eur, nf, zahl } from '../format';
 import { useApp } from '../zustand';
 
@@ -8,8 +8,8 @@ export function Sparplaene({ v }: { v: Depot }) {
   const L = v.sparplaene, summe = L.reduce((a, x) => a + x.rate, 0), ter = summe ? L.reduce((a, x) => a + x.rate * x.ter, 0) / summe : 0;
   const gleich = summe === v.sparrate && Math.abs(ter - v.kosten) < 0.005;
   const depot = (f: (d: Depot) => void) => aendere(p => f(p.vorsorgen.find(x => x.id === v.id) as Depot));
-  return <Mehr k={`ter${v.id}`} titel="TER aus mehreren Sparplänen berechnen">{() => (
-    <div className="kl sp">
+  return <Auf k={`ter${v.id}`} art="frage" icon="rechner" titel="TER aus mehreren Sparplänen berechnen" unter="Für mehrere ETFs mit verschiedenen Kosten">{() => (
+    <div className="sp">
       <div className="te s"><span>ETF</span><span>€ im Monat</span><span>TER in %</span><span /></div>
       {L.map((x, i) => <div className="te" key={i}>
         <Eingabe aria-label="Name" wert={x.name} fertig={s => depot(d => { d.sparplaene[i]!.name = s.slice(0, 40); })} />
@@ -25,5 +25,5 @@ export function Sparplaene({ v }: { v: Depot }) {
         melde(`Sparrate ${eur(summe)} und ${nf(ter, 2)} % TER übernommen.`);
       }}>Rate und TER übernehmen</button>}
     </div>
-  )}</Mehr>;
+  )}</Auf>;
 }

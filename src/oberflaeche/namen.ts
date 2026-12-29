@@ -1,8 +1,15 @@
-import type { Entnahme, Plan, Simulation, Vorsorge } from '../daten/modell';
+import type { Entnahme, Ereignis, Plan, Simulation, Vorsorge } from '../daten/modell';
 import { eur, jm, nf } from './format';
 import { KURZ, LANG } from './felder';
 
 export const beitragVon = (v: Vorsorge) => (v.art === 'betrieblich' ? v.eigen + v.zuschuss : v.art === 'depot' ? v.sparrate : v.art === 'avd' || v.art === 'riester' ? v.beitrag : v.art === 'einnahme' ? v.betrag : 0);
+
+export const EREIGNIS: Record<Ereignis['art'], string> = { arbeitszeit: 'Arbeitszeit ändern', gehalt: 'Gehaltssprung', sparrate: 'Sparrate ändern', einmalzahlung: 'Einmalzahlung', ruhen: 'Vertrag ruhen lassen' };
+export function ereignisText(e: Ereignis, vertraege: Vorsorge[]): string {
+  const v = vertraege.find(x => x.id === e.vorsorge)?.name ?? 'Vertrag';
+  return e.art === 'arbeitszeit' ? `Arbeitszeit ${nf(e.wert, 0)} % ab ${e.ab}` : e.art === 'gehalt' ? `Gehalt ${e.wert < 0 ? '−' : '+'}${nf(Math.abs(e.wert), 1)} % ab ${e.ab}` : e.art === 'sparrate' ? `${v}: ${eur(e.wert)} im Monat ab ${e.ab}`
+    : e.art === 'einmalzahlung' ? `${v}: einmal ${eur(e.wert)} mit ${e.ab}` : `${v} ruht ab ${e.ab}`;
+}
 
 export function simName(plan: Plan, s: Simulation): string {
   if (s.name) return s.name;
@@ -22,7 +29,8 @@ export function simName(plan: Plan, s: Simulation): string {
   }
   const E = plan.entnahmen.find(e => e.id === s.entnahme);
   if (E) a.push(`Entnahme ${E.id}: ${entnahmeName(E)}`);
-  if (s.ich.ereignisse) a.push('Ereignisse geändert');
+  for (const e of s.ereignisseDazu ?? []) if (e.an) a.push(ereignisText(e, [...plan.vorsorgen, ...s.dazu]));
+  if (Object.keys(s.ereignisAn ?? {}).length || s.ereignisseDazu?.some(e => !e.an)) a.push('Ereignisse geändert');
   if (s.ich.brutto != null) a.push(`Gehalt ${eur(s.ich.brutto)}`);
   if (s.ich.inflation != null) a.push(`Inflation ${nf(s.ich.inflation, 1)} %`);
   if (!a.length && Object.keys(s.ich).length) a.push('Annahmen geändert');

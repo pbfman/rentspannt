@@ -1,11 +1,11 @@
-import type { Ereignis, Vorsorge } from '../../daten/modell';
+import type { Vorsorge } from '../../daten/modell';
 import { auszahlwege, grenzenVon, beginnMonat, alterAm, nettoHeute, wirkungBav, type Auszahlweg, type Ergebnis, type Schritt, type Spanne } from '../../rechnung';
-import { Abschnitt, Auf, Icon, InfoKnopf, Mehr, Tipp } from '../bausteine/Basis';
+import { Abschnitt, Auf, Gruppe, Icon, InfoKnopf, Mehr, Tipp } from '../bausteine/Basis';
 import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
 import { Eingabe } from '../bausteine/Basis';
 import { lies, setze } from '../pfade';
 import { tabelle, gueltigeWerte } from '../../gesetz';
-import { BUNDESLAENDER, neueId } from '../../daten/modell';
+import { BUNDESLAENDER } from '../../daten/modell';
 import { FARBE, FELDER, KURZ, STAND, STATUS } from '../felder';
 import { e10, e1k, eur, jm, monatName, nf, zahl } from '../format';
 import { beitragVon } from '../namen';
@@ -15,6 +15,7 @@ import { Leer } from './Leer';
 import { LokalHinweis } from './Lokal';
 import { SicherKnopf } from './Sicherung';
 import { Abgleich } from './Abgleich';
+import { Ereignisse } from './Ereignisse';
 import { herunterladen } from '../datei';
 
 export function ListeAktuell({ aktiv }: { aktiv?: string }) {
@@ -192,45 +193,21 @@ export function Ich() {
   </>;
 }
 
-const EREIGNIS: Record<Ereignis['art'], [string, string]> = {
-  arbeitszeit: ['Arbeitszeit ändern', '%'], gehalt: ['Gehaltssprung', '%'], sparrate: ['Sparrate ändern', '€ im Monat'], einmalzahlung: ['Einmalzahlung', '€'], ruhen: ['Vertrag ruhen lassen', ''],
-};
-
-function Ereignisse() {
-  const { plan, heute, aendere } = useApp(), alter = alterAm(plan.ich.geburtsdatum, heute);
-  const vertraege = plan.vorsorgen.filter(v => v.art !== 'gesetzlich' && v.art !== 'einnahme');
-  const aendereE = (id: string, f: (e: Ereignis) => void) => aendere(p => { const e = p.ich.ereignisse.find(x => x.id === id); if (e) f(e); });
-  const neu = (art: Ereignis['art']) => aendere(p => {
-    const braucht = art === 'sparrate' || art === 'einmalzahlung' || art === 'ruhen';
-    p.ich.ereignisse.push({ id: neueId('e'), art, ab: alter + 5, wert: { arbeitszeit: 80, gehalt: 10, sparrate: 200, einmalzahlung: 5000, ruhen: 0 }[art], an: true, ...(braucht ? { vorsorge: vertraege.find(v => v.art === 'depot')?.id ?? vertraege[0]?.id } : {}) });
-  });
-  return <Abschnitt titel="Ereignisse">
-    <p className="s">Was sich ab einem bestimmten Alter ändert. Jedes lässt sich einzeln abschalten.</p>
-    {plan.ich.ereignisse.map(e => <div className="ka" key={e.id} style={{ padding: '8px 13px' }}>
-      <div className="row"><b>{EREIGNIS[e.art][0]}</b><button type="button" className="sc2" role="switch" aria-checked={e.an} aria-label={`${EREIGNIS[e.art][0]} mitrechnen`} onClick={() => aendereE(e.id, x => { x.an = !x.an; })} /></div>
-      {e.vorsorge !== undefined && <div className="fe"><label className="la" htmlFor={`ev${e.id}`}>Betrifft</label><select id={`ev${e.id}`} value={e.vorsorge} onChange={ev => aendereE(e.id, x => { x.vorsorge = ev.target.value; })}>{vertraege.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div>}
-      <ZahlZeile label={e.art === 'einmalzahlung' ? 'Im Alter von' : 'Ab Alter'} einheit="J." wert={e.ab} min={alter} max={90} schritt={1} setze={x => aendereE(e.id, y => { y.ab = Math.round(x); })} />
-      {e.art !== 'ruhen' && <ZahlZeile label={e.art === 'gehalt' ? 'Mehr oder weniger' : 'Neuer Wert'} einheit={EREIGNIS[e.art][1]} wert={e.wert} min={e.art === 'gehalt' ? -90 : 0} max={e.art === 'arbeitszeit' ? 100 : 1e6} schritt={e.art === 'einmalzahlung' ? 1000 : e.art === 'sparrate' ? 10 : 5} setze={x => aendereE(e.id, y => { y.wert = x; })} />}
-      <button type="button" className="tx" onClick={() => aendere(p => { p.ich.ereignisse = p.ich.ereignisse.filter(x => x.id !== e.id); })}>Löschen</button>
-    </div>)}
-    <select aria-label="Ereignis hinzufügen" value="" onChange={e => { if (e.target.value) neu(e.target.value as Ereignis['art']); }}>
-      <option value="">+ Ereignis hinzufügen</option>
-      {(Object.keys(EREIGNIS) as Ereignis['art'][]).filter(a => vertraege.length || a === 'arbeitszeit' || a === 'gehalt').map(a => <option key={a} value={a}>{EREIGNIS[a][0]}</option>)}
-    </select>
-  </Abschnitt>;
-}
-
 export function Annahmen() {
   const { plan } = useApp();
   const paket = <Pakete />;
   const satz = tabelle(gueltigeWerte(plan.gesetz), 'rv.beitragssatz'), saetze = Object.entries(satz).filter(([, x], i, a) => i === 0 || a[i - 1]![1] !== x).map(([j, x]) => `${nf(x * 100, 1)} % ab ${j}`).join(', ');
-  const rest = <><Feld pfad="H.ich.gehaltPlus" /><Feld pfad="H.ich.lohnPlus" /><Feld pfad="H.ich.rentenPlus" /><Schalter pfad="H.ich.steuergrenzenWachsen" label="Steuergrenzen wachsen mit der Inflation" />{plan.ich.kvAlter === 'gesetzlich' && <Feld pfad="H.ich.zusatzbeitrag" />}<p className="s">Rentenbeitrag laut Vorausberechnung: {saetze}. Krankenkasse und Pflege werden in der Rechnung jedes Jahr etwas teurer, um 0,03 und 0,02 Punkte.</p><Feld pfad="H.ich.avdFoerderungBis" /><Feld pfad="H.ich.kapSteuerAb" />{plan.ich.kapSteuerAb != null && <Feld pfad="H.ich.kapSteuerSatz" />}</>;
+  const rest = <>
+    <Gruppe titel="Gehalt und Rente"><Feld pfad="H.ich.gehaltPlus" /><Feld pfad="H.ich.lohnPlus" /><Feld pfad="H.ich.rentenPlus" /></Gruppe>
+    <Gruppe titel="Steuern und Beiträge"><Schalter pfad="H.ich.steuergrenzenWachsen" label="Steuergrenzen wachsen mit der Inflation" />{plan.ich.kvAlter === 'gesetzlich' && <Feld pfad="H.ich.zusatzbeitrag" />}<p className="s">Rentenbeitrag laut Vorausberechnung: {saetze}. Krankenkasse und Pflege werden in der Rechnung jedes Jahr etwas teurer, um 0,03 und 0,02 Punkte.</p></Gruppe>
+    <Gruppe titel="Wenn sich Gesetze ändern"><Feld pfad="H.ich.avdFoerderungBis" /><Feld pfad="H.ich.kapSteuerAb" />{plan.ich.kapSteuerAb != null && <Feld pfad="H.ich.kapSteuerSatz" />}</Gruppe>
+  </>;
   return <>
     <div><Feld pfad="H.ich.wunsch" /><Feld pfad="H.ich.wunschAlter" /><Feld pfad="H.ich.inflation" /></div>
     {paket}
-    {plan.einstellungen.experte ? <div>{rest}</div> : <Mehr k="annahmen" titel="Weitere Annahmen">{() => <div>{rest}</div>}</Mehr>}
+    {plan.einstellungen.experte ? <div className="ang">{rest}</div> : <Auf k="annahmen" art="angaben" icon="regler" titel="Weitere Annahmen" unter="Gehalt, Rente, Steuern, geänderte Gesetze">{() => rest}</Auf>}
     <p className="s">Rendite und Kosten stehen bei der jeweiligen Vorsorge.</p>
-    <Ereignisse />
+    <Abschnitt titel="Ereignisse"><Ereignisse z="H" /></Abschnitt>
   </>;
 }
 
@@ -246,16 +223,6 @@ function Pakete() {
     });
     melde(`Annahmen „${k}“ übernommen: ${x.r} % Rendite, ${nf(x.inflation, 1)} % Inflation.`);
   }}>{k}</button>)}</div></div>;
-}
-
-export function ZahlZeile({ label, einheit, wert, min, max, schritt, setze }: { label: string; einheit: string; wert: number; min: number; max: number; schritt: number; setze: (x: number) => void }) {
-  const klemm = (x: number) => Math.min(max, Math.max(min, x));
-  return <div className="fe"><span className="la">{label}</span><span className="st">
-    <button type="button" aria-label={`${label} weniger`} onClick={() => setze(klemm(wert - schritt))}>−</button>
-    <input aria-label={label} inputMode="decimal" key={wert} defaultValue={wert} onBlur={e => { const x = parseFloat(e.target.value.replace(',', '.')); if (Number.isFinite(x)) setze(klemm(x)); }} />
-    <em>{einheit}</em>
-    <button type="button" aria-label={`${label} mehr`} onClick={() => setze(klemm(wert + schritt))}>+</button>
-  </span></div>;
 }
 
 // Geschätzte Werte, die wichtigsten zuerst

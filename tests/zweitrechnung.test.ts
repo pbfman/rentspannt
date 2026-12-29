@@ -20,7 +20,7 @@ export function zufallsplan(nr: number): Plan {
   if (ja(0.3)) v.push(neueEinnahme({ id: 'e', betrag: von(1, 12) * 100, beginn: von(60, 70), waechst: von(0, 3), steuerpflichtig: ja(0.7) }));
   // Jeder zweite Plan bekommt Ereignisse und ein schwierigeres Entnahme-Szenario
   const halb = nr % 2 === 0, schwer = () => (halb ? { einmal: von(0, 3) * 5000, barreserve: von(0, 2), boerse: (['normal', 'crash', 'schwach'] as const)[von(0, 2)]!, crash: von(2, 5) * 10, crashAlter: von(68, 85), schwachJahre: von(3, 12), schwachRendite: von(-1, 2), rendite: ja(0.3) ? von(2, 6) : null, untergrenze: 500, obergrenze: 2500 } : {});
-  const ziel = v.filter(x => x.art !== 'gesetzlich' && x.art !== 'einnahme' && x.art !== 'riester').map(x => x.id), ereignisse: Ereignis[] = [];
+  const ziel = v.filter(x => x.art !== 'gesetzlich' && x.art !== 'einnahme').map(x => x.id), ereignisse: Ereignis[] = [];
   if (halb) {
     if (ja(0.4)) ereignisse.push({ id: 'e1', art: 'arbeitszeit', ab: von(40, 60), wert: von(5, 9) * 10, an: true });
     if (ja(0.4)) ereignisse.push({ id: 'e2', art: 'gehalt', ab: von(40, 60), wert: von(-10, 20), an: ja(0.8) });
