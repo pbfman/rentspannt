@@ -1,5 +1,5 @@
 import { istLeer, MAX_PLAENE, MAX_ZEIGEN, type Vorsorge } from '../../daten/modell';
-import { Abschnitt, Icon, InfoKnopf, Klappe, Muster, PlusMarke } from '../bausteine/Basis';
+import { Abschnitt, Icon, InfoKnopf, Klappe, Muster } from '../bausteine/Basis';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { Feld } from '../bausteine/Feld';
 import { FARBE, LANG } from '../felder';
@@ -61,13 +61,13 @@ export function SimEinstellen({ breit }: { breit: boolean }) {
     <Klappe k="sa" titel="Arbeit und Annahmen"><Feld pfad={`${z}.ich.arbeitBis`} /><Feld pfad={`${z}.ich.brutto`} /><Feld pfad={`${z}.ich.inflation`} /></Klappe>
     <Klappe k="sv" titel="Ereignisse"><Ereignisse z={z} /></Klappe>
     <EntnahmeWahl z={z} />
-    <section className="ab"><button type="button" className="lk" onClick={() => (plan.einstellungen.plus ? zeige(u => ({ stack: [...u.stack, { p: 'best' }] })) : setBlatt({ t: 'plus', text: 'Die App probiert selbst durch, wie viel in Depot, AVD und betrieblicher Altersvorsorge am meisten bringt.' }))}>
-      <span>Beste Aufteilung finden {!plan.einstellungen.plus && <PlusMarke />}<br /><span className="s">Depot, AVD und betriebliche Altersvorsorge automatisch verteilen</span></span></button></section>
+    <section className="ab"><button type="button" className="lk" onClick={() => zeige(u => ({ stack: [...u.stack, { p: 'best' }] }))}>
+      <span>Beste Aufteilung finden<br /><span className="s">Depot, AVD und betriebliche Altersvorsorge automatisch verteilen</span></span></button></section>
   </>;
 }
 
 export function SimVergleich({ breit }: { breit: boolean }) {
-  const { plan, ui, zeige, setBlatt, melde } = useApp(), ergebnis = useErgebnisse(), kk = useKk();
+  const { plan, ui, zeige, melde } = useApp(), ergebnis = useErgebnisse(), kk = useKk();
   const belegt = plan.simulationen.filter(s => !istLeer(s));
   const zs = (ui.zeigS.length ? ui.zeigS : belegt.map(s => s.id)).filter(i => belegt.some(s => s.id === i)).slice(0, MAX_ZEIGEN);
   const ids = ['H', ...zs], spannen = useSpannen(ids);
@@ -98,8 +98,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
         {belegt.map(s => <button type="button" role="checkbox" key={s.id} aria-checked={zs.includes(s.id)} onClick={() => umschalten(s.id)}><Muster s={stilS(s.id)} /><span>{s.id}: {simName(plan, s)}</span><b>{nf(r10(kk(ergebnis(s.id).nettoImMonat, ergebnis(s.id).preisindex)))} €</b></button>)}
       </div>
       <SzenarioWahl id="szsim" />
-      {plan.einstellungen.plus ? <p className="s">{plan.simulationen.length} von {MAX_PLAENE} Simulationen angelegt, bis zu {MAX_ZEIGEN} zeigen wir nebeneinander.</p>
-        : <button type="button" className="lk" onClick={() => setBlatt({ t: 'plus', text: `Kostenlos gibt es eine Simulation, die du mit „Aktuell“ vergleichst. Mit Plus legst du bis zu ${MAX_PLAENE} an und siehst bis zu ${MAX_ZEIGEN} nebeneinander.` })}><span>Weitere Simulationen daneben legen <PlusMarke /></span></button>}
+      <p className="s">{plan.simulationen.length} von {MAX_PLAENE} Simulationen angelegt, bis zu {MAX_ZEIGEN} zeigen wir nebeneinander.</p>
     </section>
     <Abschnitt titel="Netto im Monat">
       {ids.map(i => <div className="vb" key={i}><span><Muster s={stilS(i)} /><span className="s">{nm(i)}</span></span><Balken posten={C[i]!.posten.map(p => ({ ...p, netto: p.netto / C[i]!.preisindex }))} mx={mx} wunsch={C[i]!.wunsch / C[i]!.preisindex} /><b>{z(i, C[i]!.nettoImMonat)} €</b></div>)}

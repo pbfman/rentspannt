@@ -1,0 +1,32 @@
+# Baut die Fassung für den Play Store, noch ohne Unterschrift. Unterschrieben wird mit tools/unterschreiben.sh auf dem eigenen Rechner,
+# damit der Schlüssel nie auf GitHub liegt.
+name: Android-Verkaufsfassung
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci && npm test && npm run build:verkauf
+      - run: ./gradlew bundleRelease
+        working-directory: android
+        env:
+          RENTSPANNT_NUMMER: ${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rentspannt-verkauf
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error

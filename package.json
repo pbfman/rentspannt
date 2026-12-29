@@ -9,6 +9,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:android": "tsc --noEmit && VITE_PLATTFORM=android vite build && cap sync android",
+    "build:verkauf": "node tools/androidbau.mjs",
     "preview": "vite preview",
     "typen": "tsc --noEmit",
     "test": "vitest run",

@@ -1,7 +1,7 @@
 // Was Konzept und Prototyp zeigen: Detailseiten, Rechenweg, Import, Reform, Szenarien
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { beispiel, expect, grosserBetrag, istHandy, plusAn, reiter, test } from './hilfen';
+import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
 
 const zahl = async (page: Page) => Number(await grosserBetrag(page));
 const CSV = 'tests/rentenuebersicht-beispiel.csv';
@@ -74,7 +74,7 @@ test('Abgelehnte Werte: Die Übersicht sagt, dass altes Recht gilt', async ({ pa
 });
 
 test('Mehrere Szenarien: Übersicht und Simulation rechnen mit dem gewählten', async ({ page }) => {
-  await beispiel(page); await plusAn(page); await reiter(page, 'Entnahme');
+  await beispiel(page); await reiter(page, 'Entnahme');
   await page.getByRole('button', { name: istHandy(page) ? '+ Neu' : /Szenario 1/ }).first().click();
   if (!istHandy(page)) await page.getByRole('button', { name: '+ Neues Szenario' }).click();
   await page.getByRole('button', { name: 'Kapital erhalten' }).last().click();
@@ -108,7 +108,7 @@ test('Digitale Rentenübersicht später: zweimal laden verdoppelt nichts, falsch
 });
 
 test('Beste Aufteilung nennt nie weniger als die jetzige', async ({ page }) => {
-  await beispiel(page); await plusAn(page); await reiter(page, 'Simulation'); await page.getByRole('button', { name: /Beste Aufteilung finden/ }).click();
+  await beispiel(page); await reiter(page, 'Simulation'); await page.getByRole('button', { name: /Beste Aufteilung finden/ }).click();
   await expect(page.getByText('Am meisten bringt')).toBeVisible();
   const w = async (n: string) => Number((await page.locator('tr', { hasText: n }).locator('td').last().textContent())!.replace(/\D/g, ''));
   expect(await w('Beste')).toBeGreaterThanOrEqual(await w('Aktuell')); expect(await w('Beste')).toBeGreaterThanOrEqual(await w('Nur Depot'));

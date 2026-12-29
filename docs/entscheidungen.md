@@ -41,9 +41,9 @@ Was Bauplan und Konzept nicht regeln, ist hier festgehalten.
 - **Vorschläge und Beste Aufteilung** rechnen im Web Worker.
 - **Digitale Rentenübersicht:** gelesen wird die amtliche CSV-Datei. Fehlt bei einem betrieblichen Vertrag das Guthaben, wird es aus der erreichten Rente geschätzt und so gekennzeichnet. Unbekannte Arten landen als weitere Einnahme mit Hinweis.
 - **Börse je Szenario:** normal, Crash oder schwache Jahre, wie im Bauplan. Die weiteren fertigen Verläufe aus dem Konzept (guter Start, hohe Inflation, selbst gebaut) sind nicht dabei.
-- **Plus legt keine Beispielsimulationen an.** Im Prototyp gab es sie nur zum Ausprobieren.
 - **Alte Android-WebView (vor Version 111):** statt einer leeren Seite erscheint die Bitte um ein Update.
-- **Plus** ist in Web und Docker frei zuschaltbar. Auf Android bleibt es aus, bis es eine Play-Abrechnung gibt.
+- **Kein Plus mehr, dafür eine Bezahl-App** (Patrick, 29.12.2026): Webseite und Docker sind kostenlos mit allen Funktionen, die Android-App kostet einmalig 6,99 €. Gründe: Niemand zahlt in der App für etwas, das nebenan gratis ist, Google erledigt Verkauf und Mehrwertsteuer, und von bezahlt auf kostenlos lässt sich später wechseln, umgekehrt nicht.
+- **Verkaufsfassung:** GitHub baut sie ohne Unterschrift, unterschrieben wird auf dem eigenen Rechner. Im Emulator läuft auch diese verkleinerte Fassung, bedient nur über den Bildschirm (`tests-android/verkauf.mjs`).
 - **Impressum-Links** zeigt die App erst, wenn beim Bauen `VITE_WEBSITE` gesetzt ist. Die Anschrift steht nicht im öffentlichen Repo.
 - **Website-Repo** ist privat, bis die Texte freigegeben sind.
 - **Hinweis „Deine Zahlen bleiben auf diesem Gerät“** steht als ruhiger Text am Rand: am Desktop in der Seitenleiste, am Handy am Ende von „Aktuell“ und „Mehr“, dazu auf der Startseite und in jedem Schritt des Assistenten. Dahinter steht eine Probe zum Selbermachen (offline weiterrechnen) und die Liste der geladenen Dateien.

@@ -1,12 +1,11 @@
 import type { ElementHandle } from '@playwright/test';
-import { beispiel, reiter, test } from './hilfen';
+import { beispiel, test } from './hilfen';
 
 // Klickt und tippt zufällig, aber wiederholbar. Jeder Seitenfehler lässt den Test scheitern (siehe hilfen.ts).
 for (const start of [1, 2, 3, 4, 5, 6, 105, 112]) test(`Affentest ${start}: 150 zufällige Aktionen ohne Fehler`, async ({ page }) => {
   test.setTimeout(120_000);
   let s = start * 7919; const z = () => ((s = (s * 48271) % 2147483647) / 2147483647);
   await beispiel(page);
-  await reiter(page, 'Mehr'); await page.getByRole('button', { name: /^Plus/ }).click(); await page.getByRole('button', { name: 'Plus einschalten' }).click();
   const spur: string[] = [];
   for (let i = 0; i < 150; i++) {
     const wo = await page.getByRole('dialog').count() ? '[role=dialog]' : '#app';

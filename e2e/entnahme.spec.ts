@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { beispiel, expect, istHandy, plusAn, reiter, test } from './hilfen';
+import { beispiel, expect, istHandy, reiter, test } from './hilfen';
 
 test('Entnahmearten und Börse einstellen', async ({ page }) => {
   await beispiel(page);
@@ -16,7 +16,7 @@ test('Entnahmearten und Börse einstellen', async ({ page }) => {
 
 test('Szenarien anlegen und vergleichen', async ({ page }) => {
   await beispiel(page);
-  await plusAn(page);
+ 
   await reiter(page, 'Entnahme');
   await page.locator('#kopf .nb').click();
   await page.getByRole('button', { name: 'Aufbrauchen, Crash zu Beginn' }).click();
@@ -84,7 +84,7 @@ test('Depot nur in der Simulation: die Entnahme lässt sich dafür planen', asyn
 // Die Börsenverläufe des vorigen Szenarios dürfen beim Umschalten nicht auf andere Jahre treffen
 test('Szenarien verschieden lang: umschalten in Übersicht und Simulation, ohne Absturz', async ({ page }) => {
   test.setTimeout(90_000);
-  await beispiel(page); await plusAn(page);
+  await beispiel(page);
   const neu = async (art: string, bis: string) => { await reiter(page, 'Entnahme'); await page.locator('#kopf .nb').click(); await page.getByRole('dialog').getByRole('button', { name: art }).click(); if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen', exact: true }).first().click(); await page.getByRole('textbox', { name: 'Soll reichen bis Alter' }).fill(bis); await page.keyboard.press('Enter'); };
   await neu('Aufbrauchen, Crash zu Beginn', '105'); await neu('Aufbrauchen, aber 3 Jahre später beginnen', '80'); await neu('Fester Betrag', '100');
   const pruefe = async (id: string) => { for (const v of ['2', '3', '1', '4', '3', '2', '1']) {

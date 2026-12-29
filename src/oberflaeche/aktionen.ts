@@ -20,7 +20,7 @@ export function neuerPosten(art: Art, plan: Plan, heute: string, beginn = 67): V
 }
 
 export const freieSim = (plan: Plan): SimId | null => (plan.simulationen.length < MAX_PLAENE ? SIM_IDS.find(i => !plan.simulationen.some(s => s.id === i)) ?? null : null);
-export const platzFuerSim = (plan: Plan) => plan.simulationen.some(istLeer) || (plan.einstellungen.plus && !!freieSim(plan));
+export const platzFuerSim = (plan: Plan) => plan.simulationen.some(istLeer) || !!freieSim(plan);
 
 // Legt eine neue Simulation an (nie über eine vorhandene mit Änderungen) und gibt ihre Kennung zurück
 export function legeSimAn(entwurf: Plan, inhalt: Aenderung | Simulation | null): SimId | null {

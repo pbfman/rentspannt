@@ -19,7 +19,6 @@ export function InfoKnopf({ k, betrag }: { k?: string; betrag?: number }) {
 }
 
 export const Muster = ({ s }: { s: Stil }) => <svg className="sw" viewBox="0 0 26 8" aria-hidden="true"><line x1="0" x2="26" y1="4" y2="4" stroke={`var(${s.f})`} strokeDasharray={s.d || undefined} /></svg>;
-export const PlusMarke = () => <span className="pl">Plus</span>;
 
 export function Segment<T extends string>({ liste, wert, wahl, label }: { liste: readonly (readonly [T, string])[]; wert: T; wahl: (k: T) => void; label?: string }) {
   return <div className="seg" role="group" aria-label={label}>{liste.map(([k, t]) => <button type="button" key={k} aria-pressed={k === wert} onClick={() => wahl(k)}>{t}</button>)}</div>;

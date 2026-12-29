@@ -4,11 +4,10 @@ import { useState } from 'react';
 import { istLeer, leereSimulation, MAX_PLAENE, type Art, type Plan } from '../daten/modell';
 import { mitBeginn, type Aenderung } from '../rechnung';
 import { freieSim, legeEntnahmeAn, legeSimAn, merkeZeig, neuerPosten, platzFuerSim } from './aktionen';
-import { Blatt, Icon, Muster, PlusMarke } from './bausteine/Basis';
+import { Blatt, Icon, Muster } from './bausteine/Basis';
 import { e10, nf } from './format';
 import { entnahmeName, simName, stilP, stilS } from './namen';
 import { INFO } from './texte';
-import { ANDROID } from './umgebung';
 import { uebernehmeFunde } from '../daten/rentenuebersicht';
 import { LokalBlatt } from './seiten/Lokal';
 import { CsvImport, fundText } from './seiten/CsvImport';
@@ -29,7 +28,6 @@ function Inhalt({ zu }: { zu: () => void }) {
   const b = blatt!;
   const [genau, setGenau] = useState<boolean | null>(null);
   const [name, setName] = useState(() => (b.t === 'name' ? (b.k === 'P' ? plan.entnahmen.find(e => e.id === ui.entnahme)!.name : plan.simulationen.find(s => s.id === ui.sim)!.name) ?? '' : ''));
-  const plusBlatt = (text: string) => setBlatt({ t: 'plus', text });
 
   // Neue Simulation aus einer Änderung, sofort anzeigen
   const simAnlegen = (a: Aenderung | ReturnType<typeof leereSimulation> | null, sicht: 'e' | 'v' = 'e') => {
@@ -87,7 +85,7 @@ function Inhalt({ zu }: { zu: () => void }) {
     const leer: Aenderung = { ich: {}, vorsorgen: {}, dazu: [] };
     const opt: [string, () => void][] = [['Leer beginnen, wie aktuell', () => simAnlegen(leer)]];
     const s = plan.simulationen.find(x => x.id === ui.sim)!;
-    if (plan.einstellungen.plus && !istLeer(s)) opt.push([`Kopie von ${s.id}`, () => simAnlegen({ ...s, name: undefined })]);
+    if (!istLeer(s)) opt.push([`Kopie von ${s.id}`, () => simAnlegen({ ...s, name: undefined })]);
     if (d?.art === 'depot') {
       opt.push(['Depot: 110 € mehr im Monat', () => simAnlegen({ ...leer, vorsorgen: { [d.id]: { sparrate: d.sparrate + 110 } } })]);
       const spaet = Math.min(90, Math.floor(e.entnahme?.ab ?? d.beginn) + 3);
@@ -110,22 +108,21 @@ function Inhalt({ zu }: { zu: () => void }) {
     const S = b.k === 'S';
     const liste = S ? plan.simulationen.map(s => ({ id: s.id as string | number, st: stilS(s.id), n: simName(plan, s), an: s.id === ui.sim, x: kk(ergebnis(s.id).nettoImMonat, ergebnis(s.id).preisindex) }))
       : plan.entnahmen.map(p => { const e = ergebnis(basis, p.id).entnahme; return { id: p.id as string | number, st: stilP(p.id), n: entnahmeName(p), an: p.id === ui.entnahme, x: e ? kk(e.monatNetto, e.preisindex) : null }; });
-    const neu = () => (S ? (platzFuerSim(plan) ? setBlatt({ t: 'simneu' }) : plan.einstellungen.plus ? melde(`Mehr als ${MAX_PLAENE} Simulationen gehen nicht.`) : plusBlatt('Mit Plus legst du mehrere Simulationen nebeneinander an.'))
-      : plan.einstellungen.plus ? setBlatt({ t: 'planneu' }) : plusBlatt('Mit Plus legst du mehrere Szenarien an und vergleichst sie.'));
+    const neu = () => (S ? (platzFuerSim(plan) ? setBlatt({ t: 'simneu' }) : melde(`Mehr als ${MAX_PLAENE} Simulationen gehen nicht.`)) : setBlatt({ t: 'planneu' }));
     return <Blatt titel={S ? 'Simulation wählen' : 'Szenario wählen'} zu={zu}>
       <div className="lg" role="radiogroup">{liste.map(l => <button type="button" className="ra" role="radio" key={l.id} aria-checked={l.an} onClick={() => { zeige(S ? { sim: String(l.id) } : { entnahme: +l.id }); zu(); }}><Muster s={l.st} /><span>{l.id}: {l.n}</span><b>{l.x == null ? '–' : e10(l.x)}</b></button>)}</div>
-      <button type="button" className="bt d v" onClick={neu}>{S ? '+ Neue Simulation' : '+ Neues Szenario'} {!plan.einstellungen.plus && !(S && platzFuerSim(plan)) && <PlusMarke />}</button>
+      <button type="button" className="bt d v" onClick={neu}>{S ? '+ Neue Simulation' : '+ Neues Szenario'}</button>
     </Blatt>;
   }
   if (b.t === 'menue') {
-    const S = b.k === 'S', plus = plan.einstellungen.plus, titel = S ? `Simulation ${ui.sim}` : `Szenario ${ui.entnahme}`;
+    const S = b.k === 'S', titel = S ? `Simulation ${ui.sim}` : `Szenario ${ui.entnahme}`;
     const mz = (icon: string, t: React.ReactNode, f: () => void, k = '') => <button type="button" className={`mz ${k}`} onClick={f}><Icon name={icon} />{t}</button>;
     const rueck = (text: string, f: (p: Plan) => void) => { const alt = plan; aendere(f); zu(); melde(text, 'Rückgängig', () => ersetze(alt)); };
     return <Blatt titel={titel} zu={zu}><div>
       {mz('stift', 'Umbenennen', () => setBlatt({ t: 'name', k: b.k }))}
-      {mz('kopie', <>Kopie anlegen {!plus && <PlusMarke />}</>, () => {
-        if (S) { if (!plus || !freieSim(plan)) return plusBlatt('Mit Plus legst du mehrere Simulationen nebeneinander an.'); simAnlegen({ ...plan.simulationen.find(s => s.id === ui.sim)!, name: undefined }); }
-        else { if (!plus) return plusBlatt('Mit Plus legst du mehrere Szenarien an.'); const probe = structuredClone(plan), id = legeEntnahmeAn(probe, 'kopie', 67, ui.entnahme); if (id) { aendere(p => { p.entnahmen = probe.entnahmen; }); zeige({ entnahme: id, zeigP: merkeZeig(ui.zeigP, id) }); } zu(); }
+      {mz('kopie', 'Kopie anlegen', () => {
+        if (S) { if (!freieSim(plan)) return melde(`Mehr als ${MAX_PLAENE} Simulationen gehen nicht. Lösche zuerst eine.`); simAnlegen({ ...plan.simulationen.find(s => s.id === ui.sim)!, name: undefined }); }
+        else { if (plan.entnahmen.length >= MAX_PLAENE) return melde(`Mehr als ${MAX_PLAENE} Szenarien gehen nicht. Lösche zuerst eins.`); const probe = structuredClone(plan), id = legeEntnahmeAn(probe, 'kopie', 67, ui.entnahme); if (id) { aendere(p => { p.entnahmen = probe.entnahmen; }); zeige({ entnahme: id, zeigP: merkeZeig(ui.zeigP, id) }); } zu(); }
       })}
       {S && mz('reset', 'Alle Änderungen verwerfen', () => rueck('Änderungen verworfen.', p => { p.simulationen = p.simulationen.map(s => (s.id === ui.sim ? leereSimulation(s.id) : s)); }))}
       {(S ? plan.simulationen : plan.entnahmen).length > 1 && mz('weg', 'Löschen', () => rueck(S ? 'Simulation gelöscht.' : 'Szenario gelöscht.', p => { if (S) p.simulationen = p.simulationen.filter(s => s.id !== ui.sim); else { p.entnahmen = p.entnahmen.filter(e => e.id !== ui.entnahme); for (const s of p.simulationen) if (s.entnahme === ui.entnahme) delete s.entnahme; } }), 'lo')}
@@ -138,19 +135,9 @@ function Inhalt({ zu }: { zu: () => void }) {
     return <Blatt titel="Umbenennen" zu={zu}><label htmlFor="nm">Name</label><div className="gr"><input id="nm" maxLength={40} value={name} placeholder={vorschlag} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') speichern(); }} /></div>
       <p className="s">Ohne Namen beschreibt die App selbst, was anders ist.</p><button type="button" className="bt h v" onClick={speichern}>Speichern</button></Blatt>;
   }
-  if (b.t === 'belegt') {
-    const s = plan.simulationen[0]!, neu = b.neu as Aenderung;
-    return <Blatt titel="Daneben anlegen?" zu={zu}><p>Du hast schon Simulation {s.id}: „{simName(plan, s)}“. Mehrere nebeneinander gibt es mit Plus.</p>
-      {/* Im Play Store lässt sich Plus nur kaufen, nie nebenbei einschalten */}
-      {ANDROID && !plan.einstellungen.plus ? <button type="button" className="bt h v" onClick={() => { zu(); zeige({ tab: 'mehr', stack: [{ p: 'plus' }] }); }}>Was ist Plus?</button> : <button type="button" className="bt h v" onClick={() => { const probe = structuredClone(plan); probe.einstellungen.plus = true; const id = legeSimAn(probe, neu)!; aendere(p => { p.einstellungen.plus = true; p.simulationen = probe.simulationen; }); zeige({ tab: 'sim', stack: [], sim: id, simT: 'v', zeigS: merkeZeig(merkeZeig(ui.zeigS, s.id), id) }); zu(); }}>Mit Plus zusätzlich anlegen</button>}
-      <button type="button" className="bt v" onClick={() => { const alt = plan; aendere(p => { p.simulationen = [leereSimulation(s.id)]; legeSimAn(p, neu); }); zeige({ tab: 'sim', stack: [], sim: s.id, simT: 'v', zeigS: [s.id] }); zu(); melde(`Simulation ${s.id} ersetzt.`, 'Rückgängig', () => ersetze(alt)); }}>Simulation {s.id} ersetzen</button>
-    </Blatt>;
-  }
   if (b.t === 'wizfrage') return <Blatt titel="Assistent starten" zu={zu}>
     <button type="button" className="lk" onClick={() => { zu(); zeige({ start: 'wiz', wizVoll: true, stack: [] }); }}>Mit meinen jetzigen Angaben</button>
     <button type="button" className="lk" onClick={() => { zu(); zeige({ start: 'wiz', wizVoll: false, stack: [] }); }}>Leer anfangen</button>
     <p className="s">Erst am Ende werden deine Angaben ersetzt.</p></Blatt>;
-  if (b.t === 'plus') return <Blatt titel="Dafür gibt es Plus" zu={zu}><p>{b.text}</p>
-    <button type="button" className="bt h v" onClick={() => { zu(); zeige(u => ({ tab: 'mehr', stack: [{ p: 'plus' }], offen: u.offen })); }}>Was ist alles drin?</button></Blatt>;
   return null;
 }

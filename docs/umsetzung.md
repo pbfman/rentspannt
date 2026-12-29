@@ -113,8 +113,8 @@ interface Plan {
   version: 1;
   ich: Ich;
   vorsorgen: Vorsorge[];            // die echten Daten, „Aktuell“
-  simulationen: Simulation[];       // höchstens 10, ohne Plus 1
-  entnahmen: Entnahme[];            // höchstens 10, ohne Plus 1
+  simulationen: Simulation[];       // höchstens 10
+  entnahmen: Entnahme[];            // höchstens 10
   gesetz: GesetzStand;              // übernommene Werte und zugeschaltete Entwürfe
   einstellungen: { experte: boolean; kaufkraft: boolean; plus: boolean };
 }
@@ -173,9 +173,9 @@ Die Felder von `Ich`, den einzelnen Vorsorgen und `Entnahme` stehen mit Startwer
 | Simulation | Einstellen und Vergleichen | beginnt mit Vorschlägen; ein Vorschlag legt immer eine neue Simulation an |
 | Entnahme | Einstellen und Vergleichen | nur für das Depot; Börse je Szenario einstellbar |
 | Aktuell | Liste der Vorsorgen, Über mich, Wunsch und Annahmen | je Vorsorge: Angaben, „Weitere Angaben“, Rechenweg, Jahr für Jahr |
-| Mehr | Einfach oder Experte, Kaufkraft, neue Werte, Plus, Sicherung, Über die App | Assistent lässt sich erneut starten |
+| Mehr | Einfach oder Experte, Kaufkraft, neue Werte, Sicherung, Über die App | Assistent lässt sich erneut starten |
 
-Ohne Plus gibt es eine Simulation und ein Szenario. Wer eine zweite anlegt, wählt zwischen „Mit Plus zusätzlich anlegen“ und „Simulation A ersetzen“. Ersetzen lässt sich rückgängig machen.
+Jede neue Simulation legt sich neben die vorhandenen, höchstens zehn. Überschrieben wird nie etwas.
 
 ## Regeln für die Oberfläche
 
@@ -208,7 +208,7 @@ Die Pakete bauen aufeinander auf. Jedes endet mit etwas, das sich prüfen lässt
 | 12 | **Rest von Version 1:** Riester, weitere Einnahmen, Leitplanken, Ereignisse | vorher ein kurzer Entwurf zur Freigabe, denn im Prototyp fehlen diese Teile |
 | 13 | **Vergleich mit anderen Rechnern** | jede Abweichung über der Grenze ist erklärt oder behoben |
 | 14 | **Automatische Suche** nach neuen Werten und neuen Versionen des Originals | ein Probelauf findet eine geänderte Zahl und hält bei Widerspruch an |
-| 15 | **Android und Plus** | Verschlüsselung, App-Sperre und Kauf laufen auf einem echten Gerät |
+| 15 | **Android** | Verschlüsselung und App-Sperre laufen auf einem echten Gerät |
 
 ## So arbeitet der Agent
 
