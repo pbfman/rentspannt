@@ -66,8 +66,8 @@ export async function suche({ werte, jahr, holen = fetch, ki = null, quellen = Q
       const url = q.url(j);
       let text;
       const server = new URL(url).host;
-      if (tot.has(server)) { treffer.push({ id: q.id, jahr: j, url, ergebnis: 'quelle-fehlt', grund: `${server} ist gerade nicht erreichbar` }); continue; }
-      try { text = await seite(url, holen, pause); } catch (e) { tot.add(server); treffer.push({ id: q.id, jahr: j, url, ergebnis: 'quelle-fehlt', grund: String(e.message) }); continue; }
+      if (tot.has(server)) { treffer.push({ id: q.id, jahr: j, url, ergebnis: 'nicht-erreichbar', grund: `${server} ist gerade nicht erreichbar` }); continue; }
+      try { text = await seite(url, holen, pause); } catch (e) { tot.add(server); treffer.push({ id: q.id, jahr: j, url, ergebnis: 'nicht-erreichbar', grund: String(e.message) }); continue; }
       if (text === null) { if (!q.jaehrlich) treffer.push({ id: q.id, jahr: j, url, ergebnis: 'quelle-fehlt', grund: 'Seite nicht gefunden' }); continue; }
       const m = q.muster.exec(text);
       if (!m) { treffer.push({ id: q.id, jahr: j, url, ergebnis: 'quelle-fehlt', grund: 'Zahl nicht gefunden, der Text hat sich geändert' }); continue; }
@@ -103,8 +103,8 @@ export function trageEin(datei, treffer, heute) {
   return neu.length;
 }
 
-// Ergebnis für die Action: 0 nichts Neues, 10 bestätigte Änderung, 20 bitte ansehen (alter Wert bleibt)
-export const exitCode = t => (t.some(x => x.ergebnis !== 'bestaetigt') ? 20 : t.length ? 10 : 0);
+// Ergebnis für die Action: 0 nichts Neues, 10 bestätigte Änderung, 20 bitte ansehen (alter Wert bleibt), 30 nur nicht erreichbar
+export const exitCode = t => (!t.length ? 0 : t.every(x => x.ergebnis === 'nicht-erreichbar') ? 30 : t.every(x => x.ergebnis === 'bestaetigt') ? 10 : 20);
 
 export function bericht(treffer) {
   if (!treffer.length) return 'Keine neuen Werte.';
