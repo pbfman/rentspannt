@@ -28,15 +28,15 @@ jobs:
         run: |
           code=0; node tools/wertesuche.mjs --eintragen || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          case $code in 0|10|20) ;; *) exit $code ;; esac
+          case $code in 0|10|20) ;; 30) echo '::notice::Die amtlichen Seiten sind von GitHub aus gerade nicht erreichbar. Der elitedesk sucht selbst und meldet Funde.' ;; *) exit $code ;; esac
       - name: Melden
-        if: steps.werte.outputs.code != '0'
+        if: steps.werte.outputs.code == '10' || steps.werte.outputs.code == '20'
         env:
           GH_TOKEN: ${{ github.token }}
           CODE: ${{ steps.werte.outputs.code }}
         run: |
           titel="Wertesuche: $([ "$CODE" = 10 ] && echo 'neue Werte bestätigt' || echo 'bitte ansehen')"
-          gh issue list --state open --search "in:title $titel" --json number -q '.[0].number' | grep -q . || gh issue create --title "$titel" --body-file suche/bericht.md
+          node tools/melde.mjs "$titel" suche/bericht.md
       - name: Bestätigte Werte eintragen
         if: steps.werte.outputs.code == '10'
         env:
