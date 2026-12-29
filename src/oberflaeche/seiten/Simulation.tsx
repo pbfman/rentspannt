@@ -1,14 +1,15 @@
 import { istLeer, MAX_PLAENE, MAX_ZEIGEN, type Vorsorge } from '../../daten/modell';
-import { Abschnitt, Icon, InfoKnopf, Klappe, Muster } from '../bausteine/Basis';
+import { Abschnitt, Icon, InfoKnopf, Klappe, Mehr, Muster } from '../bausteine/Basis';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { Feld } from '../bausteine/Feld';
 import { FARBE, LANG } from '../felder';
 import { eur, jm, nf, r10 } from '../format';
 import { beitragVon, entnahmeName, simName, stilS } from '../namen';
-import { alleVon, setze } from '../pfade';
+import { alleVon, setze, weltVon } from '../pfade';
 import { szenarioVon, useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
 import { Balken } from './Balken';
-import { SzenarioWahl, Vorschlaege } from './gemeinsam';
+import { ABZUG_TEXT, AbzugTabelle, PlanEnde, SzenarioWahl, Vorschlaege } from './gemeinsam';
+import { gleichmaessig } from '../../rechnung';
 import { Leer } from './Leer';
 import { Felder } from './Posten';
 import { Ereignisse } from './Ereignisse';
@@ -67,7 +68,7 @@ export function SimEinstellen({ breit }: { breit: boolean }) {
 }
 
 export function SimVergleich({ breit }: { breit: boolean }) {
-  const { plan, ui, zeige, melde } = useApp(), ergebnis = useErgebnisse(), kk = useKk();
+  const { plan, ui, zeige, melde, heute } = useApp(), ergebnis = useErgebnisse(), kk = useKk();
   const belegt = plan.simulationen.filter(s => !istLeer(s));
   const zs = (ui.zeigS.length ? ui.zeigS : belegt.map(s => s.id)).filter(i => belegt.some(s => s.id === i)).slice(0, MAX_ZEIGEN);
   const ids = ['H', ...zs], spannen = useSpannen(ids);
@@ -76,7 +77,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
     <Abschnitt titel="Zum Beispiel"><Vorschlaege /></Abschnitt>
   </>;
   const C = Object.fromEntries(ids.map(i => [i, ergebnis(i)])), H = C.H!, nm = (i: string) => (i === 'H' ? 'Aktuell' : i);
-  const real = (i: string, x: number) => kk(x, C[i]!.preisindex), z = (i: string, x: number) => nf(r10(real(i, x)));
+  const real = (i: string, x: number) => kk(x, C[i]!.preisindex), z = (i: string, x: number) => nf(r10(real(i, x))), ganz = (i: string, x: number) => nf(Math.round(real(i, x)));
   const mx = Math.max(H.wunsch / H.preisindex, ...ids.map(i => C[i]!.nettoImMonat / C[i]!.preisindex)) * 1.03;
   const gm = Math.max(H.wunsch / H.preisindex, ...ids.map(i => (spannen[i]?.gut ?? C[i]!.nettoImMonat) / C[i]!.preisindex)) * 1.03;
   const pc = (i: string, x: number) => x / C[i]!.preisindex / gm * 100;
@@ -85,6 +86,9 @@ export function SimVergleich({ breit }: { breit: boolean }) {
   const da = ids.filter(i => C[i]!.posten.length), mitDepot = ids.filter(i => C[i]!.entnahme);
   const jahre = (i: string) => C[i]!.jahre.filter(j => j.alter >= C[i]!.vollAlter - 8);
   const E = (i: string) => plan.entnahmen.find(e => e.id === szenarioVon(plan, i, ui.entnahme))!, gleich = new Set(mitDepot.map(i => E(i).id)).size < 2;
+  // Ein Auszahlplan beginnt niedrig und steigt. Dann ist das erste Jahr allein kein fairer Vergleich.
+  const steigt = ids.some(i => alleVon(plan, i).some(v => !v.aus && ((v.art === 'avd' && v.auszahlung === 'plan') || (v.art === 'riester' && v.verwendung === 'uebertragen'))));
+  const G = steigt ? ids.map(i => gleichmaessig(plan, weltVon(i), ui.entnahme, heute)) : [];
   const umschalten = (id: string) => {
     if (zs.includes(id)) return zeige({ zeigS: zs.filter(x => x !== id) });
     if (zs.length >= MAX_ZEIGEN) return melde(`Bis zu ${MAX_ZEIGEN} nebeneinander. Blende zuerst eine Linie aus.`);
@@ -103,6 +107,20 @@ export function SimVergleich({ breit }: { breit: boolean }) {
     <Abschnitt titel="Netto im Monat">
       {ids.map(i => <div className="vb" key={i}><span><Muster s={stilS(i)} /><span className="s">{nm(i)}</span></span><Balken posten={C[i]!.posten.map(p => ({ ...p, netto: p.netto / C[i]!.preisindex }))} mx={mx} wunsch={C[i]!.wunsch / C[i]!.preisindex} /><b>{z(i, C[i]!.nettoImMonat)} €</b></div>)}
       <Legende liste={[...new Set(ids.flatMap(i => C[i]!.posten.map(p => p.art)))].map(a => ({ n: LANG[a]!, f: FARBE[a]! }))} />
+      {steigt && <div className="kl">
+        <div className="ti"><b>Gleichmäßig verteilt bis {G[0]!.bis}</b><InfoKnopf k="gleich" /></div>
+        <p className="s">Oben steht das erste Jahr. Das Altersvorsorgedepot zahlt anfangs wenig und jedes Jahr mehr. Fairer vergleichst du so, in heutiger Kaufkraft:</p>
+        {ids.map((i, n) => <div className="row" key={i}><span className="ti"><Muster s={stilS(i)} />{nm(i)}</span><b>{nf(r10(G[n]!.netto))} €</b></div>)}
+      </div>}
+    </Abschnitt>
+    <Abschnitt titel="Was davon abgeht">
+      <div className="sc"><table><thead><tr><th>€ im Monat</th>{ids.map(i => <th key={i}><Muster s={stilS(i)} />{nm(i)}</th>)}</tr></thead><tbody>
+        {zeile('Vor Abzügen', i => ganz(i, C[i]!.bruttoImMonat))}
+        {zeile('Steuern', i => ganz(i, -C[i]!.steuer))}
+        {zeile('Kranken- und Pflegekasse', i => ganz(i, -C[i]!.krankenkasse))}
+        <tr className="su"><td>Netto</td>{ids.map(i => <td key={i}>{ganz(i, C[i]!.nettoImMonat)}</td>)}</tr>
+      </tbody></table></div>
+      <Mehr k="abzs" titel="Abzüge je Vorsorge">{() => <>{ids.map(i => <div className="sp" key={i}><p className="ti"><Muster s={stilS(i)} /><b>{i === 'H' ? 'Aktuell' : `${i}: ${simName(plan, plan.simulationen.find(s => s.id === i)!)}`}</b></p><AbzugTabelle e={C[i]!} /></div>)}<p className="s">{ABZUG_TEXT}</p></>}</Mehr>
     </Abschnitt>
     <Abschnitt titel="Wenn die Börse schwankt" info="boerse">
       <p className="s">Netto in € im Monat.</p>
@@ -129,6 +147,7 @@ export function SimVergleich({ breit }: { breit: boolean }) {
       <Abschnitt titel="Einkommen im Alter" info="einkommen">
         <Diagramm id="veink" o={(() => { const x0 = Math.min(...da.map(i => jahre(i)[0]!.alter)), x1 = Math.max(...da.map(i => jahre(i).at(-1)!.alter + 1)); return { titel: 'Einkommen im Vergleich', monat: true, stufen: true, rechts: true, wunsch: plan.einstellungen.kaufkraft ? plan.ich.wunsch : 0, x0, x1, serien: da.map(i => ({ x0: jahre(i)[0]!.alter, y: jahre(i).map(j => kk(j.netto, j.preisindex)), ...stilS(i), n: nm(i) })) }; })()} />
         <Legende liste={legende} />
+        {da.map(i => <PlanEnde key={i} z={i} />)}
       </Abschnitt>
       {Math.max(...da.map(i => C[i]!.vollAlter)) > H.jahre[0]!.alter && <Abschnitt titel="So wächst dein Kapital">
         <p className="s">Bis zum Beginn aller Auszahlungen.</p>

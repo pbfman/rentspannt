@@ -1,4 +1,4 @@
-import { neueEntnahme, neuesAvd, neuesDepot, type Avd, type Betrieblich, type Depot, type Plan } from '../daten/modell';
+import { neueEntnahme, neuesAvd, neuesDepot, planBisZu, type Avd, type Betrieblich, type Depot, type Plan, type Welt } from '../daten/modell';
 import { mitBeginn, nettoKostenBav, simulationAus, type Aenderung, type Aufteilung, type BesteAufteilung, type Vorschlag } from './heute';
 import { auftrag, entnahmeVon } from './auftrag';
 import { lage } from '../daten/welt';
@@ -23,17 +23,27 @@ export function pruefer(plan: Plan, entnahme: number, heute: string) {
 // Vergleicht Wege, deren Auszahlung unterschiedlich verläuft: Der Auszahlplan des AVD beginnt niedrig und steigt mit der Rendite,
 // die Entnahme aus dem Depot bleibt gleich. Deshalb zählt nicht das erste Rentenjahr, sondern der gleich bleibende Monatsbetrag mit
 // demselben Barwert bis zum Ende der Rechnung, abgezinst mit der Rendite des Depots. Alle Töpfe werden dabei aufgebraucht, ohne Crash.
-export function gleichwert(plan: Plan, entnahme: number, heute: string) {
-  const E = entnahmeVon(plan, entnahme), welt = weltAufbauen(plan.ich, plan.gesetz), d = plan.vorsorgen.find((v): v is Depot => v.art === 'depot' && !v.aus);
-  const basis: Plan = { ...plan, entnahmen: [neueEntnahme(E.id, { ab: E.ab, bis: Math.max(95, E.bis) })] }, i = plan.ich.inflation / 100;
-  const v = Math.min(1, (1 + i) / (1 + (d ? d.rendite - d.kosten : 5) / 100));
-  const lauf = (a: Aenderung | null) => { const p = a ? { ...basis, simulationen: [simulationAus(a)] } : basis; return laufe(auftrag(p, lage(p, a ? 'J' : 'aktuell'), basis.entnahmen[0]!, heute, welt)); };
-  const l0 = lauf(null), ab = l0.jahre[l0.vollIndex]!.jahr, bis = Math.max(95, E.bis);
-  return (a: Aenderung | null) => {
+function vergleich(plan: Plan, entnahme: number) {
+  const E = entnahmeVon(plan, entnahme), d = plan.vorsorgen.find((v): v is Depot => v.art === 'depot' && !v.aus), bis = Math.max(95, E.bis);
+  const v = Math.min(1, (1 + plan.ich.inflation / 100) / (1 + (d ? d.rendite - d.kosten : 5) / 100));
+  const basis: Plan = { ...plan, entnahmen: [neueEntnahme(E.id, { ab: E.ab, bis })] };
+  const mittel = (jahre: { jahr: number; alter: number; netto: number; preisindex: number }[], ab: number) => {
     let wert = 0, faktor = 0;
-    for (const j of lauf(a).jahre) if (j.jahr >= ab && j.alter <= bis) { const f = Math.pow(v, j.jahr - ab); wert += j.netto / j.preisindex * f; faktor += f; }
+    for (const j of jahre) if (j.jahr >= ab && j.alter <= bis) { const f = Math.pow(v, j.jahr - ab); wert += j.netto / j.preisindex * f; faktor += f; }
     return faktor ? wert / faktor : 0;
   };
+  return { basis, bis, mittel };
+}
+export function gleichwert(plan: Plan, entnahme: number, heute: string) {
+  const { basis, mittel } = vergleich(plan, entnahme), welt = weltAufbauen(plan.ich, plan.gesetz);
+  const lauf = (a: Aenderung | null) => { const p = a ? { ...basis, simulationen: [simulationAus(a)] } : basis; return laufe(auftrag(p, lage(p, a ? 'J' : 'aktuell'), basis.entnahmen[0]!, heute, welt)); };
+  const l0 = lauf(null), ab = l0.jahre[l0.vollIndex]!.jahr;
+  return (a: Aenderung | null) => mittel(lauf(a).jahre, ab);
+}
+// Dasselbe für „Aktuell“ oder eine fertige Simulation, gerechnet ab dem Jahr, in dem dort alles läuft
+export function gleichmaessig(plan: Plan, welt: Welt, entnahme: number, heute: string): { netto: number; bis: number } {
+  const { basis, bis, mittel } = vergleich(plan, entnahme), r = laufe(auftrag(basis, lage(basis, welt), basis.entnahmen[0]!, heute));
+  return { netto: mittel(r.jahre, r.jahre[r.vollIndex]!.jahr), bis };
 }
 
 export function vorschlaege(plan: Plan, entnahme: number, heute: string): Vorschlag[] {
@@ -59,7 +69,7 @@ export function vorschlaege(plan: Plan, entnahme: number, heute: string): Vorsch
     if (d.sparrate - s >= 10) dazu('weniger', s ? `${de(d.sparrate - s)} € weniger im Monat ins Depot reichen auch` : 'Es reicht auch ohne weitere Sparraten ins Depot', mit(s));
   }
   if (!d) dazu('depot', 'Depot mit 100 € im Monat dazu', { ich: {}, vorsorgen: {}, dazu: [neuesDepot({ id: 'vorschlag-depot', beginn: jetzt.alter })] });
-  if (!aktiv.some(v => v.art === 'avd')) dazu('avd', 'Altersvorsorgedepot mit 150 € im Monat dazu', { ich: {}, vorsorgen: {}, dazu: [neuesAvd({ id: 'vorschlag-avd', beginn: Math.min(70, Math.max(65, jetzt.alter)) })] });
+  if (!aktiv.some(v => v.art === 'avd')) dazu('avd', 'Altersvorsorgedepot mit 150 € im Monat dazu', { ich: {}, vorsorgen: {}, dazu: [neuesAvd({ id: 'vorschlag-avd', planBis: planBisZu(entnahmeVon(plan, entnahme).bis), beginn: Math.min(70, Math.max(65, jetzt.alter)) })] });
   // Wer schon Rente bezieht, kann sie nicht mehr verschieben
   if (jetzt.alter <= 69 && jetzt.alter > alterAm(plan.ich.geburtsdatum, heute)) {
     const a = Math.min(70, jetzt.alter + 3);
@@ -85,7 +95,7 @@ export function besteAufteilung(plan: Plan, entnahme: number, heute: string): Be
     const vorsorgen: Aenderung['vorsorgen'] = { [d.id]: { sparrate: depot } };
     if (b) vorsorgen[b.id] = { eigen: e, zuschuss: z, ...(b.dynamik === d.dynamik ? {} : { dynamik: d.dynamik }) };
     if (a) vorsorgen[a.id] = { beitrag: xa, ...(a.dynamik === d.dynamik ? {} : { dynamik: d.dynamik }) };
-    return { ich: {}, vorsorgen, dazu: !a && xa ? [neuesAvd({ id: 'beste-avd', beitrag: xa, beginn, dynamik: d.dynamik })] : [], teile: { depot, avd: xa, bavEigen: e, bavGesamt: e + z } };
+    return { ich: {}, vorsorgen, dazu: !a && xa ? [neuesAvd({ id: 'beste-avd', planBis: planBisZu(entnahmeVon(plan, entnahme).bis), beitrag: xa, beginn, dynamik: d.dynamik })] : [], teile: { depot, avd: xa, bavEigen: e, bavGesamt: e + z } };
   };
   const bewerte = (xa: number, xb: number) => { const x = aenderung(xa, xb); return { ...x.teile, netto: netto(x), aenderung: x }; };
   const schritt = budget > 400 ? 25 : 10, liste: ReturnType<typeof bewerte>[] = [];
@@ -93,7 +103,7 @@ export function besteAufteilung(plan: Plan, entnahme: number, heute: string): Be
   const beste = liste.reduce((x, y) => (y.netto > x.netto ? y : x));
   const ohne = ({ aenderung: _, ...t }: ReturnType<typeof bewerte>): Aufteilung => t;
   return {
-    budget, anzahl: liste.length, beste: ohne(beste), nurDepot: ohne(bewerte(0, 0)),
+    bis: Math.max(95, entnahmeVon(plan, entnahme).bis), budget, anzahl: liste.length, beste: ohne(beste), nurDepot: ohne(bewerte(0, 0)),
     jetzt: { depot: d.sparrate, avd: a?.beitrag ?? 0, bavEigen: eigen, bavGesamt: b ? b.eigen + b.zuschuss : 0, netto: netto(null) },
     aenderung: { ich: {}, vorsorgen: beste.aenderung.vorsorgen, dazu: beste.aenderung.dazu, name: 'Beste Aufteilung' },
   };

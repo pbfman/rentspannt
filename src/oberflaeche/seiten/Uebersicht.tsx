@@ -4,13 +4,13 @@ import type { Ergebnis } from '../../rechnung';
 import { Abschnitt, InfoKnopf, Mehr } from '../bausteine/Basis';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { FARBE, KURZ, LANG } from '../felder';
-import { e10, e1k, eur, jm, nf, r10 } from '../format';
+import { e10, e1k, eur, jm, r10 } from '../format';
 import { entnahmeName } from '../namen';
 import { useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
 import { useGeschaetzt } from './Aktuell';
 import { Balken, Saeulen } from './Balken';
 import { neuerungen } from '../../gesetz';
-import { DepotDiagramm, EinkommenDiagramm, SzenarioWahl, Vorschlaege } from './gemeinsam';
+import { ABZUG_TEXT, AbzugTabelle, DepotDiagramm, EinkommenDiagramm, PlanEnde, SzenarioWahl, Vorschlaege } from './gemeinsam';
 import { reichtText } from './Entnahme';
 import { Leer } from './Leer';
 
@@ -63,10 +63,7 @@ export function useUebersicht() {
     herkunft: <Abschnitt titel="Woher das Geld kommt" info="herkunft">
       <div>{e.posten.map(p => <button type="button" className="po" key={p.id} onClick={() => gehe('detail', p.id)}><i style={{ background: `var(${FARBE[p.art]})` }} /><span>{p.name}<span className="s">{p.art === 'gesetzlich' ? `ab ${jm(p.beginn)}, lebenslang` : p.art === 'einnahme' ? `ab ${jm(p.beginn)}, ${bisVon(p.id)}` : `ab ${jm(p.beginn)}${p.kapital > 0 ? `, angespart ${e1k(kk(p.kapital, p.kapitalIndex))}` : ''}`}</span></span><b>{N(p.netto)}</b></button>)}</div>
       <div className="kl"><div className="row"><span>Vor Abzügen</span><b>{N(e.bruttoImMonat)}</b></div><div className="row"><span>Steuern</span><b>−{N(e.steuer)}</b></div><div className="row"><span>Kranken- und Pflegekasse</span><b>−{N(e.krankenkasse)}</b></div></div>
-      <Mehr k="abz" titel="Abzüge je Vorsorge">{() => <div className="sc"><table><thead><tr><th>€ im Monat</th><th>Brutto</th><th>Kranken/Pflege</th><th>Steuer</th><th>Netto</th></tr></thead><tbody>
-        {e.posten.map(p => <tr key={p.id}><td>{KURZ[p.art]}</td>{([p.brutto, -p.krankenkasse, -p.steuer, p.netto]).map((x, i) => <td key={i}>{nf(Math.round(kk(x, e.preisindex)))}</td>)}</tr>)}
-        <tr className="su"><td>Zusammen</td>{[e.bruttoImMonat, -e.krankenkasse, -e.steuer, e.nettoImMonat].map((x, i) => <td key={i}>{nf(Math.round(kk(x, e.preisindex)))}</td>)}</tr>
-      </tbody></table><p className="s">Kranken/Pflege sind die Beiträge zur Kranken- und Pflegeversicherung. Beiträge zur Renten- und Arbeitslosenversicherung fallen auf Renten nicht an.</p></div>}</Mehr>
+      <Mehr k="abz" titel="Abzüge je Vorsorge">{() => <><AbzugTabelle e={e} /><p className="s">{ABZUG_TEXT}</p></>}</Mehr>
     </Abschnitt>,
     boerse: <Abschnitt titel="Wenn die Börse schwankt" info="boerse">
       {!boerse ? <p>Dein Einkommen hängt nicht an der Börse. Die gesetzliche Rente schwankt in dieser Rechnung nicht.</p> : !v ? <p className="s" role="status">500 Börsenverläufe werden gerechnet …</p> : <>
@@ -78,7 +75,7 @@ export function useUebersicht() {
       </>}
     </Abschnitt>,
     luecke: <Abschnitt titel={fehlt > 0 ? 'So schließt du die Lücke' : 'Was noch mehr bringt'}><Vorschlaege /><p className="s">Antippen legt den Vorschlag als Simulation an. Beträge netto im Monat in heutiger Kaufkraft.</p></Abschnitt>,
-    eink: <Abschnitt titel="Dein Einkommen im Alter" info="einkommen"><EinkommenDiagramm e={e} v={v} /></Abschnitt>,
+    eink: <Abschnitt titel="Dein Einkommen im Alter" info="einkommen"><EinkommenDiagramm e={e} v={v} /><PlanEnde z="H" /></Abschnitt>,
     kapital: kap.length && waechst ? <Abschnitt titel="So wächst dein Kapital" info="kapital">
       <Diagramm id="kap" o={{ titel: 'Kapital bis zum Beginn der Auszahlungen', x0: e.alterHeute, x1: bisEnde.at(-1)!.alter, lagen: kap.map(p => ({ n: KURZ[p.art]!, f: FARBE[p.art]!, y: bisEnde.map(j => standBei(p.id, j.alter)) })), band: v ? { unten: bisEnde.map((j, i) => bandBei(j, i, 'unten')), oben: bisEnde.map((j, i) => bandBei(j, i, 'oben')) } : null }} />
       <Legende liste={kap.map(p => ({ n: KURZ[p.art]!, f: FARBE[p.art]! }))} />

@@ -70,3 +70,22 @@ test('Zwei Fenster mit verschiedenen Szenarien überschreiben sich nicht endlos'
   await zwei.evaluate(() => { const w = window as unknown as { n: number }; w.n = 0; new BroadcastChannel('rentspannt').onmessage = () => { w.n++; }; });
   await page.locator('#szov').selectOption('2'); await page.waitForTimeout(1200); expect(await zwei.evaluate(() => (window as unknown as { n: number }).n)).toBeLessThanOrEqual(1); await expect(zwei.locator('#szov')).toHaveValue('2');
 });
+
+test('Vergleich: Abzüge je Simulation, fairer Betrag mit Auszahlplan, Hinweis auf sein Ende', async ({ page }) => {
+  await beispiel(page);
+  await page.getByRole('button', { name: /mehr im Monat ins Depot/ }).click(); await expect(page.getByText('Zahlen nebeneinander')).toBeVisible();
+  await expect(page.getByText(/Gleichmäßig verteilt/)).toHaveCount(0);   // ohne Auszahlplan ist das erste Jahr fair
+  await reiter(page, 'Übersicht'); await page.getByRole('button', { name: /Altersvorsorgedepot mit 150 €/ }).click();
+  await expect(page.getByText('Gleichmäßig verteilt bis 95')).toBeVisible(); await expect(page.getByText(/zahlt nur bis/)).toHaveCount(0);
+  // Vor Abzügen − Steuern − Kasse = Netto, in jeder Spalte
+  const karte = page.locator('section', { has: page.getByRole('heading', { name: 'Was davon abgeht' }) }), zahl = (t: string | null) => +t!.replace('−', '-').replace(/[^\d-]/g, '');
+  const zeile = async (n: string) => (await karte.locator('table').first().locator('tr', { hasText: n }).locator('td').allTextContents()).slice(1).map(zahl);
+  const [brutto, steuer, kasse, netto] = [await zeile('Vor Abzügen'), await zeile('Steuern'), await zeile('Kranken- und Pflegekasse'), await zeile('Netto')]; expect(brutto).toHaveLength(3);
+  brutto.forEach((b, i) => { expect(steuer[i]).toBeLessThan(0); expect(kasse[i]).toBeLessThan(0); expect(Math.abs(b + steuer[i]! + kasse[i]! - netto[i]!)).toBeLessThanOrEqual(2); });
+  await karte.getByRole('button', { name: 'Abzüge je Vorsorge' }).click(); await expect(karte.locator('table')).toHaveCount(4); await expect(karte.locator('table').last().getByRole('cell', { name: 'AVD', exact: true })).toBeVisible();
+  // Reicht das Depot länger als der Auszahlplan, sagt die App, warum das Einkommen abknickt
+  await reiter(page, 'Entnahme'); if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen', exact: true }).first().click(); await page.getByRole('textbox', { name: 'Soll reichen bis Alter' }).fill('100'); await page.keyboard.press('Enter');
+  await reiter(page, 'Simulation'); if (istHandy(page)) await page.getByRole('button', { name: 'Vergleichen', exact: true }).first().click();
+  await expect(page.getByText('Gleichmäßig verteilt bis 100')).toBeVisible(); await expect(page.getByText('B: Das Altersvorsorgedepot zahlt nur bis 95, danach fehlt dieses Geld.')).toBeVisible();
+  await page.getByRole('button', { name: 'Auszahlplan von B bis 100 verlängern' }).click(); await expect(page.getByText(/zahlt nur bis/)).toHaveCount(0);
+});
