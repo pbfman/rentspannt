@@ -86,10 +86,10 @@ function Geruest() {
   }, [melde]);
 
   // Automatische Suche nach neuen Werten, nur wenn eingestellt. Klappt sie nicht, bleibt alles, wie es ist.
-  const gesucht = useRef(false);
+  const gesucht = useRef(''); // höchstens ein Versuch am Tag
   useEffect(() => {
-    if (gesucht.current || !WERTE_QUELLE || !sollSuchen(plan.gesetz, heute)) return;
-    gesucht.current = true;
+    if (gesucht.current === heute || !WERTE_QUELLE || !sollSuchen(plan.gesetz, heute)) return;
+    gesucht.current = heute;
     void suche(plan, heute)
       .then(({ neu, trage }) => {
         aendere(trage);

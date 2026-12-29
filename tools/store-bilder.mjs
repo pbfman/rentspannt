@@ -1,11 +1,11 @@
 // Erzeugt alle Bilder für den Play Store nach play-store/: Symbol (512), Titelgrafik (1024 × 500) und Bildschirmfotos (1080 × 2160).
 // Vorher bauen (npm run build). Aufruf: node tools/store-bilder.mjs
 import { execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { extname, join } from 'node:path';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { liefere } from './server.mjs';
 
 const ZIEL = 'play-store';
 const PORT = 4186;
@@ -15,25 +15,6 @@ mkdirSync(ZIEL, { recursive: true });
 const schrift = (n, d) =>
   `@font-face{font-family:${n};font-weight:600;src:url(data:font/woff2;base64,${readFileSync(`node_modules/@fontsource/${d}/files/${d}-latin-600-normal.woff2`).toString('base64')})}`;
 const stil = `${schrift('Outfit', 'outfit')}*{box-sizing:border-box;margin:0}body{font-family:Outfit;-webkit-font-smoothing:antialiased}`;
-const TYP = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.webmanifest': 'application/manifest+json',
-  '.wasm': 'application/wasm',
-};
-const liefere = (ordner, port) =>
-  createServer((q, a) => {
-    const f = join(ordner, new URL(q.url, U).pathname.replace(/\/$/, '/index.html'));
-    try {
-      const x = readFileSync(f);
-      a.setHeader('Content-Type', TYP[extname(f)] ?? 'application/octet-stream').end(x);
-    } catch {
-      a.writeHead(404).end();
-    }
-  }).listen(port, '127.0.0.1');
 const server = liefere('dist', PORT);
 // Den Bereich „Schutz auf diesem Gerät“ gibt es nur in der Android-Fassung
 const androidDist = mkdtempSync(join(tmpdir(), 'rentspannt-'));
