@@ -19,7 +19,8 @@ export interface Posten {
 export interface Einmalig { id: string; name: string; alter: number; preisindex: number; brutto: number; steuer: number; krankenkasse: number; netto: number; insDepot: boolean }
 
 export type Herkunft = 'eingabe' | 'geschaetzt' | 'gesetz' | 'annahme' | 'gerechnet';
-export interface Schritt { label: string; wert: string; formel: string; herkunft: Herkunft; feld?: string; quelle?: string; summe?: boolean }
+// teil: womit gerechnet wird, wie der Betrag entsteht, was davon abgeht
+export interface Schritt { teil: 'angabe' | 'rechnung' | 'abzug' | 'netto'; label: string; wert: string; formel: string; herkunft: Herkunft; feld?: string; quelle?: string; summe?: boolean }
 
 export interface Rente extends Rentenbeginn { ab: number; wunsch: number; versicherungsjahre: number; punkte: number; grenzen: Grenzen }
 export interface EntnahmeErgebnis {

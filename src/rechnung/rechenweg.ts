@@ -17,13 +17,14 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
 
   for (const p of e.posten) {
     const v = a.vorsorgen.find(x => x.id === p.id)!, d = r.detail.get(p.id)!, z: Schritt[] = [];
-    const eingabe = (label: string, wert: string, feld: string, formel = 'deine Angabe', herkunft: Herkunft = 'eingabe'): void => { z.push({ label, wert, formel, herkunft: v.geschaetzt.includes(feld) ? 'geschaetzt' : herkunft, feld }); };
-    const plus = (label: string, wert: string, formel: string, herkunft: Herkunft = 'gerechnet', extra: Partial<Schritt> = {}) => z.push({ label, wert, formel, herkunft, ...extra });
+    const eingabe = (label: string, wert: string, feld: string, formel = 'deine Angabe', herkunft: Herkunft = 'eingabe'): void => { z.push({ teil: 'angabe', label, wert, formel, herkunft: v.geschaetzt.includes(feld) ? 'geschaetzt' : herkunft, feld }); };
+    const plus = (label: string, wert: string, formel: string, herkunft: Herkunft = 'gerechnet', extra: Partial<Schritt> = {}) => z.push({ teil: 'rechnung', label, wert, formel, herkunft, ...extra });
+    const ab = (label: string, wert: string, formel: string, herkunft: Herkunft, extra: Partial<Schritt> = {}) => plus(label, wert, formel, herkunft, { teil: 'abzug', ...extra });
 
     // In den Beträgen, die wirklich fließen; die Umrechnung in heutige Kaufkraft kommt zum Schluss
     const herkunftKapital = (k: number, name: string, kosten: number) => {
       const zufluss = r.jahre.reduce((s, j) => s + (j.jahr <= jahr ? j.posten.find(x => x.id === p.id)?.zufluss ?? 0 : 0), 0), rest = k - d.stand0 - d.einzahlungen - d.zulagen;
-      return [`${roh(d.stand0, 0)} Stand`, `${roh(d.einzahlungen, 0)} ${name}`, ...(d.zulagen ? [`${roh(d.zulagen, 0)} Zulagen`] : [])].join(' + ') + ` ${rest < 0 ? '−' : '+'} ${roh(Math.abs(rest), 0)} Rendite${zufluss > 1 ? ', Zuflüsse' : ''} nach ${de(kosten, 2)} % Kosten${v.art === 'depot' ? ' und Steuern' : ''} = ${roh(k, 0)}${teiler === 1 ? '' : ', umgerechnet in heutige Kaufkraft'}`;
+      return [`${roh(d.stand0, 0)} Stand`, `${roh(d.einzahlungen, 0)} ${name}`, ...(d.zulagen ? [`${roh(d.zulagen, 0)} Zulagen`] : [])].join(' + ') + ` ${rest < 0 ? '−' : '+'} ${roh(Math.abs(rest), 0)} Rendite${zufluss > 1 ? ', Zuflüsse' : ''} nach ${de(kosten, 2)} % Kosten${v.art === 'depot' ? ' und Steuern' : ''} = ${roh(k, 0)}${teiler === 1 ? '' : `, umgerechnet in heutige Kaufkraft mit den Preisen von ${jahr}`}`;
     };
 
     if (v.art === 'gesetzlich' && r.rente) {
@@ -68,20 +69,20 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
     }
 
     if (p.krankenkasse > 0.005) {
-      if (a.ich.kvAlter === 'privat') plus('Private Krankenkasse', g(-p.krankenkasse), `${roh(a.ich.pkvBeitrag, 0)} heute, abzüglich Zuschuss der Rentenversicherung`, v.geschaetzt.includes('pkvBeitrag') ? 'geschaetzt' : 'eingabe');
+      if (a.ich.kvAlter === 'privat') ab('Private Krankenkasse', g(-p.krankenkasse), `${roh(a.ich.pkvBeitrag, 0)} heute, abzüglich Zuschuss der Rentenversicherung`, v.geschaetzt.includes('pkvBeitrag') ? 'geschaetzt' : 'eingabe');
       else {
         const L = jahreswerte(a.welt, jahr), kv = a.welt.K.SV.kvGen + L.zus, pv = L.pv + (a.ich.kinder ? 0 : a.welt.K.SV.pvKinderlos), kinderlos = a.ich.kinder ? '' : ', mit Zuschlag für Kinderlose';
-        if (v.art === 'gesetzlich') plus('Krankenkasse', g(p.pflege - p.krankenkasse), `${g(p.brutto)} × ${prozent(kv / 2, 2)}, der halbe Beitrag`, 'gesetz', G('kv.allgemein'));
-        else plus('Krankenkasse', g(p.pflege - p.krankenkasse), `${e.posten.filter(x => x.art === 'betrieblich' && x.brutto > 0).length > 1 ? 'anteilig: ' : ''}Teil über ${g(L.bez / 240)} Freibetrag × ${prozent(kv, 2)}`, 'gesetz', G('bav.freibetrag'));
-        plus('Pflegeversicherung', g(-p.pflege), `${g(p.brutto)} × ${prozent(pv, 2)}${kinderlos}`, 'gesetz', G('pv.beitragssatz'));
+        if (v.art === 'gesetzlich') ab('Krankenkasse', g(p.pflege - p.krankenkasse), `${g(p.brutto)} × ${prozent(kv / 2, 2)}, der halbe Beitrag`, 'gesetz', G('kv.allgemein'));
+        else ab('Krankenkasse', g(p.pflege - p.krankenkasse), `${e.posten.filter(x => x.art === 'betrieblich' && x.brutto > 0).length > 1 ? 'anteilig: ' : ''}Teil über ${g(L.bez / 240)} Freibetrag × ${prozent(kv, 2)}`, 'gesetz', G('bav.freibetrag'));
+        ab('Pflegeversicherung', g(-p.pflege), `${g(p.brutto)} × ${prozent(pv, 2)}${kinderlos}`, 'gesetz', G('pv.beitragssatz'));
       }
-    } else if (v.art === 'betrieblich' && p.brutto > 0 && a.ich.kvAlter !== 'privat') plus('Kranken- und Pflegekasse', g(0), 'unter dem Freibetrag', 'gesetz', G('bav.freibetrag'));
-    if (v.art === 'depot') plus('Steuer auf Gewinne', g(-p.steuer), `25 % plus Soli auf den Gewinn${v.aktienfonds ? ', 30 % davon frei' : ''}, ${roh(v.freistellung, 0)} Freibetrag`, 'gesetz', G('sparer.pauschbetrag'));
+    } else if (v.art === 'betrieblich' && p.brutto > 0 && a.ich.kvAlter !== 'privat') ab('Kranken- und Pflegekasse', g(0), 'unter dem Freibetrag', 'gesetz', G('bav.freibetrag'));
+    if (v.art === 'depot') ab('Steuer auf Gewinne', g(-p.steuer), `25 % plus Soli auf den Gewinn${v.aktienfonds ? ', 30 % davon frei' : ''}, ${roh(v.freistellung, 0)} Freibetrag`, 'gesetz', G('sparer.pauschbetrag'));
     else {
       const gesamt = e.posten.filter(x => x.art !== 'depot').reduce((s, x) => s + x.steuer, 0);
-      plus('Einkommensteuer', g(-p.steuer), `Anteil an ${g(gesamt)} im Monat, verteilt nach steuerpflichtigem Betrag (zu versteuern im Jahr: ${g(r.steuerVoll.zvE, 0)})`, 'gesetz', G('est.tarif'));
+      ab('Einkommensteuer', g(-p.steuer), `Anteil an ${g(gesamt)} im Monat, verteilt nach steuerpflichtigem Betrag (zu versteuern im Jahr: ${g(r.steuerVoll.zvE, 0)})`, 'gesetz', G('est.tarif'));
     }
-    plus('Netto', g(p.netto), plan.einstellungen.kaufkraft ? 'in heutiger Kaufkraft' : `Betrag im Jahr ${jahr}`, 'gerechnet', { summe: true });
+    plus('Netto', g(p.netto), plan.einstellungen.kaufkraft ? 'in heutiger Kaufkraft' : `Betrag im Jahr ${jahr}`, 'gerechnet', { teil: 'netto', summe: true });
     out[p.id] = z;
   }
   return out;

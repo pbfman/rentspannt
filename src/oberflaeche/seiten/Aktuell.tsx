@@ -1,6 +1,6 @@
 import type { Ereignis, Vorsorge } from '../../daten/modell';
 import { auszahlwege, grenzenVon, beginnMonat, alterAm, nettoHeute, wirkungBav, type Auszahlweg, type Ergebnis, type Schritt, type Spanne } from '../../rechnung';
-import { Abschnitt, InfoKnopf, Mehr } from '../bausteine/Basis';
+import { Abschnitt, Auf, InfoKnopf, Mehr, Tipp } from '../bausteine/Basis';
 import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
 import { Eingabe } from '../bausteine/Basis';
 import { lies, setze } from '../pfade';
@@ -54,19 +54,29 @@ function Rechenweg({ id }: { id: string }) {
   const zelle = (s: string) => (/[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
   const wegCsv = () => void herunterladen(`rentspannt-${KURZ[v.art]}-rechenweg.csv`, 'text/csv', '\ufeff' + [['Schritt', 'Wert', 'So gerechnet', 'Herkunft', 'Quelle'], ...zeilen.map(r => [r.label, r.wert, r.formel, HERKUNFT[r.herkunft], r.quelle ?? ''])].map(z => z.map(zelle).join(';')).join('\r\n'));
   // Eigene Angaben lassen sich gleich hier ändern
-  const wert = (r: Schritt) => {
-    if (r.feld === 'stand') return <button type="button" className="tx" onClick={() => setBlatt({ t: 'stand', k: id })}>{r.wert}</button>;
+  const aendern = (r: Schritt) => {
+    if (r.feld === 'stand') return <button type="button" className="bt" onClick={() => setBlatt({ t: 'stand', k: id })}>Stand ändern</button>;
     const m = r.feld ? FELDER[`${v.art}.${r.feld}`] : undefined, pfad = `H.post.${id}.${r.feld}`, x = m ? lies(plan, pfad) : null;
-    if (!m || typeof x !== 'number') return r.wert;
-    return <span className="nw"><Eingabe aria-label={r.label} inputMode="decimal" autoComplete="off" wert={nf(x, 2).replace('−', '-')} fertig={s => { const n = zahl(s, m[3], m[4]); if (n != null) aendere(p => setze(p, pfad, n)); }} /> {m[1]}</span>;
+    if (!m || typeof x !== 'number') return null;
+    return <span className="wert"><Eingabe aria-label={r.label} inputMode="decimal" autoComplete="off" wert={nf(x, 2).replace('−', '-')} fertig={s => { const n = zahl(s, m[3], m[4]); if (n != null) aendere(p => setze(p, pfad, n)); }} />{m[1]}</span>;
   };
+  const experte = plan.einstellungen.experte, netto = zeilen.find(r => r.teil === 'netto');
+  // Wie ein Kassenzettel: erst nur Beträge, die Erklärung steckt hinter jeder Zeile
+  const zeile = (r: Schritt) => <details className={`zr${/ brutto$/.test(r.label) ? ' zw' : ''}`} key={`${r.label}${experte}`} open={experte}>
+    <summary><span>{r.label}{r.herkunft === 'geschaetzt' && <> <span className="tag">geschätzt</span></>}</span><b>{r.wert}</b></summary>
+    <div><p className="fo">{r.formel}</p>{r.teil === 'angabe' && aendern(r)}
+      {!['eingabe', 'geschaetzt', 'gerechnet'].includes(r.herkunft) && <p className="s">Herkunft: {r.quelle ? <a href={r.quelle} target="_blank" rel="noopener noreferrer">{HERKUNFT[r.herkunft]}, amtliche Quelle</a> : HERKUNFT[r.herkunft]}</p>}</div>
+  </details>;
+  const teile: [Schritt['teil'], string][] = [['angabe', 'Damit rechnen wir'], ['rechnung', v.art === 'depot' || (v.art === 'avd' && v.auszahlung === 'plan') ? 'So entsteht deine Rate' : v.art === 'einnahme' ? 'So viel kommt an' : 'So entsteht deine Rente'], ['abzug', 'Das geht davon ab']];
   const csv = () => void herunterladen(`rentspannt-${KURZ[v.art]}-jahre.csv`, 'text/csv', '﻿' + [
     ['Alter', 'Jahr', ...spalten.map(s => s[1])].join(';'),
     ...jahre.map(({ j, p }) => [j.alter, j.jahr, ...spalten.map(s => s[2](p)).map(x => kk(x, j.preisindex).toFixed(2).replace('.', ','))].join(';'))].join('\r\n'));
   return <>
-    <div className="sc"><table className="rw"><thead><tr><th>Schritt</th><th>Wert</th><th>So gerechnet</th></tr></thead><tbody>
-      {zeilen.map(r => <tr key={r.label} className={r.summe ? 'su' : ''}><td>{r.label}</td><td>{wert(r)}</td><td>{r.formel} <span className="tag">{r.quelle ? <a href={r.quelle} target="_blank" rel="noopener noreferrer">{HERKUNFT[r.herkunft]}</a> : HERKUNFT[r.herkunft]}</span></td></tr>)}
-    </tbody></table></div>
+    <div className="zettel">
+      {!experte && <p className="s">Tippe auf eine Zeile, dann siehst du, wie der Betrag entsteht.</p>}
+      {teile.filter(([t]) => zeilen.some(z => z.teil === t)).map(([t, titel], i) => <section key={t}><h3><i>{i + 1}</i>{titel}</h3>{zeilen.filter(z => z.teil === t).map(zeile)}</section>)}
+      {netto && <div className="ne"><span>Netto im Monat<span className="s">{netto.formel}</span></span><b>{netto.wert}</b></div>}
+    </div>
     <button type="button" className="tx" onClick={wegCsv}>Rechenweg als CSV speichern</button>
     {!!jahre.length && <Mehr k={`jj${id}`} titel="Jahr für Jahr">{() => <>
       <div className="sc"><table><thead><tr><th>Alter</th>{spalten.map(s => <th key={s[0]}>{s[0]}</th>)}</tr></thead><tbody>
@@ -88,10 +98,12 @@ export function Detail({ id }: { id: string }) {
     {x && <div className="row" style={{ alignItems: 'flex-end' }}><div><p>Bringt dir netto im Monat</p><p className="big">{e10(kk(x.netto, e.preisindex))}<InfoKnopf k="betrag" /></p></div><span className="tag">ab {jm(x.beginn)}</span></div>}
     {topf && x && x.kapital > 0 && <Dreifach e={e} x={x} spanne={spanne} />}
     {einmal.map(l => <p className="kl" key={l.alter}>Einmalig {eur(Math.round(kk(l.netto, l.preisindex) / 1000) * 1000)} nach Abzügen mit {l.alter}{l.insDepot ? '. Wir rechnen das Geld in deinem Depot weiter.' : '.'}</p>)}
-    <Abschnitt titel="Angaben">{!!v.geschaetzt.length && <p className="s">„geschätzt“ hat die App angenommen. Trägst du deinen Wert ein, verschwindet der Hinweis.</p>}<div><Felder z="H" v={v} /></div></Abschnitt>
-    {v.art === 'betrieblich' && spart && <Wirkung id={id} />}
-    {topf && <section className="ab">{spart && <Mehr k={`lo${id}`} titel={v.art === 'avd' ? 'Hier oder ins Depot?' : 'Mehr oder weniger einzahlen?'} linie={false}>{() => <LohntSich id={id} bav={v.art === 'betrieblich'} />}</Mehr>}<Mehr k={`em${id}`} titel="Einmal oder monatlich?" linie={spart}>{() => <Auszahlwege id={id} bav={v.art === 'betrieblich'} />}</Mehr></section>}
-    <section className="ab"><Mehr k={`rw${id}`} titel="So gerechnet" linie={false}>{() => <Rechenweg id={id} />}</Mehr></section>
+    <Abschnitt titel="Angaben">{!!v.geschaetzt.length && <p className="s">„geschätzt“ hat die App angenommen. Trägst du deinen Wert ein, verschwindet der Hinweis.</p>}<div className="ang"><Felder z="H" v={v} tipp={v.art === 'betrieblich' && spart ? <Wirkung id={id} /> : undefined} /></div></Abschnitt>
+    {topf && <Abschnitt titel="Was lohnt sich mehr?" klasse="fragen">
+      {spart && <Auf k={`lo${id}`} art="frage" icon="frage" titel={v.art === 'avd' ? 'Hier oder ins Depot?' : 'Mehr oder weniger einzahlen?'} unter="Was dein Beitrag hier bringt und was im Depot">{() => <LohntSich id={id} bav={v.art === 'betrieblich'} />}</Auf>}
+      <Auf k={`em${id}`} art="frage" icon="frage" titel="Einmal oder monatlich?" unter={v.art === 'betrieblich' ? 'Lebenslange Rente oder alles auf einmal' : 'Alles in Raten oder ein Teil sofort'}>{() => <Auszahlwege id={id} bav={v.art === 'betrieblich'} />}</Auf>
+    </Abschnitt>}
+    <section className="ab"><Auf k={`rw${id}`} art="angaben" icon="rechner" titel="So gerechnet" unter={x ? `Schritt für Schritt zu ${e10(kk(x.netto, e.preisindex))} im Monat` : undefined}>{() => <Rechenweg id={id} />}</Auf></section>
   </>;
 }
 
@@ -106,7 +118,7 @@ function Dreifach({ e, x, spanne }: { e: Ergebnis; x: Ergebnis['posten'][number]
 
 function Wirkung({ id }: { id: string }) {
   const { plan, heute } = useApp(), w = wirkungBav(plan, id, heute);
-  return w && <p className="kl">Deine {eur(w.eigen)} kosten dich heute nur etwa <b>{eur(w.kostetNetto)} netto</b>. Dafür sinkt deine gesetzliche Rente um etwa <b>{eur(w.renteWeniger)}</b> im Monat. <InfoKnopf k="wirkung" /></p>;
+  return w && <Tipp>Deine {eur(w.eigen)} kosten dich heute nur etwa <b>{eur(w.kostetNetto)} netto</b>. Dafür sinkt deine gesetzliche Rente um etwa <b>{eur(w.renteWeniger)}</b> im Monat. <InfoKnopf k="wirkung" /></Tipp>;
 }
 
 function LohntSich({ id, bav }: { id: string; bav: boolean }) {

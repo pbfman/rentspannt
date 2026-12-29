@@ -25,7 +25,7 @@ function Karte({ z, v }: { z: string; v: Vorsorge }) {
       <button type="button" className="sc2" role="switch" aria-checked={an} aria-label={`${v.name} mitrechnen`} onClick={() => aendere(p => setze(p, `${z}.post.${v.id}.aus`, an))} />
       <button type="button" className="pf" aria-label={`Details ${v.name}`} aria-expanded={offen} onClick={auf}>{offen ? '▴' : '▾'}</button>
     </div>
-    {offen && <div className="in"><Felder z={z} v={v} />{nurSim && <button type="button" className="tx" onClick={() => {
+    {offen && <div className="in"><div className="ang"><Felder z={z} v={v} /></div>{nurSim && <button type="button" className="tx" onClick={() => {
       const alt = structuredClone(s);
       aendere(p => { const x = p.simulationen.find(q => q.id === z)!; x.dazu = x.dazu.filter(q => q.id !== v.id); delete x.vorsorgen[v.id]; });
       melde('Aus der Simulation genommen.', 'Rückgängig', () => aendere(p => { p.simulationen = p.simulationen.map(q => (q.id === z ? alt : q)); }));
