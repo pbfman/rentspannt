@@ -6,7 +6,7 @@ test('Umzug in einen anderen Browser: sichern, dort auf der Startseite laden', a
   await beispiel(page);
   const vorher = await grosserBetrag(page);
   await reiter(page, 'Aktuell');
-  await page.getByRole('button', { name: 'Sichern', exact: true }).click();
+  await page.getByRole('button', { name: /^Sichern und laden/ }).click();
   await page.getByLabel('Passwort für die Datei').fill('geheim123');
   const [datei] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]);
   await expect(page.getByRole('dialog').getByText(/^Zuletzt gesichert am/)).toBeVisible();
@@ -25,27 +25,27 @@ test('Umzug in einen anderen Browser: sichern, dort auf der Startseite laden', a
   expect(await grosserBetrag(p2)).toBe(vorher);
   // Im neuen Browser gilt der Stand schon als gesichert
   await reiter(p2, 'Aktuell');
-  await expect(p2.getByRole('button', { name: /^Gesichert am/ })).toBeVisible();
+  await expect(p2.getByRole('button', { name: /^Sichern und laden.*Gesichert am/ })).toBeVisible();
   await neu.close();
 });
 
 test('Der Knopf zeigt, ob seit der letzten Sicherung etwas geändert wurde', async ({ page }) => {
   await beispiel(page);
   await reiter(page, 'Aktuell');
-  await page.getByRole('button', { name: 'Sichern', exact: true }).click();
+  await page.getByRole('button', { name: /^Sichern und laden/ }).click();
   await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]);
   await page.getByRole('button', { name: 'Schließen' }).click();
-  await expect(page.getByRole('button', { name: /^Gesichert am/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Sichern und laden.*Gesichert am/ })).toBeVisible();
   await page.waitForTimeout(300); await page.reload();
   await reiter(page, 'Aktuell');
-  await expect(page.getByRole('button', { name: /^Gesichert am/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Sichern und laden.*Gesichert am/ })).toBeVisible();
   // Eine andere Darstellung ist keine Änderung an den Zahlen
   await reiter(page, 'Mehr'); await page.getByRole('button', { name: 'Experte', exact: true }).click(); await reiter(page, 'Aktuell');
-  await expect(page.getByRole('button', { name: /^Gesichert am/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Sichern und laden.*Gesichert am/ })).toBeVisible();
   await page.getByRole('button', { name: /^Depot/ }).first().click();
   await page.getByRole('button', { name: 'Sparrate im Monat mehr' }).click();
   if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
-  await expect(page.getByRole('button', { name: 'Änderungen sichern' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Sichern und laden.*seitdem geändert/ })).toBeVisible();
 });
 
 test('Vor dem Löschen lässt sich noch sichern, eine fremde Datei wird abgelehnt', async ({ page }) => {
@@ -57,4 +57,19 @@ test('Vor dem Löschen lässt sich noch sichern, eine fremde Datei wird abgelehn
   await page.getByRole('button', { name: 'Alle Daten löschen' }).click();
   await page.getByRole('button', { name: 'Vorher sichern' }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Als Datei sichern' })).toBeVisible();
+});
+
+test('Simulationen und Szenarien sind in der Sicherung dabei', async ({ page, browser }) => {
+  await beispiel(page); await reiter(page, 'Simulation'); if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen', exact: true }).click();
+  await page.getByRole('switch', { name: 'Depot mitrechnen' }).click();
+  await reiter(page, 'Entnahme'); await page.getByRole('button', { name: 'Crash', exact: true }).click();
+  await reiter(page, 'Aktuell'); await page.getByRole('button', { name: /^Sichern und laden/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('Simulationen');
+  const [datei] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]);
+  const neu = await browser.newContext({ baseURL: test.info().project.use.baseURL, viewport: page.viewportSize() }), p2 = await neu.newPage();
+  await p2.goto('./'); await p2.getByLabel('Sicherung laden').setInputFiles(await datei.path());
+  await reiter(p2, 'Simulation'); if (istHandy(p2)) await p2.getByRole('button', { name: 'Einstellen', exact: true }).click();
+  await expect(p2.getByRole('switch', { name: 'Depot mitrechnen' })).not.toBeChecked();
+  await reiter(p2, 'Entnahme'); await expect(p2.getByRole('button', { name: 'Crash', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await neu.close();
 });

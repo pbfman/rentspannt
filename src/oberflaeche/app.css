@@ -67,7 +67,7 @@ select,input[type=date]{width:100%;min-height:46px;border:1.5px solid var(--edge
 .breit #kopf{grid-column:2;padding:8px 28px;min-height:64px;background:var(--bg)}.breit #kopf h1{font-size:26px}
 .breit #tabs{grid-column:1;grid-row:1/4;display:flex;flex-direction:column;gap:4px;padding:16px 12px;border-top:0;border-right:1px solid var(--line);background:var(--bg);overflow-y:auto}.breit #tabs button{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:46px;padding:0 12px;border-radius:10px;font-size:15px;flex:none}.breit #tabs [aria-current]{background:var(--fill)}.breit #tabs button:hover{color:var(--ink)}
 .marke{font:600 17px/1.2 Outfit,Inter,sans-serif;padding:4px 12px 16px}.marke .s{display:block;font:400 13px/1.5 Inter,sans-serif}.ks{margin-top:auto;padding:12px;border-radius:12px;background:var(--fill);display:grid;gap:1px}.ks b{font:600 24px/1.2 Outfit,Inter,sans-serif;font-variant-numeric:tabular-nums}
-#app.schmal{grid-template-columns:76px minmax(0,1fr)}.schmal .marke{display:none}.schmal #tabs{padding:12px 6px}.breit.schmal #tabs button{flex-direction:column;justify-content:center;gap:4px;padding:8px 2px;min-height:58px;font-size:12px}
+#app.schmal{grid-template-columns:76px minmax(0,1fr)}.schmal #tabs{padding:12px 6px}.breit.schmal #tabs button{flex-direction:column;justify-content:center;gap:4px;padding:8px 2px;min-height:58px;font-size:12px}
 .breit #tw{grid-column:2}.breit #toast{left:auto;right:28px;bottom:24px;width:min(430px,calc(100% - 56px))}
 .breit #seite{grid-column:2;padding:0;gap:0}.breit #seite.ras{display:block;padding:22px 28px 40px}.raster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:1244px;margin:0 auto;align-items:start}.sp-k,.karten{display:grid;gap:20px}.solo{max-width:640px;margin:0 auto}
 .breit #seite.geteilt{display:grid;grid-template-columns:var(--lw) minmax(0,1fr);overflow:hidden}.sp-l,.sp-r{height:100%;overflow-y:auto;overscroll-behavior:contain}.sp-l{padding:18px 20px 40px;display:flex;flex-direction:column;gap:14px;border-right:1px solid var(--line);background:var(--bg)}.sp-l>*{flex:none}.sp-r{padding:22px 24px 40px}
@@ -111,6 +111,15 @@ label:has(>input[type=file]){position:relative;font-weight:600;display:flex;alig
 
 .alt{padding:48px 24px;opacity:0;animation:alt 0s 4s forwards}@keyframes alt{to{opacity:1}}
 @media(max-width:350px){.fe .nw{white-space:normal}#tabs button span{font-size:11px}}
-.lokal{display:inline-flex;align-items:center;gap:7px;justify-self:start;align-self:start;min-height:44px;padding:6px 15px 6px 11px;border:1px solid var(--edge);border-radius:99px;background:var(--bg);color:var(--ink);font-size:14px;font-weight:600}.lokal .ic{width:19px;height:19px}
 .netz{display:flex;align-items:center;gap:9px;font-weight:600}.netz::before{content:"";flex:none;width:11px;height:11px;border-radius:50%;background:var(--soft)}.netz.aus::before{background:var(--c3)}
-.marken{display:flex;flex-wrap:wrap;gap:8px}
+/* Hinweis „bleibt auf diesem Gerät“: sieht aus wie Text, die ganze Zeile lässt sich antippen */
+.hier,.breit #tabs .hier{display:grid;grid-template-columns:16px minmax(0,1fr);gap:7px;justify-items:start;align-items:start;align-content:center;width:100%;min-height:44px;padding:4px 0;border:0;border-radius:0;background:none;font:400 12.5px/1.45 Inter,system-ui,sans-serif;color:var(--soft);text-align:left}.hier .ic{width:16px;height:16px;margin-top:1px}.hier u{text-underline-offset:2px;white-space:nowrap}
+.start .hier{color:var(--ink);font-size:13px}.breit #tabs .hier{padding:8px 12px 0}.breit #tabs>.hier:not(.ks+.hier){margin-top:auto}.breit.schmal #tabs .hier{grid-template-columns:1fr;justify-items:center;padding:8px 0;font-size:11px;text-align:center}.schmal .hier u{white-space:normal}
+.datumfehler{color:var(--weg);flex-basis:100%}.gr:has(.datumfehler){flex-wrap:wrap;padding-bottom:8px}
+.logo{display:inline-block;flex:none;width:30px;height:30px}.logo svg{display:block;width:100%;height:100%}#kopf .logo{margin-right:4px}.mk{display:flex;align-items:center;gap:10px}.start .mk .logo{width:40px;height:40px;border-radius:9px;box-shadow:0 0 0 1.5px rgb(255 255 255/.55)}
+#kopf .mk{flex:1;font:600 20px/1.2 Outfit,Inter,sans-serif}#kopf h1.neben{flex:none;font:500 14px/1.2 Inter,system-ui,sans-serif;color:var(--soft)}.breit .marke{display:flex;align-items:center;gap:10px}.breit .marke .logo{width:38px;height:38px}
+.schmal .marke{display:flex;justify-content:center;padding:2px 0 12px}.schmal .marke>span:last-child{display:none}
+/* Farben des Zeichens, aus tools/zeichen.mjs */
+.logo svg{--z-himmel:light-dark(#7cc6ee,#1b4a6b);--z-sonne:light-dark(#ffc24d,#f4f1e4);--z-depot:light-dark(#dcb04a,#c79c3b);--z-betrieb:light-dark(#2b7fb3,#2f86bb);--z-gesetz:light-dark(#10223a,#1c3853)}
+.st.frei{width:170px}.st.frei input{flex:1;padding:0 4px 0 12px}.st.frei em{padding-right:12px}.warum{margin:0;padding-left:20px;display:grid;gap:7px}.bt:disabled{opacity:.5;cursor:default}
+.auf.angaben>.in>.kl,.auf.angaben>.in>.warn{margin-top:8px}.auf.angaben>.in>.bt.h{margin-top:10px}

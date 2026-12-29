@@ -2,7 +2,7 @@
 import type { Riester, Vorsorge } from '../../daten/modell';
 import { beginnMonat, bisherigeRendite, monateZwischen, rechne } from '../../rechnung';
 import type { Plan, Welt } from '../../daten/modell';
-import { Auf, Gruppe, InfoKnopf, Summe, Tipp } from '../bausteine/Basis';
+import { Auf, DatumEingabe, Gruppe, InfoKnopf, Summe, Tipp } from '../bausteine/Basis';
 import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
 import { STAND } from '../felder';
 import { reformAn } from '../gesetze';
@@ -84,17 +84,19 @@ export function Felder({ z, v, tipp }: { z: string; v: Vorsorge; tipp?: React.Re
     oben = <>{F('rente')}<Rentenbeginn z={z} v={v} /></>;
     unten = <>
       <Gruppe titel="Rentenbrief">{F('versicherungsjahre')}{H && F('briefJahr')}{H && <Wahl pfad={`${pre}.briefHalbjahr`} label="Rentenbrief aus" info="briefdatum" liste={[['1', '1. Halbjahr'], ['2', '2. Halbjahr']]} />}</Gruppe>
-      <Gruppe titel="Was die Rente ändert"><Pause pre={pre} v={v} /><Schalter pfad={`${pre}.schwerbehindert`} label="Schwerbehinderung (Grad 50 oder mehr)" />{kind && <Wahl pfad={`${pre}.erziehungszeiten`} label="Kindererziehungszeiten" info="kez" liste={[['anderer', 'beim anderen'], ['ich', 'bei mir']]} />}{F('rentenPlus')}</Gruppe>
+      <Gruppe titel="Was die Rente ändert"><Pause pre={pre} v={v} /><Schalter pfad={`${pre}.schwerbehindert`} label="Schwerbehinderung (Grad 50 oder mehr)" />{kind && F('erziehungsjahre')}{F('rentenPlus')}</Gruppe>
     </>; inhalt = 'Versicherungsjahre, Pausen, Schwerbehinderung';
   } else if (v.art === 'betrieblich') {
     oben = <><StandZeile z={z} v={v} />
       <Gruppe titel="Einzahlung im Monat">{F('eigen', 'zuschuss')}<Summe text="Zusammen" wert={eur(v.eigen + v.zuschuss)} />{tipp}</Gruppe>
       <Gruppe>{F('beginn')}</Gruppe></>;
     unten = <>
-      <Gruppe titel="Art der Auszahlung"><Wahl pfad={`${pre}.auszahlung`} label="Auszahlung als" liste={[['rente', 'Rente'], ['kapital', 'Einmalbetrag']]} />{F('rentenfaktor', 'rentenfaktorGarantiert')}</Gruppe>
-      <Gruppe titel="Rendite und Kosten">{F('fondsanteil', 'renditeFonds', 'renditeRest', 'kosten', 'garantie')}{H && <Bisher v={v} />}</Gruppe>
+      <Gruppe titel="Art der Auszahlung"><Wahl pfad={`${pre}.auszahlung`} label="Auszahlung als" liste={[['rente', 'Rente'], ['kapital', 'Einmalbetrag']]} />{F('rentenfaktor')}</Gruppe>
+      <Gruppe titel="Rendite und Kosten"><Schalter pfad={`${pre}.gesamtrendite`} label="Fondsanteil ändert sich laufend" info="fondsvariabel" wert={v.gesamtrendite != null} setzen={an => (an ? Math.round((v.fondsanteil * v.renditeFonds + (100 - v.fondsanteil) * v.renditeRest) / 10) / 10 : null)} />
+        {v.gesamtrendite != null ? <>{F('gesamtrendite')}<Feld pfad={`${pre}.fondsanteil`} label="Zurzeit in Fonds" />{F('kosten')}</> : F('fondsanteil', 'renditeFonds', 'renditeRest', 'kosten')}{H && <Bisher v={v} />}</Gruppe>
+      <Gruppe titel="Was garantiert ist">{F('garantie', 'garantiekapital', 'mindestrente', 'rentenfaktorGarantiert')}</Gruppe>
       <Gruppe titel="Beiträge im Lauf der Zeit">{F('dynamik')}<Pause pre={pre} v={v} />{H && <Datum pfad={`${pre}.seit`} label="Vertrag läuft seit" />}</Gruppe>
-    </>; inhalt = 'Rentenfaktor, Rendite, Kosten, Beitragspause';
+    </>; inhalt = 'Rentenfaktor, Rendite, Kosten, Garantien';
   } else if (v.art === 'depot') {
     oben = <><StandZeile z={z} v={v} />{F('sparrate', 'beginn')}</>;
     unten = <>
@@ -145,7 +147,7 @@ export function StandBlatt({ id }: { id: string }) {
   return <>
     <p>{hilfe} <InfoKnopf k={info} /></p>
     <div className="sp"><label htmlFor="ns"><b>{titel}: Betrag</b></label><div className="gr"><input id="ns" inputMode="decimal" value={betrag} onChange={ev => setBlatt({ t: 'stand', k: id, betrag: ev.target.value, am })} /><span className="s">€</span></div></div>
-    <div className="sp"><label htmlFor="nd"><b>Stand vom</b></label><div className="gr"><input type="date" id="nd" max={heute} value={am} onChange={ev => setBlatt({ t: 'stand', k: id, betrag, am: ev.target.value || heute })} /></div><p className="s">Das Datum aus dem Brief oder der App, nicht der Tag, an dem du es einträgst.</p></div>
+    <div className="sp"><label htmlFor="nd"><b>Stand vom</b></label><div className="gr"><DatumEingabe id="nd" max={heute} wert={am} fertig={v => setBlatt({ t: 'stand', k: id, betrag, am: v ?? heute })} /></div><p className="s">Das Datum aus dem Brief oder der App, nicht der Tag, an dem du es einträgst.</p></div>
     {rendite != null && <p className="kl">Bisher rund <b>{nf(rendite * 100, 1)} % im Jahr</b>. <span className="s">Geschätzt aus gleichmäßigen Beiträgen, keine Prognose.</span></p>}
     {v.staende.length > 1 && <p className="s">Früher: {v.staende.slice(0, -1).slice(-3).reverse().map(h => `${eur(h.betrag)} am ${tag(h.am)}`).join(', ')}</p>}
     <button type="button" className="bt h v" onClick={speichern}>Speichern</button>

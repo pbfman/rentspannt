@@ -16,7 +16,7 @@ import { ergebnisVon, useApp, useBeste } from '../zustand';
 import { ANDROID, WEBSITE, WERTE_QUELLE } from '../umgebung';
 import { useSimAnlegen } from './gemeinsam';
 import { ansicht, waehleAnsicht } from '../ansicht';
-import { LokalKnopf } from './Lokal';
+import { LokalHinweis } from './Lokal';
 import { Sicherung, vergissSicherung } from './Sicherung';
 
 const NAMEN: Record<string, string> = {
@@ -184,8 +184,9 @@ export function MehrSeite() {
       <button type="button" className="lk" onClick={() => push('ueber')}>Über die App</button>
     </section>
     {ANDROID && <Geraet />}
-    <Abschnitt titel="Sichern und laden"><LokalKnopf /><Sicherung /></Abschnitt>
+    <Abschnitt titel="Sichern und laden"><Sicherung /></Abschnitt>
     <section className="ab"><button type="button" className="bt v" onClick={() => setBlatt({ t: 'alles' })}>Alle Daten löschen</button><p className="s">Rentspannt ist keine Beratung. Alle Ergebnisse sind Schätzungen ohne Gewähr.</p></section>
+    {window.innerWidth < 820 && <LokalHinweis />}
   </>;
 }
 export const allesLoeschen = async () => { await ablage.loesche(); vergissSicherung(); waehleAnsicht('auto'); return neuerPlan(); };

@@ -67,3 +67,16 @@ test('Über mich, Annahmen, Ereignisse und geschätzte Werte', async ({ page }) 
   await page.getByRole('button', { name: /Werte sind geschätzt/ }).click();
   await expect(page.getByText('Die wichtigsten zuerst.')).toBeVisible();
 });
+
+// Beim Tippen meldet der Browser Zwischenstände wie das Jahr 1 oder 199. Das Feld darf sich dabei nicht leeren.
+test('Datum lässt sich mit der Tastatur tippen, beim Geburtstag und beim Stand', async ({ page }) => {
+  await page.goto('./'); await page.getByRole('button', { name: /Schritt für Schritt/ }).click();
+  await page.getByLabel('Wann bist du geboren?').focus(); await page.keyboard.type('03031991', { delay: 60 });
+  await expect(page.getByLabel('Wann bist du geboren?')).toHaveValue('1991-03-03'); await expect(page.getByText(/Jahre alt\. Reguläre Rente/)).toBeVisible();
+  // Unmögliches Jahr: kein stilles Verschwinden, sondern ein Hinweis
+  await page.getByLabel('Wann bist du geboren?').focus(); await page.keyboard.type('03031891', { delay: 60 });
+  await expect(page.getByText('Bitte ein Datum zwischen 1930 und heute.')).toBeVisible();
+  await beispiel(page); await reiter(page, 'Aktuell'); await page.locator('button.po', { hasText: 'Depot' }).click(); await page.getByRole('button', { name: /^Depotwert aktuell/ }).click();
+  await page.getByLabel('Stand vom').focus(); await page.keyboard.type('05052024', { delay: 60 }); await expect(page.getByLabel('Stand vom')).toHaveValue('2024-05-05');
+  await page.getByRole('button', { name: 'Speichern' }).click(); await expect(page.getByText('Stand vom 5.5.2024 gespeichert.')).toBeVisible();
+});

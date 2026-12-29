@@ -43,3 +43,20 @@ test('Börse, Diagramme, Erklärungen und Kaufkraft', async ({ page }) => {
   await reiter(page, 'Übersicht');
   expect(zahl(await page.locator('.big').first().textContent() as string)).toBeGreaterThan(zahl(kk!) * 1.5);
 });
+
+test('Erklärung zum Betrag nennt den Betrag dieser Vorsorge, nicht die Summe aller', async ({ page }) => {
+  await beispiel(page);
+  const konto = async () => { await page.getByRole('button', { name: 'Erklärung', exact: true }).first().click(); const t = await page.getByRole('dialog').locator('.erk').textContent(); await page.keyboard.press('Escape'); return zahl(/etwa ([\d.]+) €/.exec(t!)![1]!); };
+  const alle = await konto(), einzeln: number[] = [];
+  for (const n of ['Gesetzliche Rente', 'Betriebliche Altersvorsorge', 'Depot']) { await reiter(page, 'Aktuell'); await page.locator('button.po', { hasText: n }).click(); einzeln.push(await konto()); }
+  expect(new Set(einzeln).size).toBe(3); expect(Math.abs(einzeln.reduce((a, b) => a + b, 0) - alle)).toBeLessThanOrEqual(20);
+});
+
+test('Der Balken ist voll, sobald der Wunsch erreicht ist, sonst fehlt genau die Lücke', async ({ page }) => {
+  await beispiel(page);
+  const voll = () => page.locator('.bar').first().evaluate(b => [...b.querySelectorAll('i')].reduce((s, i) => s + i.getBoundingClientRect().width, 0) / b.getBoundingClientRect().width);
+  expect(await voll()).toBeCloseTo(2850 / 3000, 2);
+  await reiter(page, 'Aktuell'); await page.getByRole('button', { name: /^Wunsch und Annahmen/ }).click(); await page.getByRole('textbox', { name: 'Wunsch netto im Monat' }).fill('2000'); await page.keyboard.press('Enter');
+  await reiter(page, 'Übersicht'); expect(await voll()).toBeCloseTo(1, 2);
+  await page.getByRole('button', { name: 'Abzüge je Vorsorge' }).click(); await expect(page.getByRole('columnheader', { name: 'Kranken/Pflege' })).toBeVisible();
+});

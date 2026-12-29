@@ -17,7 +17,8 @@ export { alterAm, beginnMonat, isoDatum, monateZwischen, monatVon } from './zeit
 export { lage } from '../daten/welt';
 export { schaetzeRente, nettoHeute, nettoKostenBav, mitBeginn, type Aenderung, type Aufteilung, type BesteAufteilung, type Vorschlag } from './heute';
 export { vorschlaege, besteAufteilung } from './vorschlaege';
-export { lohntSich, auszahlwege, wirkungBav, type Lohnt, type Auszahlweg } from './entscheidung';
+export { lohntSich, auszahlwege, wirkungBav, ausVertrag, type Lohnt, type Auszahlweg, type Bezugsjahre, type Modellzeile } from './entscheidung';
+export { vertragsrendite } from './schleife';
 
 // Altersgrenzen einer Person, mit den gültigen Gesetzeswerten und zugeschalteten Entwürfen
 export const grenzenVon = (geburt: string, plan: Pick<Plan, 'gesetz'>) => grenzenFuer(geburt, gueltigeWerte(plan.gesetz));

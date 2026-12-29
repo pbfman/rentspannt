@@ -47,7 +47,7 @@ export function setze(plan: Plan, pfad: string, wert: unknown): void {
   const o = (s.vorsorgen[b] ??= {}), feld = f[0]!;
   const voll = { ...echt, ...o } as Objekt;
   const ziel = f.length > 1 ? { ...(voll[feld] as Objekt ?? leerePause(echt)), [f[1]!]: wert } : wert;
-  if (gleich(echt[feld] ?? (feld === 'aus' ? false : undefined), ziel)) delete o[feld]; else o[feld] = ziel;
+  if (gleich(echt[feld] ?? (feld === 'aus' ? false : null), ziel ?? null)) delete o[feld]; else o[feld] = ziel;
   if (!Object.keys(o).length) delete s.vorsorgen[b];
 }
 

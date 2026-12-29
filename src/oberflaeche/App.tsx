@@ -3,6 +3,7 @@ import { istLeer } from '../daten/modell';
 import { Blaetter } from './Blaetter';
 import { etwasOffen, Sperre } from './sperre';
 import { Icon, PlusMarke } from './bausteine/Basis';
+import { Logo } from './bausteine/Logo';
 import { e10, eur, pm, r10 } from './format';
 import { platzFuerSim } from './aktionen';
 import { sollSuchen, suche } from './gesetze';
@@ -13,6 +14,7 @@ import { EntEinstellen, EntVergleich, Entnahme, KeinDepot } from './seiten/Entna
 import { Leer } from './seiten/Leer';
 import { BesteSeite, GesetzeSeite, MehrSeite, PlusSeite, Ueber } from './seiten/Mehr';
 import { SimEinstellen, SimVergleich, Simulation } from './seiten/Simulation';
+import { LokalHinweis } from './seiten/Lokal';
 import { Start } from './seiten/Start';
 import { Uebersicht, useUebersicht } from './seiten/Uebersicht';
 import { Anbieter, useApp, useErgebnisse, useKk, type Seite, type Tab } from './zustand';
@@ -53,13 +55,14 @@ const Papierkorb = ({ s }: { s: Seite }) => {
 };
 
 // Kopfzeile: Titel, Zurück und „+ Neu“
-function Kopf({ oben, unter }: { oben: Seite; unter: boolean }) {
+function Kopf({ oben, unter, breit }: { oben: Seite; unter: boolean; breit: boolean }) {
   const { plan, zeige, setBlatt, melde } = useApp(), seite = useSeite();
   const plus = plan.einstellungen.plus, hatDepot = plan.vorsorgen.some(v => v.art === 'depot');
   const simNeu = () => (platzFuerSim(plan) ? setBlatt({ t: 'simneu' }) : plus ? melde('Mehr als 10 Simulationen gehen nicht. Lösche zuerst eine.') : setBlatt({ t: 'plus', text: 'Kostenlos gibt es eine Simulation, die du mit „Aktuell“ vergleichst. Mit Plus legst du bis zu 10 an und siehst bis zu 5 nebeneinander.' }));
   const planNeu = () => (plus ? setBlatt({ t: 'planneu' }) : setBlatt({ t: 'plus', text: 'Kostenlos gibt es ein Entnahme-Szenario. Mit Plus legst du bis zu 10 an, zum Beispiel mit und ohne Crash, und siehst bis zu 5 nebeneinander.' }));
   return <header id="kopf">
     {unter && <button type="button" className="bk" aria-label="Zurück" onClick={() => zeige(u => ({ stack: u.stack.slice(0, -1) }))}><Icon name="back" /></button>}
+    {!unter && !breit && <Logo />}
     <h1>{seite(oben).titel}</h1>
     <Papierkorb s={oben} />
     {!unter && oben.p === 'sim' && plan.vorsorgen.length > 0 && <button type="button" className="nb" onClick={simNeu}>+ Neu {!platzFuerSim(plan) && !plus && <PlusMarke />}</button>}
@@ -88,9 +91,10 @@ function Reiter({ breit, schmal }: { breit: boolean; schmal: boolean }) {
   const e = breit && !schmal && plan.vorsorgen.length ? ergebnis('H') : null;
   const d = e ? r10(kk(e.wunsch, e.preisindex)) - r10(kk(e.nettoImMonat, e.preisindex)) : 0;
   return <nav id="tabs" aria-label="Bereiche">
-    {breit && <p className="marke">Rentspannt<span className="s">dein Rentenplaner</span></p>}
+    {breit && <p className="marke"><Logo /><span>Rentspannt<span className="s">dein Rentenplaner</span></span></p>}
     {TABS.map(([k, t, d0]) => <button type="button" key={k} aria-current={k === ui.tab ? 'page' : undefined} onClick={() => { setBlatt(null); zeige({ tab: k, stack: [] }); }}><Icon d={d0} /><span>{t}</span></button>)}
     {e && <div className="ks"><span className="s">Aktuell, netto ab {e.vollAlter}</span><b>{e10(kk(e.nettoImMonat, e.preisindex))}</b><span className="s">{d > 0 ? `Es fehlen ${eur(d)}` : d < 0 ? 'Wunsch erreicht' : 'Genau erreicht'}</span></div>}
+    {breit && <LokalHinweis />}
   </nav>;
 }
 
@@ -172,8 +176,8 @@ function Geruest() {
   return <>
     <div id="app" className={breit ? (schmal ? 'breit schmal' : 'breit') : ''}>
       {ui.start === 'welcome' ? <><header id="kopf" style={{ display: 'none' }} /><main id="seite" ref={main}><Start /></main></>
-        : ui.start === 'wiz' ? <><header id="kopf"><h1>Assistent</h1></header><main id="seite" ref={main}><Assistent key={String(plan.vorsorgen.length)} /></main></>
-          : <><Kopf oben={oben} unter={unter} />{breit ? <Breit fenster={fenster} /> : <main id="seite" ref={main} key={schluessel} className={!unter && oben.p === 'sim' ? 'sim' : ''}>{seite(oben).inhalt}</main>}</>}
+        : ui.start === 'wiz' ? <><header id="kopf"><p className="mk"><Logo />Rentspannt</p><h1 className="neben">Assistent</h1></header><main id="seite" ref={main}><Assistent key={String(plan.vorsorgen.length)} /></main></>
+          : <><Kopf oben={oben} unter={unter} breit={breit} />{breit ? <Breit fenster={fenster} /> : <main id="seite" ref={main} key={schluessel} className={!unter && oben.p === 'sim' ? 'sim' : ''}>{seite(oben).inhalt}</main>}</>}
       <div id="tw"><div id="toast" role="status">{meldung && <><span>{meldung.text}</span>{meldung.knopf && <button type="button" onClick={meldung.tun}>{meldung.knopf}</button>}</>}</div></div>
       {!ui.start && !breit && !unter ? <Leiste /> : <div id="leiste" />}
       {ui.start ? <nav id="tabs" /> : <Reiter breit={breit} schmal={schmal} />}

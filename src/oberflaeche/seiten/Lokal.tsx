@@ -4,9 +4,10 @@ import { Icon, Mehr } from '../bausteine/Basis';
 import { ANDROID, WERTE_QUELLE } from '../umgebung';
 import { useApp } from '../zustand';
 
-export function LokalKnopf() {
+// Ruhiger Hinweis am Rand: am Desktop in der Seitenleiste, sonst am Ende der Seite
+export function LokalHinweis() {
   const { setBlatt } = useApp();
-  return <button type="button" className="lokal" onClick={() => setBlatt({ t: 'lokal' })}><Icon name="schloss" />Bleibt auf diesem Gerät</button>;
+  return <button type="button" className="hier" onClick={() => setBlatt({ t: 'lokal' })}><Icon name="schloss" /><span>Deine Zahlen bleiben auf diesem Gerät. <u>So prüfst du das</u></span></button>;
 }
 
 export function useOnline() {

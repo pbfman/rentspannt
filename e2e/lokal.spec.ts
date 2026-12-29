@@ -1,16 +1,19 @@
 import { test as ohneWaechter } from '@playwright/test';
 import { beispiel, expect, istHandy, reiter, test } from './hilfen';
 
+// Ein ruhiger Hinweis am Rand, kein Knopf zwischen den Eingaben: am Desktop in der Seitenleiste, am Handy am Ende der Seite
 test('Überall, wo man etwas einträgt, steht, dass es auf dem Gerät bleibt', async ({ page }) => {
-  const zeichen = page.getByRole('button', { name: 'Bleibt auf diesem Gerät' });
+  const zeichen = page.locator('.hier:visible');
   await page.goto('./'); await expect(zeichen).toBeVisible();
   await page.getByRole('button', { name: /Schritt für Schritt/ }).click();
   for (let i = 0; i < 7; i++) { await expect(zeichen).toBeVisible(); if (i < 6) await page.getByRole('button', { name: 'Weiter', exact: true }).click(); }
-  await beispiel(page); await reiter(page, 'Aktuell'); await expect(zeichen).toBeVisible(); await reiter(page, 'Mehr'); await expect(zeichen).toBeVisible();
+  await beispiel(page); for (const r of ['Aktuell', 'Mehr']) { await reiter(page, r); await expect(zeichen).toHaveCount(1); await expect(zeichen).toContainText('Deine Zahlen bleiben auf diesem Gerät.'); }
+  if (istHandy(page)) expect(await page.locator('#seite > .hier').evaluate(e => e === e.parentElement!.lastElementChild)).toBe(true);
+  else await expect(page.locator('#tabs .ks + .hier')).toBeVisible();
 });
 
 test('Die Probe: offline geht alles weiter, und die App sagt es', async ({ page, context, baseURL }) => {
-  await beispiel(page); await reiter(page, 'Aktuell'); await page.getByRole('button', { name: 'Bleibt auf diesem Gerät' }).click();
+  await beispiel(page); await reiter(page, 'Aktuell'); await page.getByRole('button', { name: 'So prüfst du das' }).click();
   const blatt = page.getByRole('dialog', { name: 'Deine Zahlen bleiben hier' });
   await expect(blatt.getByText('Gerade bist du online.')).toBeVisible();
   await blatt.getByRole('button', { name: 'Was lädt diese Seite?' }).click();

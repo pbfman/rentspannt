@@ -1,5 +1,6 @@
 // Für die gebaute Webseite: strenge Content-Security-Policy und ein Service Worker, damit sie ohne Netz läuft.
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 
 // Setzt die gewählte Ansicht vor dem ersten Bild, sonst blitzt beim Öffnen kurz die Farbe des Geräts auf.
@@ -25,7 +26,7 @@ export function webPlugin(werteUrl = process.env.VITE_WERTE_URL): Plugin {
     transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: csp }, injectTo: 'head-prepend' }],
     generateBundle(_, bundle) {
       const dateien = ['./', './index.html', './icon.svg', './manifest.webmanifest', ...Object.keys(bundle).filter(f => f !== 'index.html').map(f => `./${f}`)];
-      const version = createHash('sha256').update(dateien.join()).digest('hex').slice(0, 12);
+      const version = createHash('sha256').update(dateien.join()).update(readFileSync('public/icon.svg')).update(readFileSync('public/manifest.webmanifest')).digest('hex').slice(0, 12);
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: `// Erzeugt beim Bauen. Hält nur die eigenen Dateien der App vor, dazu die der vorigen Version für noch offene Fenster.
 const NAME = 'rentspannt-${version}', DATEIEN = ${JSON.stringify(dateien)};
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting())));
@@ -34,7 +35,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   if (e.request.mode === 'navigate') { e.respondWith(fetch(e.request).catch(() => caches.open(NAME).then(c => c.match('./index.html', { ignoreVary: true })))); return; }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then(r => r || fetch(e.request)));
+  const wie = { ignoreSearch: true, ignoreVary: true };
+  e.respondWith(caches.open(NAME).then(c => c.match(e.request, wie)).then(r => r || caches.match(e.request, wie)).then(r => r || fetch(e.request)));
 });
 ` });
     },

@@ -1,6 +1,7 @@
 // App-Sperre für Android: beim Öffnen und nach der eingestellten Zeit im Hintergrund.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Sperrlogik } from './sperrlogik';
+import { Logo } from './bausteine/Logo';
 import { ANDROID } from './umgebung';
 
 export const lies = (k: string, sonst: string) => { try { return localStorage.getItem(k) ?? sonst; } catch { return sonst; } };
@@ -26,6 +27,6 @@ export function Sperre({ children }: { children: ReactNode }) {
   // Der Inhalt bleibt geladen, ist aber nicht zu sehen und nicht erreichbar
   return <>
     <div style={{ display: zu ? 'none' : 'contents' }}>{children}</div>
-    {zu && <div className="start" style={{ margin: 0, minHeight: '100%' }}><p className="mk">Rentspannt</p><h1>Gesperrt</h1><button type="button" className="bt h v" onClick={() => void oeffnen()}>Entsperren</button></div>}
+    {zu && <div className="start" style={{ margin: 0, minHeight: '100%' }}><p className="mk"><Logo />Rentspannt</p><h1>Gesperrt</h1><button type="button" className="bt h v" onClick={() => void oeffnen()}>Entsperren</button></div>}
   </>;
 }

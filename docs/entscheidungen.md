@@ -45,12 +45,21 @@ Was Bauplan und Konzept nicht regeln, ist hier festgehalten.
 - **Plus** ist in Web und Docker frei zuschaltbar. Auf Android bleibt es aus, bis es eine Play-Abrechnung gibt.
 - **Impressum-Links** zeigt die App erst, wenn beim Bauen `VITE_WEBSITE` gesetzt ist. Die Anschrift steht nicht im öffentlichen Repo.
 - **Website-Repo** ist privat, bis die Texte freigegeben sind.
-- **Zeichen „Bleibt auf diesem Gerät“** auf der Startseite, in jedem Schritt des Assistenten, unter „Aktuell“ und „Mehr“. Dahinter steht eine Probe zum Selbermachen (offline weiterrechnen) und die Liste der geladenen Dateien.
+- **Hinweis „Deine Zahlen bleiben auf diesem Gerät“** steht als ruhiger Text am Rand: am Desktop in der Seitenleiste, am Handy am Ende von „Aktuell“ und „Mehr“, dazu auf der Startseite und in jedem Schritt des Assistenten. Dahinter steht eine Probe zum Selbermachen (offline weiterrechnen) und die Liste der geladenen Dateien.
+- **Logo:** die Landschaft der Website im Kleinen, ohne Hängematte (Wunsch von Patrick), nachts mit Mond. `tools/zeichen.mjs` erzeugt alle Fassungen, auch die einfarbige für Android 13. App, Favicon, Android-Symbol und Website nutzen dasselbe Zeichen.
+- **Balken in der Übersicht:** Er ist voll, sobald der Wunsch erreicht ist. Davor zeigt der leere Teil genau die Lücke.
+- **„Kranken/Pflege“ statt „Kasse“** in den Abzugstabellen.
 - **Verbindungssperre:** Außer ihren eigenen Dateien darf die Seite nur die signierte Wertedatei laden. Anfragen aus dem Programm heraus (fetch, XHR) sperrt der Browser sonst auch zum eigenen Server. Nur der Service Worker holt dort die Dateien der App für den Betrieb ohne Netz. Formulare lassen sich nirgendwohin senden.
 - **Sichern und laden:** als Datei, freiwillig mit Passwort. Laden geht schon auf der Startseite, weil dort landet, wer den Browser wechselt. Der Knopf unter „Aktuell“ zeigt, ob seit der letzten Sicherung etwas geändert wurde. Datum und Kennung dafür liegen im Browser, nicht in der Sicherung. Safari löscht Daten nach sieben Nutzungstagen ohne Besuch ([WebKit](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)), darauf weist die App hin.
 - **Aufbau der Detailseiten** (weicht vom Prototyp ab, Wunsch von Patrick, 29.12.2026): Jede Sorte Inhalt sieht anders aus. Eingaben stehen offen und in Gruppen, Summen unter einem Summenstrich, Tipps getönt direkt bei der Angabe, „Weitere Angaben“ als umrandeter Knopf mit Vorschau, Fragen als eigener Bereich „Was lohnt sich mehr?“. Der Rechenweg ist ein Zettel in drei Schritten, die Erklärung steckt hinter jeder Zeile. Im Expertenmodus ist alles offen.
 - **Entnahme rechnet immer mit der gewählten Simulation.** Hat sie kein Depot, sagt die Seite das und zeigt keine Beträge. Früher wich sie still auf „Aktuell“ aus. Ist das Depot dort gleich wie aktuell, steht das beim Ergebnis.
 - **Ansicht:** hell, dunkel oder automatisch wie das Gerät, unter „Mehr“. Die Wahl gilt für dieses Gerät und steckt nicht in der Sicherung. „Alle Daten löschen“ setzt sie zurück.
+- **Betrieblicher Vertrag mit laufend wechselndem Fondsanteil:** eine Rendite für den ganzen Vertrag statt Fonds und Rest. Der eingetragene Fondsanteil bestimmt dann nur, wie stark die Beispielverläufe schwanken.
+- **Jahresbrief abgleichen:** Aus einer Zeile der Modellrechnung (Entwicklung, Monatsrente, Kapital) folgen Rentenfaktor und Kosten. Geprüft an einem echten Jahresbrief: Mit den so gefundenen Werten lagen alle sechs Zeilen unter 1 % daneben. Die Daten des Briefs stehen nicht im Repository.
+- **Garantierte Mindestrente** und Garantiekapital aus dem Vertrag zählen, wenn sie mehr ergeben als Garantiekapital × garantierter Rentenfaktor. Bei anderen Beiträgen ändern sie sich im gleichen Verhältnis. Die Rente fällt nie unter die garantierte.
+- **Einmal oder monatlich** nennt die Jahre, ab denen die Rente mehr bringt: einmal ohne Zinsen, einmal angelegt wie das Depot nach Steuern.
+- **Mehr oder weniger einzahlen** nennt die Depot-Rendite, bei der Vertrag und Depot gleichauf liegen.
+- **Kindererziehungszeiten** stehen als eigener Anteil an den drei Jahren je Kind (0 bis 3), denn Eltern können sie aufteilen ([§ 56 Abs. 2 SGB VI](https://www.gesetze-im-internet.de/sgb_6/__56.html)). Der Anteil verteilt sich gleichmäßig auf die Zeit bis zum dritten Geburtstag.
 - **Beitragspause bei Riester** gibt es nur bei „weiter einzahlen“. In der Pause fließen weder Beitrag noch Zulage.
 - **Android-Paketname:** `dev.broesamle.rentspannt`.
 - **Steuer, die die Auszahlung übersteigt** (große ausschüttende Depots), wird aus dem Depot bezahlt.
