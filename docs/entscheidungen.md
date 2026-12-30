@@ -33,6 +33,7 @@ Warum etwas so ist, wie es ist. Regeln und Vereinfachungen der Rechnung stehen i
 - **Verbindungssperre:** Außer ihren eigenen Dateien darf die Seite nur die signierte Wertedatei laden. Anfragen aus dem Programm heraus sperrt der Browser sonst auch zum eigenen Server. Nur der Service Worker holt dort die Dateien der App für den Betrieb ohne Netz.
 - **Sicherung:** Datum und Kennung der letzten Sicherung liegen im Browser, nicht in der Datei. Safari löscht Daten nach sieben Nutzungstagen ohne Besuch ([WebKit](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)), darauf weist die App hin.
 - **Lange Rechnungen** laufen im Web Worker, immer nur eine. Was beim Umschalten oder Ziehen überholt ist, wird gestrichen statt gerechnet.
+- **Datenschutzerklärung:** Sie ist fest in der App eingebaut und deshalb auch offline lesbar, auf der Startseite mit einem Tipp, sonst über „Mehr“ mit zwei. Derselbe Text steht auf der Webseite, deren Kontrollskript vergleicht beide.
 - **Suche nach Gesetzeswerten:** Eine Zahl gilt nur als bestätigt, wenn ein fester Ausdruck und eine KI unabhängig voneinander dasselbe lesen, das Zitat wörtlich in der Quelle steht und der Sprung plausibel ist. Alles andere wird als Issue gemeldet.
 - **Veröffentlichen prüft sich selbst:** Jede Datei auf dem Server muss dem Bau gleichen. Fehlt eine, läuft die App nicht ohne Netz.
 - **Alte Android-WebView** (vor Version 111): Statt einer leeren Seite erscheint die Bitte um ein Update.
