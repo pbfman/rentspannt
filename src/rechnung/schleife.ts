@@ -259,7 +259,7 @@ function zahleEinnahmen(l: Jahreslage, einnahmen: Einnahme[]): number {
   for (const p of einnahmen) {
     const m = r.monate(j, r.ab(Math.max(p.beginn, r.alterHeute)), p.bis != null ? r.ab(p.bis) : Infinity);
     if (!m) continue;
-    const brutto = p.betrag * Math.pow(1 + P(p.waechst), l.n) * m;
+    const brutto = p.betrag * Math.pow(1 + P(p.waechst), r.abstand(j)) * m; // im selben Takt wie die Preise
     l.zeile(p.id).brutto = brutto;
     l.monate.set(p.id, m);
     if (p.steuerpflichtig) steuerpflichtig += brutto;

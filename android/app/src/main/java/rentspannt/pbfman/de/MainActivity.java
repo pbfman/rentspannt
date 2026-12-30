@@ -1,4 +1,4 @@
-package dev.broesamle.rentspannt;
+package rentspannt.pbfman.de;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

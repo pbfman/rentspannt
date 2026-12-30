@@ -91,7 +91,7 @@ test('Der Balken lässt rechts etwas Luft, damit der Wunschstrich immer frei ste
           [...b.querySelectorAll('i')].reduce((s, i) => s + i.getBoundingClientRect().width, 0) /
           b.getBoundingClientRect().width,
       );
-  expect(await voll()).toBeCloseTo(2850 / 3000 / 1.04, 2);
+  expect(await voll()).toBeCloseTo(2880 / 3000 / 1.04, 2);
   await expect(page.getByText(/Der orange Strich ist dein Wunsch/)).toBeVisible();
   await reiter(page, 'Aktuell');
   await page.getByRole('button', { name: /^Wunsch und Annahmen/ }).click();

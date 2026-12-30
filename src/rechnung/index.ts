@@ -128,6 +128,7 @@ function ergebnis(plan: Plan, a: Auftrag, r: Lauf, mitRechenweg: boolean): Ergeb
   const e: Ergebnis = {
     alterHeute: r.alterHeute,
     vollAlter,
+    vollJahr: voll.jahr,
     preisindex: preis,
     nettoImMonat: netto,
     bruttoImMonat: summe('brutto'),

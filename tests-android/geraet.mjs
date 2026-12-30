@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { _android } from 'playwright-core';
 
 const APK = process.argv[2];
-const PAKET = 'dev.broesamle.rentspannt';
+const PAKET = 'rentspannt.pbfman.de';
 const PIN = '1234';
 const bilder = 'test-results/android';
 mkdirSync(bilder, { recursive: true });

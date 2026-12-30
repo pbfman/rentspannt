@@ -10,7 +10,7 @@ import { useApp, useErgebnisse } from '../zustand';
 function useKaufkraftText(betrag: number | undefined): [string, string, string] {
   const { plan } = useApp();
   const e = useErgebnisse()('aktuell');
-  const jahr = e.jahre.find(j => j.preisindex === e.preisindex)?.jahr;
+  const jahr = e.vollJahr;
   const netto = betrag ?? e.nettoImMonat;
   return [
     'In heutiger Kaufkraft',

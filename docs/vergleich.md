@@ -1,10 +1,10 @@
 # Vergleich mit anderen Rechnern
 
-Stand 30. Dezember 2026. Neben eigenen Tests wird die Rechnung mit einer zweiten, unabhängigen Fassung und mit anderen Rechnern verglichen.
+Stand 31. Dezember 2026. Neben eigenen Tests wird die Rechnung mit einer zweiten, unabhängigen Fassung und mit anderen Rechnern verglichen.
 
 ## Zweite, unabhängige Rechnung
 
-`tests/zweitrechnung.ts` rechnet Monat für Monat und ist aus Gesetz und [Rechenregeln](rechnung.md) neu geschrieben, ohne Rechenkern und ohne `src/rechnung`. 1.000 zufällige Pläne laufen an drei verschiedenen Tagen gegen die App. Jeder zweite hat Ereignisse und ein schwieriges Entnahme-Szenario mit Einmalentnahme, Barreserve, Crash, schwachen Jahren oder Leitplanken.
+`tests/zweitrechnung.ts` rechnet Monat für Monat und ist aus Gesetz und [Rechenregeln](rechnung.md) neu geschrieben, ohne Rechenkern und ohne `src/rechnung`. 1.000 zufällige Pläne laufen an vier verschiedenen Tagen gegen die App. Jeder zweite hat Ereignisse und ein schwieriges Entnahme-Szenario mit Einmalentnahme, Barreserve, Crash, schwachen Jahren oder Leitplanken.
 
 | Verglichen | Erlaubt | Erklärung |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Stand 30. Dezember 2026. Neben eigenen Tests wird die Rechnung mit einer zweiten
 | Netto zusammen im angezeigten Jahr | 1,2 %, mit schwierigem Szenario 2,5 % | größter Unterschied in dem Jahr, in dem im Depot der alte Bestand aufgebraucht ist |
 | Netto über die ganze Rentenzeit | 1 % | – |
 
-Der Vergleich hat Fehler der App gezeigt, alle sind behoben. Die wichtigsten: Bei einer Rente vor 67 fehlten die Beitragsjahre erst nach und nach statt ab dem ersten Jahr. Eine Barreserve blieb am Ende liegen, statt mitzuzählen. Das Entnahme-Szenario galt schon ab dem 1. Januar statt ab dem Beginn. Ein Crash gleich zu Beginn der Entnahme blieb bei im Dezember Geborenen aus. Bei 12.000 weiteren zufälligen Plänen lag der größte Unterschied beim Netto über die ganze Rentenzeit bei 0,9 %.
+Der Vergleich hat Fehler der App gezeigt, alle sind behoben. Die wichtigsten: Bei einer Rente vor 67 fehlten die Beitragsjahre erst nach und nach statt ab dem ersten Jahr. Eine Barreserve blieb am Ende liegen, statt mitzuzählen. Das Entnahme-Szenario galt schon ab dem 1. Januar statt ab dem Beginn. Ein Crash gleich zu Beginn der Entnahme blieb bei im Dezember Geborenen aus. Bei 8.000 weiteren zufälligen Plänen lag der größte Unterschied beim Netto über die ganze Rentenzeit bei 0,9 %, im Mittel waren es 0,02 %.
 
 Dazu kamen Probeläufe mit absichtlich verfälschten Rechenstellen. Was die Tests dabei nicht bemerkten, ist in `tests/genau.test.ts` von Hand nachgerechnet; Reste ohne Wirkung auf die Anzeige sind geblieben.
 
@@ -28,15 +28,15 @@ Die Werte sind als feste Tests gespeichert (`tests/vergleich-finanzfluss.test.ts
 
 ## Vorsorgeplan 1.6.0 (Original)
 
-Gesamtrechnung ohne betriebliche Altersvorsorge, höchstes Netto bei „Depot mit 95 aufgebraucht“. Grenze 1 %.
+Gesamtrechnung ohne betriebliche Altersvorsorge, höchstes Netto bei „Depot mit 95 aufgebraucht“, in Preisen von 2026 wie im Original. Grenze 1 %.
 
 | Jahrgang | Brutto im Jahr | Original | Rentspannt | Abweichung |
 | --- | --- | --- | --- | --- |
-| 1997 | 40.000 € | 3.706,05 € | 3.699,15 € | 0,19 % |
-| 2000 | 30.000 € | 1.708,50 € | 1.705,25 € | 0,19 % |
-| 1985 | 55.000 € | 3.379,88 € | 3.373,23 € | 0,20 % |
-| 1975 | 90.000 € | 4.665,53 € | 4.655,20 € | 0,22 % |
-| 1970 | 45.000 € | 1.456,54 € | 1.454,51 € | 0,14 % |
+| 1997 | 40.000 € | 3.706,05 € | 3.699,68 € | 0,17 % |
+| 2000 | 30.000 € | 1.708,50 € | 1.705,65 € | 0,17 % |
+| 1985 | 55.000 € | 3.379,88 € | 3.373,78 € | 0,18 % |
+| 1975 | 90.000 € | 4.665,53 € | 4.656,15 € | 0,20 % |
+| 1970 | 45.000 € | 1.456,54 € | 1.454,95 € | 0,11 % |
 
 ## Finanzfluss
 

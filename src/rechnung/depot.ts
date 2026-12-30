@@ -276,7 +276,7 @@ export class Depots {
   }
 
   // Monatsrate in Preisen des ersten Jahres, mit der die Jahresschritte genau bis zum Ende reichen:
-  // Barwert aller Verkäufe zu ihren Zeitpunkten, die Rate steigt jedes Jahr mit der Inflation.
+  // Barwert aller Verkäufe zu ihren Zeitpunkten, die Rate steigt mit den Preisen.
   // Eine Barreserve (in Monatsraten) bringt keinen Zins und deckt ohne Verlustjahre die letzten Raten.
   // wert: Guthaben am Tag des Beginns, wuchs: Wachstum vom Jahresanfang bis dahin, mit derselben Rendite wie danach
   private rateBisEnde(wert: number, wuchs: number, rendite: number, jahr: number, ab: number, reserveMonate: number) {
@@ -289,7 +289,7 @@ export class Depots {
       if (!m) continue;
       const t = verkaufsZeitpunkt(ab, j, r.start);
       const zeit = j === jahr ? t * rest0 : rest0 + j - jahr - 1 + t;
-      const betrag = m * Math.pow(1 + r.A.inflation, j - jahr);
+      const betrag = (m * r.preis(j)) / r.preis(jahr);
       const gedeckt = Math.min(betrag, reserve);
       reserve -= gedeckt;
       barwert += (betrag - gedeckt) / Math.pow(1 + rendite, zeit);

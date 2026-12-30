@@ -5,7 +5,7 @@ Regeln, Annahmen und Vereinfachungen. Welche Werte man eintragen kann, steht unt
 ## Zeit und Kaufkraft
 
 - **Schritte:** Jahre, aber Beginn und Ende gelten auf den Monat genau. Eine Zahlung beginnt im Monat nach dem Geburtstag. Wer am Ersten geboren ist, beginnt im Geburtsmonat.
-- **Kaufkraft:** Gerechnet wird in späteren Beträgen, gezeigt in heutiger Kaufkraft, umgerechnet je Kalenderjahr. Der Umschalter ändert nur die Anzeige.
+- **Kaufkraft:** Gerechnet wird in späteren Beträgen, gezeigt in heutiger Kaufkraft. Herausgerechnet wird die Inflation vom nächsten Monat bis zur Mitte des Auszahlungsjahres, auf den Monat genau. Weitere Einnahmen steigen im selben Takt. Der Umschalter ändert nur die Anzeige.
 - **Rundung:** Monatsbeträge erscheinen auf 10 €, Kapital auf 1.000 €. Der Rechenweg zeigt Cent.
 - **„Alles läuft“** ist das erste volle Kalenderjahr nach dem letzten Beginn und nach dem Arbeitsende. Aus diesem Jahr stammt das große Ergebnis.
 - **Monatsbetrag** = Jahresbetrag ÷ Monate mit Zahlung.

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const APK = process.argv[2];
-const PAKET = 'dev.broesamle.rentspannt';
+const PAKET = 'rentspannt.pbfman.de';
 const bilder = 'test-results/android';
 mkdirSync(bilder, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 5e7, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -61,14 +61,21 @@ adb('logcat', '-c');
 ok('ist nicht zum Untersuchen freigegeben', !/DEBUGGABLE/.test(adb('shell', 'dumpsys', 'package', PAKET)));
 starte();
 ok('startet', await wartenAuf(/Mit Beispieldaten ansehen/));
-ok('Beispiel lässt sich öffnen', (await tippe('Mit Beispieldaten ansehen')) && (await wartenAuf(/2\.850/)), '2.850 €');
+// Der Betrag hängt vom heutigen Datum ab, deshalb merkt sich der Test den ersten, der erscheint
+const betrag = /\d\.\d{3} €/;
+ok(
+  'Beispiel lässt sich öffnen',
+  (await tippe('Mit Beispieldaten ansehen')) && (await wartenAuf(/Woher das Geld kommt/)),
+);
+const vorher = betrag.exec(letzter)?.[0] ?? 'kein Betrag';
+ok('rechnet', betrag.test(vorher), vorher);
 await warte(2500);
 adb('shell', 'am', 'force-stop', PAKET);
 await warte(1000);
 starte();
 ok(
   'Zahlen liegen nach dem Neustart noch im verschlüsselten Speicher',
-  (await wartenAuf(/2\.850/)) && !/Mit Beispieldaten ansehen/.test(letzter),
+  (await wartenAuf(/Woher das Geld kommt/)) && letzter.includes(vorher) && !/Mit Beispieldaten ansehen/.test(letzter),
 );
 // Testfassungen schreiben jeden Aufruf mit, auch den Schlüssel der Datenbank. In der Verkaufsfassung darf davon nichts auftauchen.
 const protokoll = adb('logcat', '-d');

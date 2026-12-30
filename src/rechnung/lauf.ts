@@ -106,7 +106,7 @@ export class Rahmen {
   readonly heute: { jahr: number; monat: number; tag: number };
   readonly start: number; // ab dem Monat nach heute wird gerechnet
   readonly startJahr: number;
-  readonly basisJahr: number; // Preise dieses Jahres sind „heutige Kaufkraft“
+  readonly basisJahr: number; // das Jahr von heute, ab dem Gehalt und Beiträge jährlich steigen
   readonly geburtsjahr: number;
   readonly alterHeute: number;
   readonly hinweise: string[] = [];
@@ -134,7 +134,11 @@ export class Rahmen {
   ab = (alter: number) => beginnMonat(this.ich.geburtsdatum, alter);
   // Monate eines Jahres zwischen „von“ und „bis“, nie in der Vergangenheit
   monate = (jahr: number, von: number, bis: number) => this.K.monthsIn(jahr, Math.max(von, this.start), bis);
-  preis = (jahr: number) => Math.pow(1 + this.A.inflation, jahr - this.basisJahr);
+  // Jahre vom Beginn der Rechnung bis zur Mitte der Monate, die in diesem Jahr noch kommen. Auf den Monat genau, damit an Neujahr
+  // nicht ein ganzes Jahr Inflation auf einmal wegfällt.
+  abstand = (jahr: number) => ((Math.max(jahr * 12, this.start) + (jahr + 1) * 12) / 2 - this.start) / 12;
+  // Preisniveau gegenüber heute. Geteilt durch diese Zahl steht ein späterer Betrag in heutiger Kaufkraft.
+  preis = (jahr: number) => Math.pow(1 + this.A.inflation, this.abstand(jahr));
   D = (id: string) => this.detail.get(id)!;
 
   // Der letzte eingetragene Stand und wie viele Monate er alt ist
