@@ -32,8 +32,8 @@ export function laufe(a: Auftrag): Lauf {
   const rente = grv ? rentenbeginn(r, grv) : null;
   const grvAb = rente ? r.ab(rente.ab) : Infinity;
   // Das AVD zahlt frühestens mit 65 aus, früher nur zusammen mit der gesetzlichen Rente (§ 1 Abs. 1 Nr. 2 AltZertG)
-  const avdAlter = (beginn: number) =>
-    Math.max(beginn, r.alterHeute, Math.min(K.AVD.payMin, rente?.ab ?? K.AVD.payMin));
+  const avdAlter = (beginn: number, mindestens = r.alterHeute) =>
+    Math.max(beginn, mindestens, Math.min(K.AVD.payMin, rente?.ab ?? K.AVD.payMin));
   if (eigenesAvd && avdAlter(eigenesAvd.beginn) > Math.max(eigenesAvd.beginn, r.alterHeute))
     r.hinweise.push(
       `Das Altersvorsorgedepot zahlt frühestens ab ${altersText(avdAlter(eigenesAvd.beginn))} aus. So ist es gerechnet.`,
@@ -45,8 +45,16 @@ export function laufe(a: Auftrag): Lauf {
   };
   const ersterBeginn = a.vorsorgen.length ? Math.min(...a.vorsorgen.map(beginn)) : r.ab(67);
   const arbeitEnde = ich.arbeitBis != null ? r.ab(ich.arbeitBis) : Number.isFinite(grvAb) ? grvAb : ersterBeginn;
-  // Beiträge zählen beim Hochrechnen eines älteren Stands nur, wenn heute noch welche fließen
-  const fristen: Fristen = { beginn, arbeitEnde, spart: bis => Math.min(bis, arbeitEnde) > start };
+  // Bis wann eingezahlt wurde, zählt beim Hochrechnen eines älteren Stands. Das kann in der Vergangenheit liegen.
+  const echterBeginn = (v: Vorsorge) => {
+    if (v.art === 'gesetzlich') return grvAb;
+    if (v.art === 'avd') return r.ab(avdAlter(v.beginn, 0));
+    return r.ab(v.art === 'depot' ? (E.ab ?? v.beginn) : v.beginn);
+  };
+  const arbeitBisher =
+    ich.arbeitBis == null && !Number.isFinite(grvAb) ? Math.min(...a.vorsorgen.map(echterBeginn)) : arbeitEnde;
+  const eingezahltBis = (v: Vorsorge) => Math.min(echterBeginn(v), arbeitBisher);
+  const fristen: Fristen = { beginn, arbeitEnde, eingezahltBis };
 
   // ── Töpfe ──
   const uebertragen = riester.filter(v => v.verwendung === 'uebertragen');
@@ -57,7 +65,7 @@ export function laufe(a: Auftrag): Lauf {
     riester.filter(v => v.verwendung !== 'uebertragen'),
     fristen,
   );
-  const depots = new Depots(r, nach<Depot>('depot'), { beginn, arbeitEnde });
+  const depots = new Depots(r, nach<Depot>('depot'), { beginn, arbeitEnde, eingezahltBis });
 
   // ── Wie weit gerechnet wird und ab wann alles läuft ──
   const planBis = avd?.p.auszahlung === 'plan' ? avd.p.planBis : 0;

@@ -1,7 +1,7 @@
 // Depots: sparen, im Alter entnehmen, Steuer auf Gewinne. Mehrere Depots werden zusammen versteuert.
 import type { Depot, Entnahme } from '../daten/modell';
 import { wertFuer } from '../gesetz';
-import { hochgerechnet, P, rateErhalten } from './finanz';
+import { P, rateErhalten } from './finanz';
 import type { Depot as Bestand, Steuerprofil } from './kern';
 import type { EntnahmeLauf, Jahreslage, Rahmen } from './lauf';
 
@@ -77,16 +77,15 @@ export class Depots {
   constructor(
     private readonly r: Rahmen,
     liste: Depot[],
-    f: { beginn: (v: Depot) => number; arbeitEnde: number },
+    f: { beginn: (v: Depot) => number; arbeitEnde: number; eingezahltBis: (v: Depot) => number },
   ) {
     this.E = r.a.entnahme;
     this.bis = r.ab(Math.max(this.E.bis, r.alterHeute + 1));
     this.depots = liste.map(p => {
       const ab = f.beginn(p);
       const sparBis = Math.min(p.sparBis != null ? r.ab(p.sparBis) : f.arbeitEnde, ab);
-      const rate = sparBis > r.start ? p.sparrate : 0;
-      const monate = r.standAlter(p);
-      const stand = hochgerechnet(r.stand(p), rate, P(p.rendite) - P(p.kosten), monate);
+      const bisher = Math.min(f.eingezahltBis(p), p.sparBis != null ? r.ab(p.sparBis) : Infinity);
+      const { stand, eingezahlt } = r.standHeute(p, p.sparrate, P(p.rendite) - P(p.kosten), bisher);
       const wert = stand + p.einmalig;
       Object.assign(r.D(p.id), { stand0: wert, standJetzt: stand });
       const bestand = r.K.makeDepot({
@@ -102,7 +101,7 @@ export class Depots {
           },
         ],
         startValue: wert,
-        startCost: Math.min(wert, p.einstand + rate * monate + p.einmalig),
+        startCost: Math.min(wert, p.einstand + eingezahlt + p.einmalig),
         startYear: r.startJahr,
       });
       return {

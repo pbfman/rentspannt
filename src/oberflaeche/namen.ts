@@ -1,5 +1,6 @@
 import type { Entnahme, Ereignis, Plan, Simulation, Vorsorge } from '../daten/modell';
 import { eur, jm, nf } from './format';
+import { alterAm } from '../rechnung';
 import { KURZ, LANG } from './felder';
 
 export const beitragVon = (v: Vorsorge) =>
@@ -31,6 +32,16 @@ export function ereignisText(e: Ereignis, vertraege: Vorsorge[]): string {
         : e.art === 'einmalzahlung'
           ? `${v}: einmal ${eur(e.wert)} mit ${e.ab}`
           : `${v} ruht ab ${e.ab}`;
+}
+
+// Eingeschaltete Ereignisse, deren Alter erreicht ist. Im laufenden Jahr zählen sie noch, danach nicht mehr. Beides soll niemanden
+// überraschen: Wer Gehalt oder Stand schon angepasst hat, zählt sonst doppelt, wer es vergisst, verliert die Änderung.
+export function erreichteEreignisse(plan: Plan, heute: string): { text: string; vorbei: boolean }[] {
+  const alter = alterAm(plan.ich.geburtsdatum, heute);
+  const diesesJahr = Number(heute.slice(0, 4)) - Number(plan.ich.geburtsdatum.slice(0, 4));
+  return plan.ich.ereignisse
+    .filter(e => e.an && e.ab <= diesesJahr)
+    .map(e => ({ text: ereignisText(e, plan.vorsorgen), vorbei: e.ab < alter }));
 }
 
 export function simName(plan: Plan, s: Simulation): string {

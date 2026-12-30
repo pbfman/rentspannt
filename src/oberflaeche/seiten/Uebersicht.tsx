@@ -5,7 +5,7 @@ import { Abschnitt, InfoKnopf, Mehr } from '../bausteine/Basis';
 import { Diagramm, Legende } from '../bausteine/Diagramm';
 import { FARBE, KURZ, LANG } from '../felder';
 import { e10, e1k, eur, jm, r10 } from '../format';
-import { entnahmeName } from '../namen';
+import { entnahmeName, erreichteEreignisse } from '../namen';
 import { useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
 import { useGeschaetzt } from './Geschaetzt';
 import { Balken, Saeulen } from './Balken';
@@ -44,7 +44,7 @@ function phasen(e: Ergebnis) {
 }
 
 export function useUebersicht() {
-  const { plan, ui, zeige } = useApp();
+  const { plan, heute, ui, zeige } = useApp();
   const ergebnis = useErgebnisse();
   const kk = useKk();
   const e = ergebnis('aktuell');
@@ -140,6 +140,19 @@ export function useUebersicht() {
               </span>
             </button>
           )}
+          {erreichteEreignisse(plan, heute).map((x, i) => (
+            <button type="button" className="lk" key={i} onClick={() => gehe('annahmen')}>
+              <span>
+                {x.text} {x.vorbei ? 'zählt nicht mehr mit' : 'gilt jetzt'}
+                <br />
+                <span className="s">
+                  {x.vorbei
+                    ? 'Das Alter ist vorbei. Pass Gehalt, Beiträge oder Stand an und lösch dann das Ereignis.'
+                    : 'Steckt es schon in deinen Angaben? Dann schalte es aus, sonst zählt es doppelt.'}
+                </span>
+              </span>
+            </button>
+          ))}
           {e.entnahme && <SzenarioWahl id="szov" />}
           {e.hinweise.map(h => (
             <p className="s" key={h}>

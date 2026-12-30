@@ -2,7 +2,7 @@
 import { planBisZu, type Avd, type Riester } from '../daten/modell';
 import { wertFuer } from '../gesetz';
 import { ertragsanteil } from './annahmen';
-import { hochgerechnet, P } from './finanz';
+import { P } from './finanz';
 import type { Avd as Topf } from './kern';
 import type { Jahreslage, Rahmen } from './lauf';
 import { faktorFuer, riesterStand, type Fristen } from './vertraege';
@@ -80,8 +80,7 @@ export class Altersvorsorgedepot {
     let stand = 0;
     if (eigenes) {
       const zulage = K.zulageGrund(Math.min(p.beitrag * 12, K.AVD.fMax), K.AVD) / 12;
-      const beitrag = f.spart(this.ab) ? p.beitrag + zulage : 0;
-      stand = hochgerechnet(r.stand(p), beitrag, P(p.rendite) - P(p.kosten), r.standAlter(p));
+      stand = r.standHeute(p, p.beitrag + zulage, P(p.rendite) - P(p.kosten), f.eingezahltBis(p), START).stand;
       r.D(p.id).standJetzt = stand;
     }
     for (const v of uebertragen) stand += Math.max(0, riesterStand(r, v, f) - v.wechselkosten);

@@ -135,3 +135,22 @@ test('Wird der Vertrag gelöscht, verschwinden seine Ereignisse, „Rückgängig
   await page.getByRole('button', { name: 'Rückgängig' }).click();
   await expect(page.locator('.ka.ev')).toHaveCount(2);
 });
+
+test('Ist das Alter erreicht, fragt die Übersicht nach, ob das Ereignis schon in den Angaben steckt', async ({
+  page,
+}) => {
+  // Das Beispiel ist am 14. März 1992 geboren, also 34
+  await beispiel(page);
+  await zuAnnahmen(page);
+  await neu(page, 'gehalt');
+  const alter = page.getByLabel(/^Gehaltssprung.*Ab Alter$/);
+  await alter.fill('34');
+  await alter.press('Enter');
+  await reiter(page, 'Übersicht');
+  const hinweis = page.getByRole('button', { name: /^Gehalt .* ab 34 gilt jetzt/ });
+  await expect(hinweis).toContainText('sonst zählt es doppelt');
+  await hinweis.click();
+  await page.getByRole('switch', { name: 'Gehaltssprung mitrechnen' }).click();
+  await reiter(page, 'Übersicht');
+  await expect(hinweis).toHaveCount(0);
+});
