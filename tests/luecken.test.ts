@@ -12,6 +12,7 @@ import {
   neuesRiester,
   type Plan,
 } from '../src/daten/modell';
+import { planAus } from '../src/daten/angleichen';
 import { antworten } from '../src/oberflaeche/assistent';
 import { nettoHeute, nettoKostenBav, rechne, spanne } from '../src/rechnung';
 import { auszahlwege, ausVertrag } from '../src/rechnung/entscheidung';
@@ -124,20 +125,6 @@ describe('Wann alles läuft und bis wann gearbeitet wird', () => {
   it('ohne gesetzliche Rente endet die Arbeit mit der ersten Auszahlung', () => {
     const e = r(planMit({ ich: ich(), vorsorgen: [neuesDepot({ id: 'd', beginn: 60 }), neuesAvd({ id: 'a' })] }));
     expect(e.arbeitBis).toBe(60);
-  });
-  it('wer nicht mehr arbeitet, zahlt auch rückwirkend nichts mehr ein', () => {
-    const alt = [{ betrag: 10000, am: '2025-12-27' }];
-    const p = (t: object) =>
-      r(
-        planMit({
-          ich: neuesIch({ geburtsdatum: '1962-01-10', arbeitBis: null, ...t }),
-          vorsorgen: [
-            neueBetriebliche({ id: 'b', eigen: 100, zuschuss: 20, beginn: 67, staende: alt, gesamtrendite: 1 }),
-          ],
-        }),
-      ).posten[0]!.standJetzt;
-    expect(p({ arbeitBis: 64 })).toBeCloseTo(10000, 6); // 1 % Rendite, 1 % Kosten, keine Beiträge
-    expect(p({})).toBeCloseTo(10000 + 12 * 120, 6);
   });
 });
 
@@ -407,5 +394,118 @@ describe('Rechenweg nennt Annahmen richtig', () => {
   it('die Art der Entnahme steht dabei', () => {
     expect(texte(mit(true), 'd')).toContain('aufgebraucht mit 95');
     expect(texte(mit(true, 'fest'), 'd')).toContain('fester Betrag von 1.200 €');
+  });
+});
+
+describe('Beiträge seit dem letzten eingetragenen Stand', () => {
+  // Stand vom 27.12.2025, heute ein Jahr später. 6 % Rendite, 1 % Kosten
+  const alt = [{ betrag: 10000, am: '2025-12-27' }];
+  const heute = (v: Plan['vorsorgen'][number], t: object) =>
+    r(planMit({ ich: neuesIch({ geburtsdatum: '1962-01-10', ...t }), vorsorgen: [v] })).posten[0]!.standJetzt;
+  const depot = (t: object = {}) =>
+    neuesDepot({ id: 'd', sparrate: 200, rendite: 6, kosten: 1, beginn: 68, staende: alt, einstand: 10000, ...t });
+  // n Monate eingezahlt, danach nur noch gewachsen
+  const erwartet = (n: number, rate = 200) => 10000 * 1.05 + n * rate * 1.05 ** ((12 - n / 2) / 12);
+
+  it('zählen nur so lange, wie gearbeitet wurde', () => {
+    expect(heute(depot(), { arbeitBis: 67 })).toBeCloseTo(erwartet(12), 6);
+    expect(heute(depot(), { arbeitBis: 64.5 })).toBeCloseTo(erwartet(7), 6); // bis Juli 2026
+    expect(heute(depot(), { arbeitBis: 63 })).toBeCloseTo(erwartet(0), 6);
+  });
+  it('enden mit dem Sparende und mit dem Beginn der Entnahme', () => {
+    expect(heute(depot({ sparBis: 64.5 }), { arbeitBis: 67 })).toBeCloseTo(erwartet(7), 6);
+    expect(heute(depot({ beginn: 64.5 }), { arbeitBis: 67 })).toBeCloseTo(erwartet(7), 6);
+  });
+  it('in der Pause zählt der Beitrag der Pause', () => {
+    const mitPause = heute(depot({ pause: { ab: 64.5, jahre: 3, beitrag: 50 } }), { arbeitBis: 67 });
+    expect(mitPause).toBeCloseTo(erwartet(7) + 5 * 50 * 1.05 ** (2.5 / 12), 0); // gerechnet wird mit der mittleren Dauer
+  });
+  it('gelten ebenso für betriebliche Altersvorsorge, Riester und Altersvorsorgedepot', () => {
+    const gemeinsam = { id: 'x', kosten: 1, beginn: 68, staende: alt };
+    const t = { arbeitBis: 64.5 };
+    expect(
+      heute(neueBetriebliche({ ...gemeinsam, gesamtrendite: 6, eigen: 150, zuschuss: 50, dynamik: 0 }), t),
+    ).toBeCloseTo(erwartet(7), 6);
+    expect(
+      heute(neuesRiester({ ...gemeinsam, rendite: 6, beitrag: 180, zulageImJahr: 240, verwendung: 'behalten' }), t),
+    ).toBeCloseTo(erwartet(7), 6);
+  });
+  it('im Altersvorsorgedepot mit Zulage, aber nie für die Zeit vor 2027', () => {
+    const avd = (am: string, tag: string) =>
+      rechne(
+        planMit({
+          ich: neuesIch({ geburtsdatum: '1962-01-10', arbeitBis: 70 }),
+          vorsorgen: [
+            neuesAvd({ id: 'a', rendite: 6, kosten: 1, beitrag: 100, beginn: 70, staende: [{ betrag: 10000, am }] }),
+          ],
+        }),
+        'aktuell',
+        1,
+        tag,
+      ).posten[0]!.standJetzt;
+    const rate = 100 + (180 + 210) / 12; // 50 % auf die ersten 360 €, 25 % auf den Rest
+    expect(avd('2027-12-27', '2028-12-27')).toBeCloseTo(erwartet(12, rate), 6);
+    expect(avd('2025-12-27', '2026-12-27')).toBeCloseTo(erwartet(0), 6);
+  });
+  it('wer schon lange in Rente ist, hat nichts nachgezahlt', () =>
+    expect(heute(depot({ beginn: 60 }), { geburtsdatum: '1950-06-10' })).toBeCloseTo(erwartet(0), 6));
+  it('beim Beginn der Entnahme fällt nicht das Gesparte der letzten Jahre weg', () => {
+    const p = planMit({ ich: neuesIch({ geburtsdatum: '1962-01-10' }), vorsorgen: [depot({ beginn: 65 })] });
+    const am = (tag: string) => rechne(p, 'aktuell', 1, tag).posten[0]!.standJetzt;
+    // Die Entnahme beginnt im Februar 2027
+    expect(Math.abs(am('2027-01-31') - am('2026-12-31'))).toBeLessThan(400);
+    expect(Math.abs(am('2027-02-28') - am('2027-01-31'))).toBeLessThan(400);
+  });
+});
+
+describe('Beginn mitten im Jahr', () => {
+  it('verkauft wird in der Mitte der Monate, die noch kommen', () => {
+    // Beginn im Oktober 2030, drei Raten in diesem Jahr. 20 % Rendite, damit der Zeitpunkt auffällt, kein Gewinn, also keine Steuer
+    const plan = (tag: string) =>
+      planMit({
+        ich: neuesIch({ geburtsdatum: '1963-09-10', arbeitBis: 60, inflation: 0, status: 'ohne' }),
+        vorsorgen: [
+          neuesDepot({
+            id: 'd',
+            sparrate: 0,
+            rendite: 20,
+            kosten: 0,
+            beginn: 67,
+            freistellung: 1000,
+            staende: [{ betrag: 100000, am: tag }],
+            einstand: 100000,
+          }),
+        ],
+        entnahmen: [neueEntnahme(1, { art: 'fest', betrag: 5000 })],
+      });
+    const ende = (tag: string) =>
+      rechne(plan(tag), 'aktuell', 1, tag).jahre.find(j => j.jahr === 2030)!.posten[0]!.stand;
+    // Von Januar 2030 an: neun Monate Wachstum, dann drei Raten mit im Mittel anderthalb Monaten bis Silvester
+    const vonHand = (monateBisher: number) => {
+      let k = 100000 * 1.2 ** (monateBisher / 12);
+      for (let m = 0; m < 3; m++) k = (k - 2500) * 1.2 ** (1 / 12) - 2500; // Rate zur Monatsmitte
+      return k;
+    };
+    expect(Math.abs(ende('2029-12-31') / vonHand(9) - 1)).toBeLessThan(0.004);
+    expect(Math.abs(ende('2030-06-30') / vonHand(3) - 1)).toBeLessThan(0.004);
+  });
+});
+
+describe('Reste beim Laden und Vorschlagen', () => {
+  it('ein Ereignis findet seinen Vertrag wieder, auch wenn dessen Kennung ersetzt wird', () => {
+    const p = planMit({
+      ich: ich({ ereignisse: [{ id: 'e', art: 'sparrate', ab: 50, wert: 500, an: true, vorsorge: 'constructor' }] }),
+      vorsorgen: [neuesDepot({ id: 'constructor' })],
+    });
+    const neu = planAus(JSON.parse(JSON.stringify(p)));
+    expect(neu.vorsorgen[0]!.id).not.toBe('constructor');
+    expect(neu.ich.ereignisse[0]!.vorsorge).toBe(neu.vorsorgen[0]!.id);
+  });
+  it('„weniger reicht auch“ nennt eine Sparrate in vollen 10 €', () => {
+    const p = planMit({ ich: ich({ wunsch: 1500 }) });
+    const v = vorschlaege(p, 1, HEUTE).find(x => x.id === 'weniger')!;
+    const rate = (Object.values(v.aenderung.vorsorgen)[0] as { sparrate: number }).sparrate;
+    expect(rate % 10).toBe(0);
+    expect(rate).toBeLessThan(300);
   });
 });

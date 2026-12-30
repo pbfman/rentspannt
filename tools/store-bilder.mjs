@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { aufTag } from './fester-tag.mjs';
 import { liefere } from './server.mjs';
 
 const ZIEL = 'play-store';
@@ -77,6 +78,7 @@ try {
     });
     const p = await c.newPage();
     p.setDefaultTimeout(20_000);
+    await aufTag(p);
     if (port !== PORT) await p.addInitScript(() => localStorage.setItem('rentspannt-sperre', 'aus'));
     await p.goto(U.replace(PORT, port));
     await p.getByRole('button', { name: 'Mit Beispieldaten ansehen' }).click();

@@ -1,6 +1,6 @@
 // Womit gerechnet wird: der Rechenkern mit den gültigen Gesetzeswerten und den Annahmen einer Person
 import type { Betrieblich, Ich } from '../daten/modell';
-import { gueltigeWerte, uebertrage, wertFuer, type Wahl, type Wert } from '../gesetz';
+import { gueltigeWerte, jeJahr, uebertrage, wertFuer, type Wahl, type Wert } from '../gesetz';
 import { P } from './finanz';
 import { neuerKern, type Kern, type Tarifjahr } from './kern';
 import { grenzen, type Grenzen, type Reform } from './rente';
@@ -10,6 +10,7 @@ export interface Grundlage {
   A: Record<string, unknown> & { inflation: number };
   werte: Map<string, Wert>;
   amtlich: Map<string, Wert>;
+  stelleEin: (jahr: number) => void; // Werte des Kerns auf dieses Jahr
 }
 
 export const LETZTES_JAHR = 2140;
@@ -38,12 +39,19 @@ export function weltAufbauen(ich: Ich, wahl: Wahl, originalRenten = false): Grun
   }
   A.basiszins = wertFuer(werte, 'basiszins', 9999);
   // Was wirklich galt, auch wenn jemand einen Wert abgelehnt hat: Mit diesem Rentenwert ist der Rentenbrief geschrieben
-  return { K, A, werte, amtlich: wahl.abgelehnt.length ? gueltigeWerte({ ...wahl, abgelehnt: [] }) : werte };
+  return {
+    K,
+    A,
+    werte,
+    amtlich: wahl.abgelehnt.length ? gueltigeWerte({ ...wahl, abgelehnt: [] }) : werte,
+    stelleEin: jeJahr(K, werte),
+  };
 }
 
 // Gesetzeswerte eines Jahres. Beschlossene Beitragssätze gelten genau; erst danach steigen Zusatzbeitrag und Pflege
 // jedes Jahr ein wenig, mit den Annahmen von Vorsorgeplan (0,03 und 0,02 Punkte).
-export function jahreswerte({ K, A, werte }: Pick<Grundlage, 'K' | 'A' | 'werte'>, jahr: number): Tarifjahr {
+export function jahreswerte({ K, A, werte, stelleEin }: Omit<Grundlage, 'amtlich'>, jahr: number): Tarifjahr {
+  stelleEin(jahr);
   const L = K.lawYear(jahr, A);
   const seit = (id: string) => {
     let l = 0;

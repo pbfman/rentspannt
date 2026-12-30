@@ -30,8 +30,9 @@ export interface BesteAufteilung {
 
 // Netto vom Gehalt heute, im Monatsmittel eines Jahres
 export function nettoHeute(ich: Ich, plan: Pick<Plan, 'gesetz'>, bavEigen: number, jahr: number): number {
-  const { K, A, werte } = weltAufbauen(ich, plan.gesetz);
-  const L = jahreswerte({ K, A, werte }, jahr);
+  const welt = weltAufbauen(ich, plan.gesetz);
+  const { K, werte } = welt;
+  const L = jahreswerte(welt, jahr);
   const voll = ich.brutto * ich.gehaelter;
   // Entgeltumwandlung: bis 4 % der Beitragsgrenze ohne Sozialabgaben, bis 8 % ohne Steuer
   const eigen = Math.min(voll, bavEigen * 12);

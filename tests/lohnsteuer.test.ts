@@ -10,8 +10,9 @@ import { jahreswerte, weltAufbauen } from '../src/rechnung/annahmen';
 describe('Lohnsteuer 2026 laut Finanzministerium', () => {
   it.each(B.faelle)('Steuerklasse %i, %i Kinder, %i € im Jahr', (klasse, kinder, brutto, lst, soli) => {
     const ich = neuesIch({ steuerklasse: klasse!, kinder: kinder!, brutto: brutto! / 12 });
-    const { K, A, werte } = weltAufbauen(ich, KEINE_WAHL);
-    const L = jahreswerte({ K, A, werte }, 2026);
+    const welt = weltAufbauen(ich, KEINE_WAHL);
+    const { K, werte } = welt;
+    const L = jahreswerte(welt, 2026);
     const s = sozialabgaben(K, L, ich, werte, brutto!);
     expect(Math.abs(lohnsteuer(K, L, ich, werte, brutto!, s.pauschale) - lst! - soli!)).toBeLessThan(2); // € im Jahr: Das Ministerium rundet Zwischenschritte auf volle Euro, bei Klasse 3, 5 und 6 doppelt
   });

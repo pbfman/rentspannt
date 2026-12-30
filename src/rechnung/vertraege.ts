@@ -1,13 +1,13 @@
 // Verträge, die eine lebenslange Rente oder einen Einmalbetrag zahlen: betriebliche Altersvorsorge und Riester
-import type { Betrieblich, Riester } from '../daten/modell';
+import type { Betrieblich, Riester, Vorsorge } from '../daten/modell';
 import { vertragsrendite } from './annahmen';
-import { hochgerechnet, P } from './finanz';
+import { P } from './finanz';
 import type { Jahreslage, Rahmen } from './lauf';
 
 // Beginn je Vorsorge in Monaten, und ob bis dahin heute noch eingezahlt wird
 export interface Fristen {
   beginn: (v: Betrieblich | Riester) => number;
-  spart: (bis: number) => boolean;
+  eingezahltBis: (v: Vorsorge) => number; // Monat, ab dem keine Beiträge mehr fließen, auch wenn er schon vorbei ist
   arbeitEnde: number;
 }
 
@@ -31,8 +31,7 @@ export class BetrieblicheVertraege {
     private readonly f: Fristen,
   ) {
     this.vertraege = liste.map(p => {
-      const beitrag = f.spart(f.beginn(p)) ? p.eigen + p.zuschuss : 0;
-      const stand = hochgerechnet(r.stand(p), beitrag, vertragsrendite(p) / 100, r.standAlter(p));
+      const { stand } = r.standHeute(p, p.eigen + p.zuschuss, vertragsrendite(p) / 100, f.eingezahltBis(p));
       Object.assign(r.D(p.id), { stand0: stand, standJetzt: stand });
       return { p, ab: f.beginn(p), stand, gezahlt: stand, rente: 0, umgewandelt: false };
     });
@@ -113,8 +112,8 @@ export class BetrieblicheVertraege {
 }
 
 export const riesterStand = (r: Rahmen, p: Riester, f: Fristen) => {
-  const beitrag = p.verwendung === 'behalten' && f.spart(f.beginn(p)) ? p.beitrag + p.zulageImJahr / 12 : 0;
-  return hochgerechnet(r.stand(p), beitrag, P(p.rendite) - P(p.kosten), r.standAlter(p));
+  const bis = p.verwendung === 'behalten' ? f.eingezahltBis(p) : 0;
+  return r.standHeute(p, p.beitrag, P(p.rendite) - P(p.kosten), bis, { zulage: p.zulageImJahr / 12 }).stand;
 };
 
 // Riester-Verträge, die weiterlaufen oder ruhen. Ein übertragener geht im AVD auf.

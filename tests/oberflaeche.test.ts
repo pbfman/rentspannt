@@ -1,11 +1,19 @@
 // Kleine Helfer der Oberfläche: Zahlen lesen und schreiben, Namen, CSV, Anlegen von Simulationen und Szenarien
 import { describe, expect, it } from 'vitest';
 import { beispielPlan } from '../src/daten/beispiel';
-import { leereSimulation, MAX_PLAENE, neueEntnahme, neuerPlan, SIM_IDS, type Simulation } from '../src/daten/modell';
+import {
+  leereSimulation,
+  MAX_PLAENE,
+  neueEntnahme,
+  neuerPlan,
+  neuesIch,
+  SIM_IDS,
+  type Simulation,
+} from '../src/daten/modell';
 import { freieSim, legeEntnahmeAn, legeSimAn, merkeZeig, neuerPosten, platzFuerSim } from '../src/oberflaeche/aktionen';
 import { csv } from '../src/oberflaeche/datei';
 import { dauer, e10, e1k, eur, monatName, nf, pm, tag, zahl } from '../src/oberflaeche/format';
-import { entnahmeName, ereignisText, simName, stilS } from '../src/oberflaeche/namen';
+import { entnahmeName, ereignisText, erreichteEreignisse, simName, stilS } from '../src/oberflaeche/namen';
 import { HEUTE } from './hilfen';
 
 describe('Zahlen lesen, wie Menschen sie tippen', () => {
@@ -93,6 +101,28 @@ describe('Namen von Simulationen', () => {
     expect(text('einmalzahlung', 5000)).toBe('Depot: einmal 5.000 € mit 50');
     expect(text('ruhen', 0)).toBe('Depot ruht ab 50');
   });
+});
+
+describe('Erreichte Ereignisse', () => {
+  // Am 15. Juni 1975 geboren, Teilzeit ab 53: zählt ab Januar 2028 bis zum 54. Geburtstag
+  const am = (heute: string, an = true) =>
+    erreichteEreignisse(
+      neuerPlan({
+        ich: neuesIch({
+          geburtsdatum: '1975-06-15',
+          ereignisse: [{ id: 'e', art: 'arbeitszeit', ab: 53, wert: 60, an }],
+        }),
+      }),
+      heute,
+    );
+  it('melden sich im Jahr, in dem sie gelten, und wenn sie nicht mehr zählen', () => {
+    const text = 'Arbeitszeit 60 % ab 53';
+    expect(am('2027-12-31')).toEqual([]);
+    expect(am('2028-01-01')).toEqual([{ text, vorbei: false }]);
+    expect(am('2029-06-14')).toEqual([{ text, vorbei: false }]);
+    expect(am('2029-06-15')).toEqual([{ text, vorbei: true }]);
+  });
+  it('ausgeschaltete nie', () => expect(am('2029-06-15', false)).toEqual([]));
 });
 
 describe('Namen von Entnahme-Szenarien', () => {
