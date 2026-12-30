@@ -70,6 +70,12 @@ ok(
   'Zahlen liegen nach dem Neustart noch im verschlüsselten Speicher',
   (await wartenAuf(/2\.850/)) && !/Mit Beispieldaten ansehen/.test(letzter),
 );
+// Testfassungen schreiben jeden Aufruf mit, auch den Schlüssel der Datenbank. In der Verkaufsfassung darf davon nichts auftauchen.
+const protokoll = adb('logcat', '-d');
+ok(
+  'schreibt weder Schlüssel noch Angaben ins Systemprotokoll',
+  protokoll.includes(PAKET) && !/passphrase|setEncryptionSecret|sparrate|geburtsdatum/.test(protokoll),
+);
 const absturz = adb('logcat', '-d', '-b', 'crash');
 ok('kein Absturz', !absturz.includes(PAKET), absturz.slice(0, 400));
 adb('uninstall', PAKET);

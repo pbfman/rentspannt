@@ -30,6 +30,10 @@ const ok = (was, bedingung, mehr = '') => {
     process.exitCode = 1;
   }
 };
+const bis = async (f, ms) => {
+  for (const ende = Date.now() + ms; Date.now() < ende; await warte(100)) if (await f()) return true;
+  return false;
+};
 const starte = () => adb('shell', 'am', 'start', '-W', '-n', `${PAKET}/.MainActivity`);
 const stoppe = () => adb('shell', 'am', 'force-stop', PAKET);
 
@@ -101,10 +105,6 @@ await feld.fill('777');
 await feld.press('Enter');
 // Ist die Tastatur noch offen, schließt „Zurück“ zuerst sie (so macht es Android überall). Deshalb erst abwarten, dann einmal drücken.
 const tastatur = () => /mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method'));
-const bis = async (f, ms) => {
-  for (const ende = Date.now() + ms; Date.now() < ende; await warte(250)) if (await f()) return true;
-  return false;
-};
 await warte(1500);
 const warOffen = tastatur();
 ok(
@@ -114,14 +114,26 @@ ok(
 );
 await warte(500);
 const kopf = () => p.locator('#kopf h1').textContent();
+// Nur für das Protokoll: Welches Fenster bekommt den Tastendruck?
+const fokus = () => /FocusedWindows:\s*([^\n]*)/.exec(adb('shell', 'dumpsys', 'input'))?.[1] ?? 'unbekannt';
 const davor = await kopf();
+const fokusDavor = fokus();
 const t0 = Date.now();
 adb('shell', 'input', 'keyevent', 'BACK');
-ok(
-  'Zurück-Taste schließt die Unterseite',
-  await bis(async () => (await kopf()) === 'Aktuell', 8000),
-  `${davor} → ${await kopf()}, ${Date.now() - t0} ms`,
-);
+const zurueck = await bis(async () => (await kopf()) === 'Aktuell', 8000);
+ok('Zurück-Taste schließt die Unterseite', zurueck, `${davor} → ${await kopf()}, ${Date.now() - t0} ms`);
+if (!zurueck) {
+  console.log(`  Fokus vorher ${fokusDavor}, jetzt ${fokus()}, Tastatur ${tastatur() ? 'offen' : 'zu'}`);
+  const wichtig = /ANR in|not responding|ActivityTaskManager|ImeTracker|BackNav/;
+  const zeilen = adb('logcat', '-d', '-t', '4000').split('\n');
+  console.log(
+    zeilen
+      .filter(z => wichtig.test(z))
+      .slice(-60)
+      .join('\n'),
+  );
+  await p.evaluate(() => document.querySelector('.bk')?.click());
+}
 // Unter Last: 25-mal öffnen, Wert ändern und fast sofort „Zurück“, während die App noch rechnet
 const dauer = [];
 let haengt = 0;
