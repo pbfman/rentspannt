@@ -318,7 +318,7 @@ export const INFO: Record<string, [titel: string, einfach: string, experte: stri
   lohnt: [
     'Vertrag oder Depot',
     'Derselbe Nettobetrag fließt einmal in den Vertrag und einmal in ein Depot. Verglichen wird, was im Alter nach allen Abzügen übrig bleibt.',
-    'Mit Zulagen, Steuervorteil, Zuschuss, Kosten und Abzügen im Alter. Beide Wege nutzen deine eingetragenen Renditen. Weil Auszahlungen unterschiedlich verlaufen, zählt der gleich bleibende Monatsbetrag mit demselben Barwert bis 95, abgezinst mit der Rendite des Depots.',
+    'Mit Zulagen, Steuervorteil, Zuschuss, Kosten und Abzügen im Alter. Beide Wege nutzen deine eingetragenen Renditen. Weil Auszahlungen unterschiedlich verlaufen, zählt der gleich bleibende Monatsbetrag mit demselben Barwert bis zum Ende der Entnahme (mindestens bis 95), abgezinst mit der Rendite des Depots.',
   ],
   einnahme: [
     'Weitere Einnahmen',

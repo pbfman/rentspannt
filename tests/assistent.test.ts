@@ -135,6 +135,18 @@ describe('Noch einmal mit den bisherigen Angaben', () => {
     expect(p.vorsorgen.filter(v => v.art === 'avd')).toHaveLength(1);
     expect(p.simulationen[0]!.dazu).toEqual([]);
   });
+  it('eine laufende Pause bleibt, solange sich daran nichts ändert', () => {
+    const alt = plan();
+    alt.ich.status = 'alg';
+    const pause = { ab: 33, jahre: 2, beitrag: 0 };
+    Object.assign(alt.vorsorgen[0]!, { pause, pauseAnteil: 60 });
+    expect(nochmal(alt, { wunsch: 2000 }).vorsorgen[0]).toMatchObject({ pause, pauseAnteil: 60 });
+    expect(nochmal(alt, { pauseJ: 3 }).vorsorgen[0]).toMatchObject({ pause: { ab: 34, jahre: 3 }, pauseAnteil: 80 });
+    expect(nochmal(alt, { status: 'ohne' }).vorsorgen[0]).toMatchObject({
+      pause: { ab: 34, jahre: 2 },
+      pauseAnteil: 0,
+    });
+  });
   it('die geschätzte Rente folgt einem neuen Gehalt, eine eigene nicht', () => {
     const alt = neuerPlan({ vorsorgen: [neueGesetzliche({ rente: 1400, geschaetzt: ['rente'] })] });
     const rente = (w: Werte) => {

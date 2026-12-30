@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { planAus } from '../src/daten/angleichen';
-import { neueBetriebliche } from '../src/daten/modell';
+import { neueBetriebliche, neuesAvd } from '../src/daten/modell';
 import {
   betragAus,
   datumAus,
@@ -102,4 +102,39 @@ describe('Digitale Rentenübersicht, andere Fälle', () => {
     expect(p.vorsorgen).toHaveLength(4);
     expect(p.vorsorgen.find(v => v.name.startsWith('Beitrags'))!.staende.map(s => s.betrag)).toEqual([2837.73, 3000]);
   });
+});
+
+describe('Übernehmen in einen Plan, der schon etwas enthält', () => {
+  it('das AVD gibt es nur einmal, auch unter anderem Namen, und es ersetzt ein nur simuliertes', () => {
+    const p = planMit({
+      vorsorgen: [neuesAvd({ id: 'a', name: 'Mein AVD', staende: [{ betrag: 100, am: '2026-01-01' }] })],
+    });
+    uebernehmeFunde(p, [neuesAvd({ name: 'Anbieter X', staende: [{ betrag: 900, am: '2026-11-30' }] })]);
+    expect(p.vorsorgen).toHaveLength(1);
+    expect(p.vorsorgen[0]).toMatchObject({ id: 'a', name: 'Mein AVD' });
+    expect(p.vorsorgen[0]!.staende.at(-1)).toEqual({ betrag: 900, am: '2026-11-30' });
+    const q = planMit({
+      vorsorgen: [],
+      simulationen: [{ id: 'A', ich: {}, vorsorgen: {}, dazu: [neuesAvd({ id: 's' })] }],
+    });
+    uebernehmeFunde(q, [neuesAvd({ name: 'Anbieter X' })]);
+    expect(q.vorsorgen).toHaveLength(1);
+    expect(q.simulationen[0]!.dazu).toEqual([]);
+  });
+  it('betriebliche Verträge unterscheiden sich am Namen', () => {
+    const p = planMit({ vorsorgen: [neueBetriebliche({ id: 'b', name: 'Kasse A' })] });
+    uebernehmeFunde(p, [neueBetriebliche({ name: 'Kasse A' }), neueBetriebliche({ name: 'Kasse B' })]);
+    expect(p.vorsorgen.map(v => v.name)).toEqual(['Kasse A', 'Kasse B']);
+  });
+  it.each([
+    ['30.06.2025', 1],
+    ['01.07.2025', 2],
+    ['31.10.2025', 2],
+    ['31.12.2025', 2],
+  ])('Rentenauskunft vom %s stammt aus dem %d. Halbjahr', (tag, halbjahr) =>
+    expect(lies(mit({ 'Stichtag Wertangaben': tag }, 3)).posten[0]).toMatchObject({
+      briefJahr: 2025,
+      briefHalbjahr: halbjahr,
+    }),
+  );
 });

@@ -682,6 +682,15 @@ describe('Abgaben und Einmalbeträge im Einzelnen', () => {
       6,
     );
   });
+  it('Riester: Kosten gehen auch in den kommenden Jahren von der Rendite ab', () => {
+    const e = r(
+      planMit({
+        ich: ich(),
+        vorsorgen: [neuesRiester({ id: 'r', rendite: 3, kosten: 1, staende: stand(10000), beginn: 67 })],
+      }),
+    );
+    expect(e.jahre.find(j => j.jahr === 2037)!.posten[0]!.stand).toBeCloseTo(10000 * 1.02 ** 11, 4);
+  });
   it('Riester mit älterem Stand: Kosten gehen von der Rendite ab', () =>
     expect(
       r(

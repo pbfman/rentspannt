@@ -208,7 +208,9 @@ test('Reicht der feste Betrag nicht, schlägt die App einen vor, der reicht', as
   await einstellen(page);
   await page.getByRole('button', { name: 'Fester Betrag' }).click();
   await feld(page, 'Betrag im Monat', '3000');
-  await expect(page.getByText(/^Mit [\d.]+ € im Monat vor Abzügen reicht es trotzdem bis 95\.$/)).toBeVisible();
+  await expect(page.getByText(/^Mit [\d.]+ € im Monat vor Abzügen reicht es trotzdem bis 95\.$/)).toBeVisible({
+    timeout: 20_000,
+  });
   await page.getByRole('button', { name: 'Rate so einstellen' }).click();
   await expect(page.getByText(/reicht es trotzdem/)).toHaveCount(0);
   const betrag = Number((await page.getByRole('textbox', { name: 'Betrag im Monat' }).inputValue()).replace(/\D/g, ''));

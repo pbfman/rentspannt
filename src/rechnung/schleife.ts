@@ -1090,7 +1090,6 @@ export function laufe(a: Auftrag): Lauf {
         s.reserveGefuellt = true;
         s.reserve = Math.min(wert, s.rate * 12 * preis * E.barreserve);
         einmal += s.reserve;
-        wert -= s.reserve;
       }
       // Verfügbar ist der Wert zum Zeitpunkt des Verkaufs und was im selben Jahr zufließt
       // Einmalentnahme und Reserve gehen am ersten Tag der Entnahme heraus, die Raten im Mittel zur Mitte der Zahlungsmonate.

@@ -16,6 +16,7 @@ import { auszahlwege, grenzen, grenzenVon, lohntSich, rechne, spanne, vorschlaeg
 import { auftrag } from '../src/rechnung/auftrag';
 import { jahreswerte, laufe, weltAufbauen } from '../src/rechnung/schleife';
 import { lage } from '../src/daten/welt';
+import { gueltigeWerte, tabelle } from '../src/gesetz';
 import { HEUTE, planMit, stand } from './hilfen';
 
 const r = (p: Plan, e = 1) => rechne(p, 'aktuell', e, HEUTE);
@@ -71,6 +72,8 @@ describe('Kindererziehungszeiten', () => {
   it('geteilt: wer 1,5 von 3 Jahren bekommt, bekommt die Hälfte der restlichen Punkte (§ 56 Abs. 2 SGB VI)', () => {
     expect(p({ erziehungsjahre: 1.5 }, { kinder: 1, alterJuengstes: 1, brutto: 3000 })).toBeCloseTo(12 * 0.0833, 4);
   });
+  it('ohne Kind mit Kindergeld gibt es keine', () =>
+    expect(p({ erziehungsjahre: 3 }, { kinder: 0, alterJuengstes: 1, brutto: 3000 })).toBeCloseTo(0));
   it('höchstens bis zur Beitragsgrenze (Anlage 2b)', () => {
     expect(p({ erziehungsjahre: 3 }, { kinder: 1, alterJuengstes: 1 })).toBeCloseTo(
       (24 * (101400 - 50400)) / 51944 / 12,
@@ -278,6 +281,14 @@ describe('Beitragssätze', () => {
     expect(jahreswerte(w, 2037).zus).toBeCloseTo(0.032, 9);
     expect(jahreswerte(w, 2037).pv).toBeCloseTo(0.038, 9);
     expect(jahreswerte(weltAufbauen(ich({ zusatzbeitrag: 1.5 }), neuerPlan().gesetz), 2027).zus).toBeCloseTo(0.015, 9);
+  });
+  it('zwischen den Jahren der Vorausberechnung steigt der Rentenbeitrag gleichmäßig', () => {
+    const satz = weltAufbauen(ich(), neuerPlan().gesetz).K.SV.rvSatz as Record<number, number>;
+    const bekannt = Object.keys(tabelle(gueltigeWerte(), 'rv.beitragssatz')).map(Number);
+    const von = bekannt.filter(j => j <= 2034).at(-1)!;
+    const bis = bekannt.find(j => j > 2034)!;
+    expect(satz[2034]).toBeCloseTo(satz[von]! + ((satz[bis]! - satz[von]!) * (2034 - von)) / (bis - von), 9);
+    for (let j = 2027; j < 2045; j++) expect(satz[j + 1] ?? satz[2040]!).toBeGreaterThanOrEqual(satz[j] ?? 0);
   });
 });
 

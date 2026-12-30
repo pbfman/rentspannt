@@ -86,6 +86,30 @@ describe('Rechnen im Hintergrund', () => {
     void h.verlaeufe(q, 'aktuell', 2, HEUTE);
     expect(gefragt()).toEqual([1, 2]);
   });
+  it('jede Simulation und jede Frage hat ihr eigenes Ergebnis', async () => {
+    const p = plan();
+    p.simulationen = [
+      { id: 'A', ich: {}, vorsorgen: { d: { sparrate: 500 } }, dazu: [] },
+      { id: 'B', ich: {}, vorsorgen: { d: { sparrate: 900 } }, dazu: [] },
+    ];
+    const fragen = [
+      () => h.verlaeufe(p, 'aktuell', 1, HEUTE),
+      () => h.verlaeufe(p, 'A', 1, HEUTE),
+      () => h.verlaeufe(p, 'B', 1, HEUTE),
+      () => h.vorschlaegeImHintergrund(p, 1, HEUTE),
+      () => h.besteImHintergrund(p, 1, HEUTE),
+      () => h.lohntImHintergrund(p, 'b', 1, HEUTE),
+      () => h.lohntImHintergrund(p, 'x', 1, HEUTE),
+    ];
+    for (const [i, f] of fragen.entries()) {
+      const antwort = f();
+      Attrappe.alle[0]!.fertig(i);
+      await expect(antwort).resolves.toBe(i);
+    }
+    // Beim zweiten Mal kommt alles aus dem Speicher
+    for (const [i, f] of fragen.entries()) await expect(f()).resolves.toBe(i);
+    expect(gefragt()).toHaveLength(fragen.length);
+  });
   it('fällt der Arbeiter aus, scheitert nur die laufende Rechnung', async () => {
     const p = plan();
     const eins = h.verlaeufe(p, 'aktuell', 1, HEUTE);
