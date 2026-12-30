@@ -23,6 +23,7 @@ Voraussetzung auf dem Handy: Android 8 oder neuer und Android System WebView ab 
 - **App-Sperre:** Fingerabdruck, Gesicht oder Geräte-PIN, beim Öffnen und nach einstellbarer Zeit.
 - **Vorschau und Screenshots:** ausgeblendet, abschaltbar.
 - **Keine Cloud-Sicherung** des App-Speichers (`allowBackup="false"`). Gesichert wird bewusst als Datei.
+- **Keine Emoji-Schrift von Google:** AppCompat fragt sonst beim Start die Google-Dienste danach. Das ist im Manifest abgeschaltet, der Gerätetest prüft es.
 
 ## Prüfen
 
