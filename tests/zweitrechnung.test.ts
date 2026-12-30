@@ -17,8 +17,8 @@ import {
 import { rechne } from '../src/rechnung';
 import { zweitrechnung } from './zweitrechnung';
 
-// Drei verschiedene Tage: Jahresende, Frühling und Herbst, damit auch angebrochene Jahre vorkommen
-export const tagVon = (nr: number) => ['2026-12-27', '2027-05-20', '2028-09-03'][nr % 3]!;
+// Vier verschiedene Tage: Jahresende, Winter, Frühling und Herbst, damit auch angebrochene Jahre vorkommen
+export const tagVon = (nr: number) => ['2026-12-27', '2027-05-20', '2028-09-03', '2026-02-10'][nr % 4]!;
 export function zufallsplan(nr: number): Plan {
   const HEUTE = tagVon(nr);
   let s = nr * 104729 + 11;
