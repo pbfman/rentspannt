@@ -2,7 +2,7 @@
 import { leereSimulation, type Ich, type Plan, type Simulation, type Vorsorge } from '../daten/modell';
 import { gueltigeWerte, wertFuer, type Wahl } from '../gesetz';
 import { lohnsteuer, sozialabgaben } from './abgaben';
-import { jahreswerte, weltAufbauen } from './schleife';
+import { jahreswerte, weltAufbauen } from './annahmen';
 
 export type Aenderung = Pick<Simulation, 'ich' | 'vorsorgen' | 'dazu'> & { name?: string };
 export interface Vorschlag {

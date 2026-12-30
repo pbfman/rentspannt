@@ -5,7 +5,7 @@ import { nettoHeute, nettoKostenBav, simulationAus } from './heute';
 import { gleichwert, vergleichBis } from './vorschlaege';
 import { rechne } from './index';
 import { gueltigeWerte, wertFuer } from '../gesetz';
-import { vertragsrendite } from './schleife';
+import { vertragsrendite } from './annahmen';
 
 export interface LohntZeile {
   beitrag: number;

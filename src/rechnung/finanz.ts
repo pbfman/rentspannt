@@ -1,4 +1,6 @@
 // Reine Formeln: Zinsrechnung, Entnahme, Kaufkraft, Zufallsreihen.
+export const P = (prozent: number) => prozent / 100;
+
 export const monatszins = (imJahr: number) => Math.pow(1 + imJahr, 1 / 12) - 1;
 
 // Höchste gleichbleibende Monatsentnahme, bei der das Kapital nach „monate“ aufgebraucht ist (nachschüssig).

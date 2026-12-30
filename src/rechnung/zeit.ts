@@ -20,3 +20,10 @@ export function alterAm(geburt: string, heute: string): number {
 export const monateZwischen = (von: string, bis: string) =>
   Math.max(0, monatVon(bis) - monatVon(von) - (teile(bis).tag < teile(von).tag ? 1 : 0));
 export const isoDatum = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+
+// 68,25 → „68 Jahren und 3 Monaten“
+export const altersText = (x: number) => {
+  const m = Math.round(x * 12);
+  const r = m % 12;
+  return r ? `${Math.floor(m / 12)} Jahren und ${r} ${r === 1 ? 'Monat' : 'Monaten'}` : String(m / 12);
+};

@@ -20,7 +20,8 @@ import {
 } from './heute';
 import { auftrag, entnahmeVon } from './auftrag';
 import { lage } from '../daten/welt';
-import { laufe, weltAufbauen } from './schleife';
+import { weltAufbauen } from './annahmen';
+import { laufe } from './schleife';
 import { gueltigeWerte, wertFuer } from '../gesetz';
 import { alterAm } from './zeit';
 

@@ -14,7 +14,8 @@ import {
 } from '../src/daten/modell';
 import { auszahlwege, grenzen, grenzenVon, lohntSich, rechne, spanne, vorschlaege, wirkungBav } from '../src/rechnung';
 import { auftrag } from '../src/rechnung/auftrag';
-import { jahreswerte, laufe, weltAufbauen } from '../src/rechnung/schleife';
+import { jahreswerte, weltAufbauen } from '../src/rechnung/annahmen';
+import { laufe } from '../src/rechnung/schleife';
 import { lage } from '../src/daten/welt';
 import { gueltigeWerte, tabelle } from '../src/gesetz';
 import { HEUTE, planMit, stand } from './hilfen';

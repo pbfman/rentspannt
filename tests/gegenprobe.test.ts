@@ -5,7 +5,7 @@ import { neueEntnahme, neueGesetzliche, neuesDepot, neuesIch } from '../src/date
 import { KEINE_WAHL } from '../src/gesetz';
 import { neuerKern } from '../src/rechnung/kern';
 import { hoechstesZiel } from '../src/rechnung';
-import { weltAufbauen } from '../src/rechnung/schleife';
+import { weltAufbauen } from '../src/rechnung/annahmen';
 
 // Weitere Fälle: [Jahresbrutto, Sparrate, Depotwert, Jahrgang, Rendite in %, Inflation in %]
 const FAELLE = [

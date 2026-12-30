@@ -5,15 +5,16 @@ import { auftrag, entnahmeVon } from './auftrag';
 import type { Ergebnis, Posten, Spanne } from './ergebnis';
 import { quantil, zufallsreihen } from './finanz';
 import { rechenweg } from './rechenweg';
-import { grenzenFuer, laufe, type Auftrag, type Lauf } from './schleife';
+import { grenzenFuer } from './annahmen';
+import type { Auftrag, Lauf } from './lauf';
+import { laufe } from './schleife';
 import { gueltigeWerte, wertFuer } from '../gesetz';
 import { isoDatum } from './zeit';
 
 export * from './ergebnis';
 export { bisherigeRendite, hochgerechnet, monatszins, rateAufbrauchen, rateErhalten, spaeterWert } from './finanz';
 export { grenzen, rentenart, type Grenzen } from './rente';
-export { altersText } from './schleife';
-export { alterAm, beginnMonat, isoDatum, monateZwischen, monatVon } from './zeit';
+export { altersText, alterAm, beginnMonat, isoDatum, monateZwischen, monatVon } from './zeit';
 export { lage } from '../daten/welt';
 export {
   schaetzeRente,
@@ -36,7 +37,7 @@ export {
   type Bezugsjahre,
   type Modellzeile,
 } from './entscheidung';
-export { vertragsrendite } from './schleife';
+export { vertragsrendite } from './annahmen';
 
 // Altersgrenzen einer Person, mit den gültigen Gesetzeswerten und zugeschalteten Entwürfen
 export const grenzenVon = (geburt: string, plan: Pick<Plan, 'gesetz'>) =>

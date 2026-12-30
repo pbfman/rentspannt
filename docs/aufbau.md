@@ -41,7 +41,19 @@ Gespeichert werden nur Eingaben, nie Ergebnisse. Alles steckt in einem `Plan` (`
 | `vorschlaege(…)`, `besteAufteilung(…)` | was die Lücke schließt und welche Aufteilung am meisten bringt |
 | `lohntSich(…)`, `auszahlwege(…)` | Vertrag oder Depot, einmal oder monatlich |
 
-Im Zentrum steht die Jahresschleife `laufe()` in `schleife.ts`. Sie geht jedes Jahr dieselben Schritte durch: Arbeit und Beiträge, Renten und Verträge, Kranken- und Pflegeversicherung, Einkommensteuer, Depot. Vom Rechenkern nutzt sie einzelne Bausteine wie den Steuertarif oder das Depot mit Kaufjahren. Welche Regeln gelten, steht in [rechnung.md](rechnung.md).
+Im Zentrum steht die Jahresschleife `laufe()` in `schleife.ts`. Sie geht jedes Jahr dieselben Schritte durch und hat für jeden ein Modul:
+
+| Schritt | Datei |
+| --- | --- |
+| Gesetzeswerte und Annahmen für ein Jahr | `annahmen.ts` |
+| Rentenbeginn und Rentenpunkte gegenüber dem Rentenbrief | `rentenpunkte.ts`, `rente.ts` |
+| Betriebliche Altersvorsorge und Riester | `vertraege.ts` |
+| Altersvorsorgedepot | `avd.ts` |
+| Kranken- und Pflegeversicherung | `krankenkasse.ts` |
+| Einkommensteuer, Einmalbeträge | `schleife.ts` |
+| Depots: sparen, entnehmen, versteuern | `depot.ts` |
+
+`lauf.ts` enthält, was alle brauchen: Zeitrechnung in Monaten, Ereignisse und die Zeilen eines Jahres. Vom Rechenkern kommen einzelne Bausteine wie der Steuertarif oder das Depot mit Kaufjahren. Welche Regeln gelten, steht in [rechnung.md](rechnung.md).
 
 Lange Rechnungen laufen in einem Web Worker (`hintergrund.ts`). Es läuft immer nur eine, und was beim Umschalten überholt ist, wird gestrichen.
 

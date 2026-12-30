@@ -3,7 +3,9 @@ import { planBisZu, type Plan } from '../daten/modell';
 import { wertFuer, type Wert } from '../gesetz';
 import { istKinderlos } from './abgaben';
 import type { Ergebnis, Herkunft, Schritt } from './ergebnis';
-import { altersText, jahreswerte, type Auftrag, type Lauf } from './schleife';
+import { jahreswerte } from './annahmen';
+import type { Auftrag, Lauf } from './lauf';
+import { altersText } from './zeit';
 
 const de = (x: number, d = 0) =>
   (Math.abs(x) < 1e-9 ? 0 : x)

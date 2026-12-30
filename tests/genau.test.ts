@@ -31,7 +31,8 @@ import {
 } from '../src/rechnung';
 import { auftrag } from '../src/rechnung/auftrag';
 import { istKinderlos, sozialabgaben } from '../src/rechnung/abgaben';
-import { jahreswerte, laufe, weltAufbauen } from '../src/rechnung/schleife';
+import { jahreswerte, weltAufbauen } from '../src/rechnung/annahmen';
+import { laufe } from '../src/rechnung/schleife';
 import { lage } from '../src/daten/welt';
 import { HEUTE, planMit, stand } from './hilfen';
 

@@ -5,7 +5,7 @@ import { neuerPlan, neuesIch } from '../src/daten/modell';
 import { KEINE_WAHL } from '../src/gesetz';
 import { nettoHeute } from '../src/rechnung';
 import { lohnsteuer, sozialabgaben } from '../src/rechnung/abgaben';
-import { jahreswerte, weltAufbauen } from '../src/rechnung/schleife';
+import { jahreswerte, weltAufbauen } from '../src/rechnung/annahmen';
 
 describe('Lohnsteuer 2026 laut Finanzministerium', () => {
   it.each(B.faelle)('Steuerklasse %i, %i Kinder, %i € im Jahr', (klasse, kinder, brutto, lst, soli) => {

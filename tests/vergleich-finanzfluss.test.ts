@@ -4,7 +4,7 @@ import F from './finanzfluss.json';
 import { neueEinnahme, neueGesetzliche, neuerPlan, neuesAvd, neuesDepot, neuesIch } from '../src/daten/modell';
 import { KEINE_WAHL } from '../src/gesetz';
 import { nettoHeute, rateAufbrauchen, rateErhalten, rechne } from '../src/rechnung';
-import { weltAufbauen } from '../src/rechnung/schleife';
+import { weltAufbauen } from '../src/rechnung/annahmen';
 import { HEUTE, planMit } from './hilfen';
 
 const abweichung = (ist: number, soll: number) => Math.abs(ist / soll - 1);
