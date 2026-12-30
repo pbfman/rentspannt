@@ -6,7 +6,7 @@ import { Abschnitt, Segment } from '../bausteine/Basis';
 import { lies, merke, SCHUTZ, SPERRE } from '../sperre';
 import { ANDROID } from '../umgebung';
 import { useApp } from '../zustand';
-import { Rechtliches } from './Datenschutz';
+import { Rechtliches } from './Rechtliches';
 import { LokalHinweis } from './Lokal';
 import { Sicherung } from './Sicherung';
 
