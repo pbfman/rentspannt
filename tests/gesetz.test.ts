@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { gueltigeWerte, MITGELIEFERT, pruefeDatei, schluessel, tabelle, uebertrage, KEINE_WAHL } from '../src/gesetz';
+import { neuesIch } from '../src/daten/modell';
+import { jahreswerte, weltAufbauen } from '../src/rechnung/annahmen';
 import { neuerKern } from '../src/rechnung/kern';
 
 // Unabhängig von der Wertedatei zusammengetragen: [id, 2026, 2027]
@@ -78,5 +80,38 @@ describe('Übertragung auf den Kern', () => {
   it('kommt ohne abgelehnte Werte mit dem alten Recht aus', () => {
     const K = uebertrage(neuerKern(), gueltigeWerte({ ...KEINE_WAHL, abgelehnt: ['bezugsgroesse@2027'] }));
     expect(K.SV.bez).toEqual({ 2026: 47460 });
+  });
+});
+
+describe('Übergabe an den Rechenkern', () => {
+  const kern = (werte = gueltigeWerte()) => uebertrage(neuerKern(), werte) as unknown as Record<string, unknown>;
+  // Der Kern führt manche Werte in Prozent, die Wertedatei als Anteil. Jede Zahl für 2026 muss deshalb genau seine sein.
+  it('jeder Wert für 2026 kommt in der Einheit an, die der Kern erwartet', () => {
+    const original = neuerKern() as unknown as Record<string, unknown>;
+    const app = kern();
+    const anders: string[] = [];
+    let verglichen = 0;
+    const vergleiche = (a: unknown, b: unknown, pfad: string) => {
+      if (typeof a === 'number') {
+        verglichen++;
+        if (typeof b !== 'number' || Math.abs(a - b) > 1e-9 * Math.max(1, Math.abs(a)))
+          anders.push(`${pfad}: ${a}, ${b}`);
+      } else if (a && typeof a === 'object')
+        for (const [k, x] of Object.entries(a))
+          if (!/^\d{4}$/.test(k) || k === '2026') vergleiche(x, (b as Record<string, unknown>)?.[k], `${pfad}.${k}`);
+    };
+    for (const teil of ['LAW', 'SV', 'AVD']) vergleiche(original[teil], app[teil], teil);
+    expect(anders).toEqual([]);
+    expect(verglichen).toBeGreaterThanOrEqual(50);
+  });
+  it('Basiszins: 3,20 % gelten für 2026 und danach, bis ein neuer Wert kommt', () => {
+    const zins = (jahr: number, wahl = KEINE_WAHL) => jahreswerte(weltAufbauen(neuesIch(), wahl), jahr).basiszins;
+    for (const jahr of [2026, 2027, 2040]) expect(zins(jahr)).toBeCloseTo(0.032, 9);
+    const alt = MITGELIEFERT.werte.find(w => w.id === 'basiszins')!;
+    const neu = structuredClone(MITGELIEFERT);
+    neu.werte.push({ ...alt, jahr: 2027, wert: 0.025 });
+    neu.stand = '2027-01-15';
+    const wahl = { ...KEINE_WAHL, nachgeladen: [neu] };
+    expect([2026, 2027, 2028].map(j => zins(j, wahl))).toEqual([0.032, 0.025, 0.025].map(x => expect.closeTo(x, 9)));
   });
 });

@@ -136,7 +136,8 @@ export function uebertrage(K: Kern, werte: Map<string, Wert>): Kern {
   for (const w of werte.values())
     if (w.id === 'est.tarif') tarif[w.jahr] = { st: 'G', e5: null, d6: null, ...(w.wert as object) };
   K.LAW.tariff = tarif;
-  K.LAW.basiszins = Object.fromEntries(Object.entries(t('basiszins')));
+  // Der Kern führt den Basiszins als einzigen Wert in Prozent
+  K.LAW.basiszins = Object.fromEntries(Object.entries(t('basiszins')).map(([jahr, anteil]) => [jahr, anteil * 100]));
   K.LAW.sparerPB = 2 * neuester('sparer.pauschbetrag');
   Object.assign(K.AVD, {
     g1: neuester('avd.zulage1'),

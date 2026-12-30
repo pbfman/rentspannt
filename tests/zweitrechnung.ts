@@ -103,10 +103,14 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
       .filter(e => e.art === art && e.vorsorge === id && alterIm(j) >= e.ab)
       .reduce<Ereignis | undefined>((x, e) => (!x || e.ab >= x.ab ? e : x), undefined)?.wert;
   const ruht = (j: number, id: string) => ev.some(e => e.art === 'ruhen' && e.vorsorge === id && alterIm(j) >= e.ab);
+  // Was für das heutige Alter eingetragen ist, kommt im ersten gerechneten Jahr. Ende Dezember ist das schon das nächste.
   const einmalIn = (j: number, id: string) =>
     ev
       .filter(
-        e => e.art === 'einmalzahlung' && e.vorsorge === id && (e.ab === alterIm(j) || (j === hj && e.ab === jetzt)),
+        e =>
+          e.art === 'einmalzahlung' &&
+          e.vorsorge === id &&
+          (e.ab === alterIm(j) || (j === Math.floor(start / 12) && e.ab === jetzt)),
       )
       .reduce((s, e) => s + e.wert, 0);
   const gehaltF = (j: number) =>
@@ -238,9 +242,11 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     let avdBeitrag = 0;
     let zulage = 0;
     let ohneFoerderung = 0;
+    // Verträge für das Altersvorsorgedepot gibt es erst ab dem 1. Januar 2027 (BGBl. 2026 I Nr. 156)
+    const sparzeitAvd = avd ? monate.filter(m => m >= 2027 * 12 && m < Math.min(ab(avd.beginn), arbeitEnde)) : [];
     if (avd) {
-      const sparM = monate.filter(m => m < Math.min(ab(avd.beginn), arbeitEnde) && !inPause(avd, m)).length;
-      const pauseM = monate.filter(m => m < Math.min(ab(avd.beginn), arbeitEnde) && inPause(avd, m)).length;
+      const sparM = sparzeitAvd.filter(m => !inPause(avd, m)).length;
+      const pauseM = sparzeitAvd.filter(m => inPause(avd, m)).length;
       const gesamtA = Math.min(
         6840,
         (ruht(j, avd.id)
@@ -257,7 +263,7 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
           0.5 * Math.min(360, avdBeitrag) + 0.25 * Math.max(0, avdBeitrag - 360) + kinder * Math.min(300, avdBeitrag);
       topfA.gezahlt += avdBeitrag + zulage + ohneFoerderung;
     }
-    const sparMonateAvd = avd ? monate.filter(m => m < Math.min(ab(avd.beginn), arbeitEnde)).length : 0;
+    const sparMonateAvd = sparzeitAvd.length;
 
     // ── Monat für Monat ──
     const depotEntnahmen: { m: number }[] = [];

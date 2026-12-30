@@ -3,15 +3,19 @@ import { describe, expect, it } from 'vitest';
 import {
   neueBetriebliche,
   neueEinnahme,
+  neueEntnahme,
   neueGesetzliche,
   neuerPlan,
   neuesAvd,
   neuesDepot,
   neuesIch,
+  neuesRiester,
   type Plan,
 } from '../src/daten/modell';
 import { antworten } from '../src/oberflaeche/assistent';
-import { nettoHeute, rechne, spanne } from '../src/rechnung';
+import { nettoHeute, nettoKostenBav, rechne, spanne } from '../src/rechnung';
+import { auszahlwege, ausVertrag } from '../src/rechnung/entscheidung';
+import { vorschlaege } from '../src/rechnung/vorschlaege';
 import { HEUTE, planMit, stand } from './hilfen';
 
 const r = (p: Plan) => rechne(p, 'aktuell', 1, HEUTE);
@@ -107,6 +111,16 @@ describe('Wann alles läuft und bis wann gearbeitet wird', () => {
     expect(jahr(p('kapital'))).toBe(68);
     expect(jahr(p('rente'))).toBe(71);
   });
+  it('ein Riester-Vertrag, der bis 70 weiterläuft, hält das Ergebnis auf', () => {
+    const preis = (beginn: number) =>
+      r(
+        planMit({
+          ich: ich(),
+          vorsorgen: [neueGesetzliche({ id: 'g' }), neuesRiester({ id: 'r', verwendung: 'behalten', beginn })],
+        }),
+      ).preisindex;
+    expect(preis(70) / preis(67)).toBeCloseTo(1.02 ** 3, 6);
+  });
   it('ohne gesetzliche Rente endet die Arbeit mit der ersten Auszahlung', () => {
     const e = r(planMit({ ich: ich(), vorsorgen: [neuesDepot({ id: 'd', beginn: 60 }), neuesAvd({ id: 'a' })] }));
     expect(e.arbeitBis).toBe(60);
@@ -172,5 +186,226 @@ describe('Assistent', () => {
     expect(wunsch % 50).toBe(0);
     const netto = nettoHeute(neuesIch({ brutto: 4500 }), neuerPlan(), 0, 2026);
     expect(Math.abs(wunsch - netto * 0.85)).toBeLessThanOrEqual(25);
+  });
+});
+
+describe('Ein Stand von vor einem Jahr wird bis heute hochgerechnet', () => {
+  const alt = [{ betrag: 10000, am: '2025-12-27' }];
+  const heute = (v: Plan['vorsorgen'][number]) =>
+    r(planMit({ ich: ich({ arbeitBis: 67 }), vorsorgen: [v] })).posten[0]!.standJetzt;
+  // Ein Jahr mit 6 % Rendite und 1 % Kosten, die zwölf Beiträge wachsen im Mittel ein halbes Jahr
+  const nachEinemJahr = (beitrag: number) => 10000 * 1.05 + 12 * beitrag * Math.sqrt(1.05);
+  it('Depot und Altersvorsorgedepot: Kosten gehen von der Rendite ab', () => {
+    const gemeinsam = { id: 'x', rendite: 6, kosten: 1, staende: alt };
+    expect(heute(neuesDepot({ ...gemeinsam, sparrate: 0 }))).toBeCloseTo(nachEinemJahr(0), 6);
+    expect(heute(neuesDepot({ ...gemeinsam, sparrate: 200 }))).toBeCloseTo(nachEinemJahr(200), 6);
+    expect(heute(neuesAvd({ ...gemeinsam, beitrag: 0 }))).toBeCloseTo(nachEinemJahr(0), 6);
+  });
+  it('Riester: Beitrag und Zulage kommen nur dazu, wenn der Vertrag weiterläuft', () => {
+    const riester = (t: object) =>
+      heute(neuesRiester({ id: 'x', rendite: 6, kosten: 1, beitrag: 100, zulageImJahr: 240, staende: alt, ...t }));
+    expect(riester({ verwendung: 'behalten' })).toBeCloseTo(nachEinemJahr(120), 6);
+    expect(riester({ verwendung: 'ruhen' })).toBeCloseTo(nachEinemJahr(0), 6);
+  });
+});
+
+describe('Riester ins Altersvorsorgedepot übertragen', () => {
+  const plan = (t: object, dazu: Plan['vorsorgen'] = []) =>
+    planMit({
+      ich: ich(),
+      vorsorgen: [
+        neuesRiester({ id: 'r', verwendung: 'uebertragen', wechselkosten: 0, staende: stand(20000), ...t }),
+        ...dazu,
+      ],
+    });
+  const beginnt = (e: ReturnType<typeof r>) =>
+    e.jahre.find(j => j.posten.some(p => p.id === 'r' && p.brutto > 0))!.alter;
+  it('Wechselkosten gehen einmal vom Guthaben ab, darunter ist es leer', () => {
+    const kapital = (wechselkosten: number, betrag = 20000) =>
+      r(plan({ wechselkosten, staende: stand(betrag) })).posten.find(p => p.id === 'r')?.kapital ?? 0;
+    expect(kapital(2000) / kapital(0)).toBeCloseTo(0.9, 6);
+    expect(kapital(500, 300)).toBeCloseTo(0, 6);
+  });
+  it('die Auszahlung beginnt zwischen 65 und 70', () => {
+    const mit = (beginn: number) => beginnt(r(plan({ beginn })));
+    expect(mit(67) - mit(65)).toBe(2);
+    expect(mit(62)).toBe(mit(65));
+    expect(mit(72)).toBe(mit(70));
+    expect(mit(70) - mit(69)).toBe(1);
+  });
+  it('sein eigener Beginn hält das Ergebnis nicht auf, wenn das Altersvorsorgedepot früher beginnt', () => {
+    const e = r(plan({ beginn: 70 }, [neuesAvd({ id: 'a', beginn: 65 })]));
+    const ohne = r(plan({ beginn: 65 }, [neuesAvd({ id: 'a', beginn: 65 })]));
+    expect(e.preisindex).toBe(ohne.preisindex);
+  });
+});
+
+describe('Garantie im Altersvorsorgedepot', () => {
+  const kapital = (garantie: 0 | 80 | 100, rendite: number) =>
+    r(
+      planMit({
+        ich: ich(),
+        vorsorgen: [neuesAvd({ id: 'a', beitrag: 100, garantie, rendite, kosten: 0, staende: stand(10000) })],
+      }),
+    ).posten[0]!;
+  it('füllt zum Beginn bis zum garantierten Teil der Einzahlungen auf', () => {
+    const geschrumpft = kapital(0, -3).kapital;
+    const voll = kapital(100, -3).kapital;
+    const teil = kapital(80, -3).kapital;
+    expect(voll).toBeGreaterThan(geschrumpft * 1.3);
+    expect(teil / voll).toBeCloseTo(0.8, 6);
+  });
+  it('ändert nichts, wenn die Rendite reicht', () => {
+    expect(kapital(100, 6).kapital).toBeCloseTo(kapital(0, 6).kapital, 6);
+  });
+});
+
+describe('Steuer auf nicht verkaufte Fondsanteile', () => {
+  // Für ein Jahr gelten 70 % des Basiszinses von 3,2 % als Ertrag, 30 % davon sind bei Aktienfonds frei, auf den Rest gehen
+  // 26,375 %. Bezahlt wird im Jahr darauf. Eine Ausschüttung von 2 % liegt darunter und ändert an der Summe nichts.
+  const imJahr = 1e6 * 0.032 * 0.7 * 0.7 * 0.26375;
+  const steuer = (ausschuettend: boolean, heute: string) => {
+    const depot = neuesDepot({
+      id: 'd',
+      sparrate: 0,
+      rendite: 6,
+      kosten: 0,
+      freistellung: 0,
+      ausschuettend,
+      staende: [{ betrag: 1e6, am: heute }],
+      einstand: 1e6,
+    });
+    const [a, b] = rechne(planMit({ ich: ich(), vorsorgen: [depot] }), 'aktuell', 1, heute).jahre;
+    return a!.posten[0]!.stand * 1.06 - b!.posten[0]!.stand;
+  };
+  // Der laufende Monat zählt nicht mehr mit
+  for (const [heute, monate] of [
+    ['2026-01-01', 11],
+    ['2026-10-01', 2],
+    ['2027-01-01', 11],
+    ['2027-10-01', 2],
+  ] as const)
+    it(`ab ${heute} zählen ${monate} Monate des ersten Jahres`, () => {
+      for (const ausschuettend of [false, true])
+        expect(steuer(ausschuettend, heute)).toBeCloseTo((imJahr * monate) / 12, 0);
+    });
+});
+
+describe('Entnahme-Verlauf', () => {
+  it('zeigt den Stand aller Depots zusammen', () => {
+    const e = r(
+      planMit({
+        ich: ich(),
+        vorsorgen: [
+          neuesDepot({ id: 'd', sparrate: 200, staende: stand(30000) }),
+          neuesDepot({ id: 'e', sparrate: 100, staende: stand(10000) }),
+        ],
+      }),
+    );
+    const punkt = e.entnahme!.verlauf.find(x => x.alter === 75)!;
+    const jahr = e.jahre.find(j => j.alter === 75)!;
+    const staende = jahr.posten.map(p => p.stand);
+    expect(staende.every(x => x > 1000)).toBe(true);
+    expect(punkt.stand).toBeCloseTo(staende[0]! + staende[1]!, 6);
+  });
+});
+
+describe('Entscheidungshilfen', () => {
+  it('ein Euro Entgeltumwandlung kostet, was am Netto wirklich fehlt', () => {
+    const p = planMit({ ich: ich() });
+    const fehlt = (x: number) => (nettoHeute(p.ich, p, 0, 2026) - nettoHeute(p.ich, p, x, 2026)) / x;
+    expect(nettoKostenBav(p, 200, 2026)).toBeCloseTo(fehlt(200), 9);
+    expect(nettoKostenBav(p, 0, 2026)).toBeCloseTo(fehlt(100), 9);
+    expect(fehlt(200)).toBeGreaterThan(0.4);
+    expect(fehlt(200)).toBeLessThan(0.7);
+  });
+  it('Rente oder alles auf einmal: ohne Zinsen reicht der Einmalbetrag Betrag geteilt durch Monatsrente', () => {
+    const p = planMit({
+      ich: ich({ inflation: 0 }),
+      vorsorgen: [neueGesetzliche({ id: 'g' }), neueBetriebliche({ id: 'b', beginn: 67, staende: stand(30000) })],
+    });
+    const w = auszahlwege(p, 'b', 1, HEUTE)!;
+    // Renten ab dem ersten vollen Jahr zusammenzählen, bis der Einmalbetrag erreicht ist
+    const raten = r(p)
+      .jahre.filter(j => j.alter > 67)
+      .map(j => j.posten.find(x => x.id === 'b')!.netto);
+    let monate = 0;
+    for (let summe = 0; summe < w.einmal.einmalNetto; monate++) summe += raten[Math.floor(monate / 12)]!;
+    expect(w.jahre!.ohneZins! * 12).toBeCloseTo(monate, 6);
+    expect(monate).toBeGreaterThan(60);
+    // Angelegt mit 5 % im Aktienfonds: 26,375 % Steuer auf 70 % des Gewinns, jeden Monat geht eine Rate heraus
+    const wachstum = (1 + 0.05 * (1 - 0.7 * 0.26375)) ** (1 / 12);
+    let rest = w.einmal.einmalNetto;
+    let n = 0;
+    for (; rest > 0; n++) rest = rest * wachstum - raten[Math.floor(n / 12)]!;
+    expect(w.jahre!.angelegt! * 12).toBeCloseTo(n, 6);
+    expect(n).toBeGreaterThan(monate);
+  });
+  it('eine Modellrechnung, die kein Vertrag erreichen kann, wird abgelehnt', () => {
+    const p = planMit({ ich: ich(), vorsorgen: [neueBetriebliche({ id: 'b', staende: stand(10000) })] });
+    const zeile = (kapital: number) => ausVertrag(p, 'b', 100, { entwicklung: 4, rente: 300, kapital }, HEUTE);
+    expect(zeile(100)).toBeNull();
+    expect(zeile(1e7)).toBeNull();
+    expect(zeile(100000)).not.toBeNull();
+  });
+});
+
+describe('Vorschlag „später in Rente“', () => {
+  const spaeter = (geburtsdatum: string, vorsorgen: Plan['vorsorgen']) =>
+    vorschlaege(planMit({ ich: ich({ geburtsdatum, wunsch: 5000 }), vorsorgen }), 1, HEUTE).find(
+      x => x.id === 'spaeter',
+    );
+  it('zählt vom spätesten Beginn an', () => {
+    const v = spaeter('1980-06-15', [
+      neuesDepot({ id: 'd', beginn: 63, sparrate: 300, staende: stand(50000) }),
+      neueGesetzliche({ id: 'g', beginn: 66, versicherungsjahre: 25 }),
+    ]);
+    expect(v!.text).toBe('Alles erst ab 69 statt ab 66');
+  });
+  it('wer schon so weit ist, bekommt ihn nicht', () => {
+    expect(spaeter('1958-06-15', [neuesDepot({ id: 'd', beginn: 68, staende: stand(200000) })])).toBeUndefined();
+  });
+});
+
+describe('Selbstständige', () => {
+  const lauf = (status: 'selbst' | 'angestellt', beginnt = '1991-12-15') =>
+    r(planMit({ ich: ich({ status, geburtsdatum: beginnt }), vorsorgen: [neueGesetzliche({ id: 'g' })] }));
+  const HINWEIS = 'Als selbstständig gerechnet: Es kommen keine Rentenpunkte mehr dazu.';
+  it('sehen den Hinweis, dass keine Rentenpunkte dazukommen, und bekommen weniger Rente', () => {
+    expect(lauf('selbst').hinweise).toContain(HINWEIS);
+    expect(lauf('angestellt').hinweise).not.toContain(HINWEIS);
+    expect(lauf('selbst').posten[0]!.brutto).toBeLessThan(lauf('angestellt').posten[0]!.brutto * 0.8);
+  });
+  it('wer die Rente schon bekommt, sieht ihn nicht', () =>
+    expect(lauf('selbst', '1955-03-10').hinweise).not.toContain(HINWEIS));
+});
+
+describe('Rechenweg nennt Annahmen richtig', () => {
+  const texte = (p: Plan, id: string) =>
+    r(p)
+      .rechenweg[id]!.map(s => `${s.label}: ${s.formel}`)
+      .join('\n');
+  const mit = (kaufkraft: boolean, art: 'aufbrauchen' | 'fest' = 'aufbrauchen') => {
+    const p = planMit({ ich: ich() });
+    return planMit({
+      ich: ich(),
+      vorsorgen: [neuesDepot({ id: 'd', staende: stand(20000) }), neuesAvd({ id: 'a' })],
+      einstellungen: { ...p.einstellungen, kaufkraft },
+      entnahmen: [neueEntnahme(1, { art, betrag: 1200 })],
+    });
+  };
+  it('Kaufkraft oder Betrag im Jahr', () => {
+    expect(texte(mit(true), 'd')).toContain('Netto: in heutiger Kaufkraft');
+    expect(texte(mit(true), 'd')).toContain('umgerechnet in heutige Kaufkraft');
+    expect(texte(mit(false), 'd')).toContain('Netto: Betrag im Jahr');
+    expect(texte(mit(false), 'd')).not.toContain('Kaufkraft mit den Preisen');
+  });
+  it('Steuern beim Sparen gibt es im Depot, nicht im Altersvorsorgedepot', () => {
+    expect(texte(mit(true), 'd')).toContain('% Kosten und Steuern');
+    expect(texte(mit(true), 'a')).not.toContain('% Kosten und Steuern');
+  });
+  it('die Art der Entnahme steht dabei', () => {
+    expect(texte(mit(true), 'd')).toContain('aufgebraucht mit 95');
+    expect(texte(mit(true, 'fest'), 'd')).toContain('fester Betrag von 1.200 €');
   });
 });
