@@ -15,7 +15,7 @@ import {
 import { planAus } from '../src/daten/angleichen';
 import { antworten } from '../src/oberflaeche/assistent';
 import { nettoHeute, nettoKostenBav, rechne, spanne } from '../src/rechnung';
-import { auszahlwege, ausVertrag } from '../src/rechnung/entscheidung';
+import { auszahlwege, ausVertrag, lohntSich } from '../src/rechnung/entscheidung';
 import { vorschlaege } from '../src/rechnung/vorschlaege';
 import { HEUTE, planMit, stand } from './hilfen';
 
@@ -507,5 +507,63 @@ describe('Reste beim Laden und Vorschlagen', () => {
     const rate = (Object.values(v.aenderung.vorsorgen)[0] as { sparrate: number }).sparrate;
     expect(rate % 10).toBe(0);
     expect(rate).toBeLessThan(300);
+  });
+});
+
+describe('Anzeige aus der richtigen Quelle', () => {
+  it('das Börsenband in der Entnahme gehört nur zum Depot, nicht zum Altersvorsorgedepot', () => {
+    const p = planMit({
+      ich: ich(),
+      vorsorgen: [
+        neuesDepot({ id: 'd', schwankung: 0, staende: stand(50000), einstand: 50000 }),
+        neuesAvd({ id: 'a', staende: stand(50000) }),
+      ],
+    });
+    const v = spanne(p, 'aktuell', 1, HEUTE, 40);
+    const e = r(p);
+    for (const alter of [40, 55, 70]) {
+      const i = e.jahre.findIndex(j => j.alter === alter);
+      const nurDepot = e.jahre[i]!.posten.find(q => q.id === 'd')!.stand;
+      expect(v.depot[i]!.unten / nurDepot).toBeCloseTo(1, 6); // ohne Schwankung kein Band
+      expect(v.depot[i]!.oben / nurDepot).toBeCloseTo(1, 6);
+    }
+    expect(v.kapital[10]!.oben).toBeGreaterThan(v.kapital[10]!.unten * 1.1); // das Altersvorsorgedepot schwankt
+  });
+  it('die Monatsrate der Entnahme stammt aus dem ersten vollen Jahr', () => {
+    const p = planMit({
+      ich: neuesIch({ geburtsdatum: '1980-08-20' }),
+      vorsorgen: [neuesDepot({ id: 'd', staende: stand(100000), einstand: 100000 })],
+      entnahmen: [neueEntnahme(1, { art: 'prozent', prozent: 10 })],
+    });
+    const e = r(p);
+    const real = (alter: number) => {
+      const j = e.jahre.find(x => x.alter === alter)!;
+      return j.posten[0]!.brutto / j.preisindex;
+    };
+    expect(real(67)).toBeGreaterThan(real(68) * 1.01); // im September 2047 begonnen, das Geld wird weniger
+    expect(e.entnahme!.monatBrutto / e.entnahme!.preisindex).toBeCloseTo(real(68), 6);
+  });
+  it('der Rechenweg nennt den Teil, der zu Beginn auf einmal kommt', () => {
+    const e = r(planMit({ ich: ich(), vorsorgen: [neuesAvd({ id: 'a', teil: 30 })] }));
+    const s = e.rechenweg.a!.find(x => x.label === 'Davon zu Beginn auf einmal')!;
+    expect(s.formel).toBe('30 % vom Guthaben');
+  });
+  it('„lohnt sich bis“ endet, sobald der nächste Euro im Depot mehr bringt', () => {
+    const p = planMit({
+      ich: ich(),
+      vorsorgen: [
+        neueGesetzliche({ id: 'g' }),
+        neuesAvd({ id: 'a', beitrag: 100 }),
+        neuesDepot({ id: 'd', rendite: 6 }),
+      ],
+    });
+    const l = lohntSich(p, 'a', 1, HEUTE)!;
+    const schritte = l.zeilen.map((z, i) => {
+      const vor = l.zeilen[i - 1] ?? { imVertrag: 0, imDepot: 0 };
+      return { beitrag: z.beitrag, lohnt: z.imVertrag - vor.imVertrag >= z.imDepot - vor.imDepot };
+    });
+    const ende = schritte.findIndex(x => !x.lohnt);
+    expect(l.bis).toBe(ende === 0 ? null : (schritte[ende - 1] ?? schritte.at(-1)!).beitrag);
+    expect(l.bis).toBeGreaterThanOrEqual(30); // die höchste Zulage gibt es auf die ersten 30 € im Monat
   });
 });
