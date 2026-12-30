@@ -12,6 +12,7 @@ import {
   neuesRiester,
   type Plan,
 } from '../src/daten/modell';
+import { planAus } from '../src/daten/angleichen';
 import { antworten } from '../src/oberflaeche/assistent';
 import { nettoHeute, nettoKostenBav, rechne, spanne } from '../src/rechnung';
 import { auszahlwege, ausVertrag } from '../src/rechnung/entscheidung';
@@ -454,5 +455,57 @@ describe('Beiträge seit dem letzten eingetragenen Stand', () => {
     // Die Entnahme beginnt im Februar 2027
     expect(Math.abs(am('2027-01-31') - am('2026-12-31'))).toBeLessThan(400);
     expect(Math.abs(am('2027-02-28') - am('2027-01-31'))).toBeLessThan(400);
+  });
+});
+
+describe('Beginn mitten im Jahr', () => {
+  it('verkauft wird in der Mitte der Monate, die noch kommen', () => {
+    // Beginn im Oktober 2030, drei Raten in diesem Jahr. 20 % Rendite, damit der Zeitpunkt auffällt, kein Gewinn, also keine Steuer
+    const plan = (tag: string) =>
+      planMit({
+        ich: neuesIch({ geburtsdatum: '1963-09-10', arbeitBis: 60, inflation: 0, status: 'ohne' }),
+        vorsorgen: [
+          neuesDepot({
+            id: 'd',
+            sparrate: 0,
+            rendite: 20,
+            kosten: 0,
+            beginn: 67,
+            freistellung: 1000,
+            staende: [{ betrag: 100000, am: tag }],
+            einstand: 100000,
+          }),
+        ],
+        entnahmen: [neueEntnahme(1, { art: 'fest', betrag: 5000 })],
+      });
+    const ende = (tag: string) =>
+      rechne(plan(tag), 'aktuell', 1, tag).jahre.find(j => j.jahr === 2030)!.posten[0]!.stand;
+    // Von Januar 2030 an: neun Monate Wachstum, dann drei Raten mit im Mittel anderthalb Monaten bis Silvester
+    const vonHand = (monateBisher: number) => {
+      let k = 100000 * 1.2 ** (monateBisher / 12);
+      for (let m = 0; m < 3; m++) k = (k - 2500) * 1.2 ** (1 / 12) - 2500; // Rate zur Monatsmitte
+      return k;
+    };
+    expect(Math.abs(ende('2029-12-31') / vonHand(9) - 1)).toBeLessThan(0.004);
+    expect(Math.abs(ende('2030-06-30') / vonHand(3) - 1)).toBeLessThan(0.004);
+  });
+});
+
+describe('Reste beim Laden und Vorschlagen', () => {
+  it('ein Ereignis findet seinen Vertrag wieder, auch wenn dessen Kennung ersetzt wird', () => {
+    const p = planMit({
+      ich: ich({ ereignisse: [{ id: 'e', art: 'sparrate', ab: 50, wert: 500, an: true, vorsorge: 'constructor' }] }),
+      vorsorgen: [neuesDepot({ id: 'constructor' })],
+    });
+    const neu = planAus(JSON.parse(JSON.stringify(p)));
+    expect(neu.vorsorgen[0]!.id).not.toBe('constructor');
+    expect(neu.ich.ereignisse[0]!.vorsorge).toBe(neu.vorsorgen[0]!.id);
+  });
+  it('„weniger reicht auch“ nennt eine Sparrate in vollen 10 €', () => {
+    const p = planMit({ ich: ich({ wunsch: 1500 }) });
+    const v = vorschlaege(p, 1, HEUTE).find(x => x.id === 'weniger')!;
+    const rate = (Object.values(v.aenderung.vorsorgen)[0] as { sparrate: number }).sparrate;
+    expect(rate % 10).toBe(0);
+    expect(rate).toBeLessThan(300);
   });
 });

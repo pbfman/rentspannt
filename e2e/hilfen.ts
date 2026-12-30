@@ -1,19 +1,9 @@
 import { expect, test as basis, type Page } from '@playwright/test';
+import { aufTag, TAG } from '../tools/fester-tag.mjs';
 
-// Der Tag, an dem die Tests spielen. Sonst ändern sich mit jedem Monat die Beträge.
 // Mit E2E_HEUTE=2027-07-01 lässt sich prüfen, ob die App auch an anderen Tagen läuft.
-export const HEUTE = process.env.E2E_HEUTE ?? '2026-12-29';
-
-// Stellt nur das Datum um. Die Uhr von Playwright würde auch die Zeitmessung des Browsers ersetzen, die eine Seite der App ausliest.
-export const aufTag = (page: Page, tag: string) =>
-  page.addInitScript(t => {
-    const Echt = Date;
-    const versatz = new Echt(`${t}T10:00:00`).getTime() - Echt.now();
-    window.Date = new Proxy(Echt, {
-      construct: (_, a) => (a.length ? Reflect.construct(Echt, a) : new Echt(Echt.now() + versatz)),
-      get: (d, k) => (k === 'now' ? () => Echt.now() + versatz : Reflect.get(d, k)),
-    });
-  }, tag);
+export const HEUTE = process.env.E2E_HEUTE ?? TAG;
+export { aufTag };
 
 // Jeder Test schlägt fehl, wenn die Seite Fehler meldet oder etwas von fremden Servern lädt.
 export const test = basis.extend<{ waechter: void }>({

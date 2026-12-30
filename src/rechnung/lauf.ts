@@ -146,14 +146,22 @@ export class Rahmen {
   standAlter = (v: Vorsorge) => (v.staende.at(-1) ? monateZwischen(v.staende.at(-1)!.am, this.a.heute) : 0);
   // Was seitdem daraus geworden ist: Der alte Stand wächst, dazu kommen die Beiträge bis zum Monat „bis“. rate gilt im Monat und wächst
   // ab der Mitte ihres Monats. Eine Pause oder ein ruhender Vertrag zählt, eine Dynamik nicht.
-  standHeute(v: Vorsorge, rate: number, imJahr: number, bis: number, von = 0): { stand: number; eingezahlt: number } {
+  standHeute(
+    v: Vorsorge,
+    rate: number,
+    imJahr: number,
+    bis: number,
+    { zulage = 0, von = 0 } = {},
+  ): { stand: number; eingezahlt: number } {
     const alter = this.standAlter(v);
     const [pauseAb, pauseBis] = this.pauseFenster(v);
     let eingezahlt = 0;
     let gewartet = 0; // Beiträge mal Monate bis heute
     for (let m = Math.max(von, this.start - alter); m < Math.min(bis, this.start); m++) {
-      if (this.ruht(Math.floor(m / 12) - this.geburtsjahr, v.id)) continue;
-      const beitrag = m >= pauseAb && m < pauseBis ? v.pause!.beitrag : rate;
+      const imJahrAlt = Math.floor(m / 12) - this.geburtsjahr;
+      if (this.ruht(imJahrAlt, v.id)) continue;
+      const beitrag =
+        m >= pauseAb && m < pauseBis ? v.pause!.beitrag : this.ereignis(imJahrAlt, v.id, 'sparrate', rate) + zulage;
       eingezahlt += beitrag;
       gewartet += beitrag * (this.start - m - 0.5);
     }

@@ -1,7 +1,17 @@
 // Zweite, unabhängige Rechnung: aus Gesetz und Rechenregeln neu geschrieben, Monat für Monat und ohne Rechenkern und ohne src/rechnung.
 // Sie teilt mit der App nur die Wertedatei und das Datenmodell. Weichen beide ab, steckt in einer ein Fehler.
 import datei from '../werte/2027-01.json';
-import type { Avd, Betrieblich, Depot, Einnahme, Ereignis, Gesetzlich, Plan, Riester } from '../src/daten/modell';
+import type {
+  Avd,
+  Betrieblich,
+  Depot,
+  Einnahme,
+  Ereignis,
+  Gesetzlich,
+  Plan,
+  Riester,
+  Vorsorge,
+} from '../src/daten/modell';
 
 type W = { id: string; jahr: number; wert: number | Record<string, number>; status: string };
 const alle = (datei.werte as unknown as W[]).filter(w => w.status !== 'entwurf');
@@ -160,19 +170,38 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
 
   // ── Töpfe ──
   const hoch = (r: number) => (1 + r) ** (1 / 12);
-  const topfB = bavs.map(b => ({
-    b,
-    k: b.staende.at(-1)?.betrag ?? 0,
-    gezahlt: b.staende.at(-1)?.betrag ?? 0,
-    rente: 0,
-  }));
-  const topfR = riester.map(b => ({
-    b,
-    k: b.staende.at(-1)?.betrag ?? 0,
-    gezahlt: Math.max(b.eingezahlt, b.staende.at(-1)?.betrag ?? 0),
-    rente: 0,
-  }));
-  const topfA = { k: avd?.staende.at(-1)?.betrag ?? 0, gezahlt: avd?.staende.at(-1)?.betrag ?? 0 };
+  // Ein älterer Stand wird Monat für Monat bis heute fortgeschrieben, mit den Beiträgen, die seitdem geflossen sind
+  const bisHeute = (v: Vorsorge, satz: number, rate: number, zulagen = 0, fruehestens = 0, laeuft = true) => {
+    const letzterStand = v.staende.at(-1);
+    let k = letzterStand?.betrag ?? 0;
+    let eingezahlt = 0;
+    if (!letzterStand) return { k, eingezahlt };
+    const [sj, sm] = letzterStand.am.split('-').map(Number) as [number, number];
+    for (let m = sj * 12 + sm; m < start; m++) {
+      const j = Math.floor(m / 12);
+      const zahlt = laeuft && m >= fruehestens && m < Math.min(ab(v.beginn), arbeitEnde) && !ruht(j, v.id);
+      const c = !zahlt ? 0 : inPause(v, m) ? v.pause!.beitrag : (letztes(j, 'sparrate', v.id) ?? rate) + zulagen;
+      k = (k + c / 2) * hoch(satz) + c / 2;
+      eingezahlt += c;
+    }
+    return { k, eingezahlt };
+  };
+  const topfB = bavs.map(b => {
+    const satz =
+      (b.gesamtrendite ?? (b.fondsanteil / 100) * b.renditeFonds + (1 - b.fondsanteil / 100) * b.renditeRest) / 100;
+    const { k } = bisHeute(b, satz - b.kosten / 100, b.eigen + b.zuschuss);
+    return { b, k, gezahlt: k, rente: 0 };
+  });
+  const topfR = riester.map(b => {
+    const weiter = b.verwendung === 'behalten';
+    const { k } = bisHeute(b, (b.rendite - b.kosten) / 100, b.beitrag, b.zulageImJahr / 12, 0, weiter);
+    return { b, k, gezahlt: Math.max(b.eingezahlt, k), rente: 0 };
+  });
+  const zulageAvd = avd
+    ? 0.5 * Math.min(360, avd.beitrag * 12) + 0.25 * Math.max(0, Math.min(1800, avd.beitrag * 12) - 360)
+    : 0;
+  const kA = avd ? bisHeute(avd, (avd.rendite - avd.kosten) / 100, avd.beitrag, zulageAvd / 12, 2027 * 12).k : 0;
+  const topfA = { k: kA, gezahlt: kA };
   const topfU = { k: 0, gezahlt: 0 }; // topfU: Beiträge über 1.800 € im Jahr, ohne Förderung
   let pflichtA = 1;
   let avdErster = Infinity;
@@ -184,8 +213,11 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     vorab: number;
     jahr: number;
   }
-  const d0 = depot?.staende.at(-1)?.betrag ?? 0;
-  const schichten: Schicht[] = d0 ? [{ anteile: d0, kauf: Math.min(1, depot!.einstand / d0), vorab: 0, jahr: hj }] : [];
+  const alt = depot ? bisHeute(depot, (depot.rendite - depot.kosten) / 100, depot.sparrate) : { k: 0, eingezahlt: 0 };
+  const d0 = alt.k;
+  const schichten: Schicht[] = d0
+    ? [{ anteile: d0, kauf: Math.min(1, (depot!.einstand + alt.eingezahlt) / d0), vorab: 0, jahr: hj }]
+    : [];
   let kurs = 1;
   let rate = 0;
   let vorabOffen = 0;

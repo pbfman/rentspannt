@@ -14,7 +14,7 @@ Regeln, Annahmen und Vereinfachungen. Welche Werte man eintragen kann, steht unt
 
 - **Arbeiten bis:** ohne Angabe bis zum Beginn der gesetzlichen Rente. Danach fließen keine Beiträge mehr. Das Depot kann ein eigenes Ende haben.
 - **Pause:** Jede Vorsorge hat Dauer, Beginn und Beitrag in der Pause. Bei der gesetzlichen Rente steht stattdessen, wie viel Prozent der Punkte weiterlaufen.
-- **Älterer Stand:** Liegt der eingetragene Stand Monate zurück, wird er mit Beiträgen und Rendite bis heute hochgerechnet.
+- **Älterer Stand:** Liegt der eingetragene Stand Monate zurück, wird er mit Beiträgen und Rendite bis heute hochgerechnet. Beiträge zählen bis zum Ende der Arbeit, zum Sparende oder zum Beginn der Auszahlung, eine Pause mit ihrem eigenen Beitrag.
 - **Ereignisse** (Teilzeit, Gehaltssprung, Sparrate, Einmalzahlung, Vertrag ruht) gelten ab Januar des Jahres, in dem man so alt wird. Von mehreren gleicher Art gilt das nach Alter letzte. Was in der Vergangenheit liegt, zählt nicht mehr, denn Gehalt, Sparrate und Stand von heute enthalten es schon.
 
 ## Die Bausteine

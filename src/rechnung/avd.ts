@@ -80,7 +80,7 @@ export class Altersvorsorgedepot {
     let stand = 0;
     if (eigenes) {
       const zulage = K.zulageGrund(Math.min(p.beitrag * 12, K.AVD.fMax), K.AVD) / 12;
-      stand = r.standHeute(p, p.beitrag + zulage, P(p.rendite) - P(p.kosten), f.eingezahltBis(p), START).stand;
+      stand = r.standHeute(p, p.beitrag, P(p.rendite) - P(p.kosten), f.eingezahltBis(p), { zulage, von: START }).stand;
       r.D(p.id).standJetzt = stand;
     }
     for (const v of uebertragen) stand += Math.max(0, riesterStand(r, v, f) - v.wechselkosten);

@@ -112,8 +112,8 @@ export class BetrieblicheVertraege {
 }
 
 export const riesterStand = (r: Rahmen, p: Riester, f: Fristen) => {
-  const beitrag = p.verwendung === 'behalten' ? p.beitrag + p.zulageImJahr / 12 : 0;
-  return r.standHeute(p, beitrag, P(p.rendite) - P(p.kosten), f.eingezahltBis(p)).stand;
+  const bis = p.verwendung === 'behalten' ? f.eingezahltBis(p) : 0;
+  return r.standHeute(p, p.beitrag, P(p.rendite) - P(p.kosten), bis, { zulage: p.zulageImJahr / 12 }).stand;
 };
 
 // Riester-Verträge, die weiterlaufen oder ruhen. Ein übertragener geht im AVD auf.
