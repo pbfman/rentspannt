@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { gueltigeWerte, MITGELIEFERT, pruefeDatei, schluessel, tabelle, uebertrage, KEINE_WAHL } from '../src/gesetz';
+import {
+  gueltigeWerte,
+  jeJahr,
+  MITGELIEFERT,
+  pruefeDatei,
+  schluessel,
+  tabelle,
+  uebertrage,
+  KEINE_WAHL,
+} from '../src/gesetz';
 import { neuesIch } from '../src/daten/modell';
 import { jahreswerte, weltAufbauen } from '../src/rechnung/annahmen';
 import { neuerKern } from '../src/rechnung/kern';
@@ -84,7 +93,12 @@ describe('Übertragung auf den Kern', () => {
 });
 
 describe('Übergabe an den Rechenkern', () => {
-  const kern = (werte = gueltigeWerte()) => uebertrage(neuerKern(), werte) as unknown as Record<string, unknown>;
+  const kern = () => {
+    const werte = gueltigeWerte();
+    const K = uebertrage(neuerKern(), werte);
+    jeJahr(K, werte)(2026);
+    return K as unknown as Record<string, unknown>;
+  };
   // Der Kern führt manche Werte in Prozent, die Wertedatei als Anteil. Jede Zahl für 2026 muss deshalb genau seine sein.
   it('jeder Wert für 2026 kommt in der Einheit an, die der Kern erwartet', () => {
     const original = neuerKern() as unknown as Record<string, unknown>;

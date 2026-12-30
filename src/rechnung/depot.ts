@@ -326,7 +326,7 @@ export class Depots {
   private steuerAuf(gewinn: number, verlust: number, l: Jahreslage, { zvE, steuer, profil }: Steuerlage) {
     const { K, ich, A } = this.r;
     const freibetrag = Math.min(
-      ich.verheiratet ? 2000 : 1000,
+      ich.verheiratet ? K.LAW.sparerPB : K.LAW.sparerPB / 2,
       this.depots.reduce((s, x) => s + x.p.freistellung, 0),
     );
     const satz = ich.kapSteuerAb != null && l.j >= ich.kapSteuerAb ? P(ich.kapSteuerSatz) : K.LAW.abgSt;

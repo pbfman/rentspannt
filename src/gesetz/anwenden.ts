@@ -128,9 +128,7 @@ export function uebertrage(K: Kern, werte: Map<string, Wert>): Kern {
     bez: t('bezugsgroesse'),
     rw: t('rentenwert'),
     rvSatz: beitragssaetze(t('rv.beitragssatz')),
-    kvGen: neuester('kv.allgemein'),
     pv: neuester('pv.beitragssatz'),
-    pvKinderlos: neuester('pv.kinderlos'),
   });
   const tarif: Record<number, object> = {};
   for (const w of werte.values())
@@ -138,15 +136,9 @@ export function uebertrage(K: Kern, werte: Map<string, Wert>): Kern {
   K.LAW.tariff = tarif;
   // Der Kern führt den Basiszins als einzigen Wert in Prozent
   K.LAW.basiszins = Object.fromEntries(Object.entries(t('basiszins')).map(([jahr, anteil]) => [jahr, anteil * 100]));
-  K.LAW.sparerPB = 2 * neuester('sparer.pauschbetrag');
+  const original = K.LAW.besteuerungsanteil as (jahr: number) => number;
+  K.LAW.besteuerungsanteil = besteuerungsanteil(t('rente.besteuerungsanteil'), original);
   Object.assign(K.AVD, {
-    g1: neuester('avd.zulage1'),
-    g1Cap: neuester('avd.zulage1Bis'),
-    g2: neuester('avd.zulage2'),
-    fMax: neuester('avd.foerderBis'),
-    minEigen: neuester('avd.mindestbeitrag'),
-    kindMax: neuester('avd.kinderzulage'),
-    einMax: neuester('avd.hoechstbeitrag'),
     payMin: neuester('avd.auszahlungAb'),
     payMax: neuester('avd.auszahlungBis'),
     planEndMin: neuester('avd.planMindestens'),
@@ -154,6 +146,50 @@ export function uebertrage(K: Kern, werte: Map<string, Wert>): Kern {
   });
   return K;
 }
+
+// Größen, für die der Kern nur eine Zahl kennt, obwohl das Gesetz sie jederzeit ab einem Jahr ändern kann
+const JE_JAHR = [
+  ['SV', 'kvGen', 'kv.allgemein', 1],
+  ['SV', 'pvKinderlos', 'pv.kinderlos', 1],
+  ['LAW', 'sparerPB', 'sparer.pauschbetrag', 2], // im Kern für Verheiratete
+  ['AVD', 'g1', 'avd.zulage1', 1],
+  ['AVD', 'g1Cap', 'avd.zulage1Bis', 1],
+  ['AVD', 'g2', 'avd.zulage2', 1],
+  ['AVD', 'fMax', 'avd.foerderBis', 1],
+  ['AVD', 'minEigen', 'avd.mindestbeitrag', 1],
+  ['AVD', 'kindMax', 'avd.kinderzulage', 1],
+  ['AVD', 'einMax', 'avd.hoechstbeitrag', 1],
+] as const;
+
+// Stellt diese Größen auf ein Jahr ein. Die Rechnung ruft das vor jedem Jahr auf, sonst gälte ein neuer Wert schon vorher.
+export function jeJahr(K: Kern, werte: Map<string, Wert>): (jahr: number) => void {
+  const wechsel = [...new Set(JE_JAHR.flatMap(([, , id]) => Object.keys(tabelle(werte, id)).map(Number)))].sort(
+    (a, b) => a - b,
+  );
+  let jetzt = NaN;
+  return jahr => {
+    const stufe = wechsel.filter(x => x <= jahr).at(-1) ?? wechsel[0]!;
+    if (stufe === jetzt) return;
+    jetzt = stufe;
+    for (const [teil, feld, id, mal] of JE_JAHR)
+      (K[teil] as Record<string, number>)[feld] = mal * wertFuer(werte, id, stufe);
+  };
+}
+
+// Steuerpflichtiger Teil neuer Renten: zwischen den eingetragenen Jahren gleichmäßig steigend, davor nach dem Kern
+const besteuerungsanteil = (t: Record<number, number>, vorher: (jahr: number) => number) => {
+  const jahre = Object.keys(t)
+    .map(Number)
+    .sort((a, b) => a - b);
+  return (jahr: number): number => {
+    const b = jahre.find(x => x >= jahr);
+    if (jahr < jahre[0]!) return vorher(jahr);
+    if (b === undefined) return t[jahre.at(-1)!]!;
+    if (b === jahr) return t[b]!;
+    const a = jahre.filter(x => x < jahr).at(-1)!;
+    return t[a]! + ((t[b]! - t[a]!) * (jahr - a)) / (b - a);
+  };
+};
 
 // Zwischen den Stützjahren der Vorausberechnung wird gleichmäßig ergänzt.
 function beitragssaetze(t: Record<number, number>): Record<number, number> {

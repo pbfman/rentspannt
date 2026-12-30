@@ -19,6 +19,7 @@ const summe = <T>(liste: Iterable<T>, wert: (x: T) => number) => [...liste].redu
 export function laufe(a: Auftrag): Lauf {
   const r = new Rahmen(a);
   const { ich, K, werte, start } = r;
+  a.welt.stelleEin(r.startJahr);
   const E = a.entnahme;
   const nach = <V extends Vorsorge>(art: V['art']) => a.vorsorgen.filter((v): v is V => v.art === art);
   const grv = nach<Gesetzlich>('gesetzlich')[0];

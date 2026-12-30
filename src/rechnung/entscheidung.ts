@@ -30,6 +30,8 @@ export function lohntSich(plan: Plan, id: string, entnahme: number, heute: strin
     (x): x is Avd | Betrieblich => x.id === id && !x.aus && (x.art === 'avd' || x.art === 'betrieblich'),
   );
   if (!v) return null;
+  const jahr = Number(heute.slice(0, 4));
+  const werte = gueltigeWerte(plan.gesetz);
   const muster = plan.vorsorgen.find((x): x is Depot => x.art === 'depot' && !x.aus);
   const depot = (sparrate: number, anders: Partial<Depot> = {}) =>
     neuesDepot({
@@ -41,14 +43,12 @@ export function lohntSich(plan: Plan, id: string, entnahme: number, heute: strin
       pause: undefined,
       sparplaene: [],
       sparBis: null,
-      freistellung: muster ? 0 : 1000,
+      freistellung: muster ? 0 : wertFuer(werte, 'sparer.pauschbetrag', jahr),
       dynamik: v.dynamik,
       sparrate,
       ...anders,
     });
   const netto = gleichwert(plan, entnahme, heute);
-  const jahr = Number(heute.slice(0, 4));
-  const werte = gueltigeWerte(plan.gesetz);
   const mit = (vertrag: Record<string, unknown>, insDepot: number, anders?: Partial<Depot>): Aenderung => ({
     ich: {},
     dazu: [depot(insDepot, anders)],
