@@ -114,14 +114,22 @@ ok(
 );
 await warte(500);
 const kopf = () => p.locator('#kopf h1').textContent();
+// Welches Fenster bekommt den Tastendruck? Meldet der Emulator „reagiert nicht“, liegt ein Systemfenster über der App.
+const fokus = () => /mCurrentFocus=.*/.exec(adb('shell', 'dumpsys', 'window'))?.[0] ?? 'unbekannt';
 const davor = await kopf();
+const fokusDavor = fokus();
+ok('App hat den Fokus', await bis(() => fokus().includes(PAKET), 30_000), fokusDavor);
 const t0 = Date.now();
 adb('shell', 'input', 'keyevent', 'BACK');
-ok(
-  'Zurück-Taste schließt die Unterseite',
-  await bis(async () => (await kopf()) === 'Aktuell', 8000),
-  `${davor} → ${await kopf()}, ${Date.now() - t0} ms`,
-);
+const zurueck = await bis(async () => (await kopf()) === 'Aktuell', 8000);
+ok('Zurück-Taste schließt die Unterseite', zurueck, `${davor} → ${await kopf()}, ${Date.now() - t0} ms`);
+if (!zurueck) {
+  console.log(`  Fokus vorher ${fokusDavor}, jetzt ${fokus()}, Tastatur ${tastatur() ? 'offen' : 'zu'}`);
+  const wichtig = /ANR in|not responding|KeyEvent|ImeTracker|BackNav|Capacitor/;
+  const zeilen = adb('logcat', '-d', '-t', '4000').split('\n');
+  console.log(zeilen.filter(z => wichtig.test(z)).slice(-60).join('\n'));
+  await p.evaluate(() => document.querySelector('.bk')?.click());
+}
 // Unter Last: 25-mal öffnen, Wert ändern und fast sofort „Zurück“, während die App noch rechnet
 const dauer = [];
 let haengt = 0;
