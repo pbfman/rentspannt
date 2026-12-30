@@ -183,11 +183,11 @@ export function useUebersicht() {
           </div>
           <div className="row">
             <span>Steuern</span>
-            <b>−{N(e.steuer)}</b>
+            <b>{N(-e.steuer)}</b>
           </div>
           <div className="row">
             <span>Kranken- und Pflegekasse</span>
-            <b>−{N(e.krankenkasse)}</b>
+            <b>{N(-e.krankenkasse)}</b>
           </div>
         </div>
         <Mehr k="abz" titel="Abzüge je Vorsorge">
