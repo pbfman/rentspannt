@@ -62,24 +62,6 @@ try {
 } catch {
   /* war nicht installiert */
 }
-// Ein frischer Emulator bringt erst die Google-Dienste auf den neuesten Stand. Jede WebView holt sich beim Start eine Schrift bei
-// ihnen, und Android beendet die App mit, wenn sich die Dienste in dem Moment neu starten. Deshalb ohne Netz (die App braucht keins)
-// und erst, wenn die Dienste 40 Sekunden lang durchlaufen.
-adb('shell', 'svc', 'wifi', 'disable');
-adb('shell', 'svc', 'data', 'disable');
-const dienste = () => {
-  try {
-    return adb('shell', 'pidof', 'com.google.android.gms.persistent').trim();
-  } catch {
-    return '';
-  }
-};
-const beginn = Date.now();
-for (let pid = '', seit = beginn; Date.now() - beginn < 300_000 && Date.now() - seit < 40_000; await warte(1000)) {
-  const jetzt = dienste();
-  if (!jetzt || jetzt !== pid) [pid, seit] = [jetzt, Date.now()];
-}
-console.log(`Google-Dienste ruhig nach ${Math.round((Date.now() - beginn) / 1000)} s`);
 adb('install', '-r', APK);
 adb('logcat', '-c');
 
@@ -133,7 +115,7 @@ ok(
 await warte(500);
 const kopf = () => p.locator('#kopf h1').textContent();
 // Nur für das Protokoll: Welches Fenster bekommt den Tastendruck?
-const fokus = () => /mCurrentFocus=.*/.exec(adb('shell', 'dumpsys', 'window'))?.[0] ?? 'unbekannt';
+const fokus = () => /FocusedWindows:\s*([^\n]*)/.exec(adb('shell', 'dumpsys', 'input'))?.[1] ?? 'unbekannt';
 const davor = await kopf();
 const fokusDavor = fokus();
 const t0 = Date.now();
@@ -142,7 +124,7 @@ const zurueck = await bis(async () => (await kopf()) === 'Aktuell', 8000);
 ok('Zurück-Taste schließt die Unterseite', zurueck, `${davor} → ${await kopf()}, ${Date.now() - t0} ms`);
 if (!zurueck) {
   console.log(`  Fokus vorher ${fokusDavor}, jetzt ${fokus()}, Tastatur ${tastatur() ? 'offen' : 'zu'}`);
-  const wichtig = /ANR in|not responding|KeyEvent|ImeTracker|BackNav|Capacitor/;
+  const wichtig = /ANR in|not responding|ActivityTaskManager|ImeTracker|BackNav/;
   const zeilen = adb('logcat', '-d', '-t', '4000').split('\n');
   console.log(
     zeilen
