@@ -127,7 +127,12 @@ if (!zurueck) {
   console.log(`  Fokus vorher ${fokusDavor}, jetzt ${fokus()}, Tastatur ${tastatur() ? 'offen' : 'zu'}`);
   const wichtig = /ANR in|not responding|KeyEvent|ImeTracker|BackNav|Capacitor/;
   const zeilen = adb('logcat', '-d', '-t', '4000').split('\n');
-  console.log(zeilen.filter(z => wichtig.test(z)).slice(-60).join('\n'));
+  console.log(
+    zeilen
+      .filter(z => wichtig.test(z))
+      .slice(-60)
+      .join('\n'),
+  );
   await p.evaluate(() => document.querySelector('.bk')?.click());
 }
 // Unter Last: 25-mal öffnen, Wert ändern und fast sofort „Zurück“, während die App noch rechnet
