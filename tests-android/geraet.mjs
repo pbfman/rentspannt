@@ -30,6 +30,10 @@ const ok = (was, bedingung, mehr = '') => {
     process.exitCode = 1;
   }
 };
+const bis = async (f, ms) => {
+  for (const ende = Date.now() + ms; Date.now() < ende; await warte(100)) if (await f()) return true;
+  return false;
+};
 const starte = () => adb('shell', 'am', 'start', '-W', '-n', `${PAKET}/.MainActivity`);
 const stoppe = () => adb('shell', 'am', 'force-stop', PAKET);
 
@@ -93,6 +97,20 @@ await p
   .waitFor();
 ok('500 Verläufe rechnen im Hintergrund', true, `${Date.now() - t} ms`);
 
+// Nichts von fremden Servern, auch keine Schriften: Android-Bausteine fragen sonst beim Start die Google-Dienste nach einer
+// Emoji-Schrift. Aktualisieren die sich in dem Moment, beendet Android die App gleich mit.
+const schriftdienst = () =>
+  adb('shell', 'dumpsys', 'activity', 'providers')
+    .split(/\n(?=\s*\* ContentProviderRecord)/)
+    .some(x => /FontsProvider/.test(x) && /->\s*\d+:dev\.broesamle\.rentspannt/.test(x));
+stoppe();
+await warte(500);
+adb('shell', 'am', 'start', '-n', `${PAKET}/.MainActivity`);
+ok('App fragt keine Schrift bei den Google-Diensten ab', !(await bis(schriftdienst, 12_000)));
+p = await seite();
+horche(p);
+await p.getByText('Woher das Geld kommt').waitFor();
+
 // 2 Ändern, beenden, neu starten
 await p.locator('#tabs').getByRole('button', { name: 'Aktuell' }).click();
 await p.locator('.po').filter({ hasText: 'Depot' }).first().click();
@@ -101,10 +119,6 @@ await feld.fill('777');
 await feld.press('Enter');
 // Ist die Tastatur noch offen, schließt „Zurück“ zuerst sie (so macht es Android überall). Deshalb erst abwarten, dann einmal drücken.
 const tastatur = () => /mInputShown=true/.test(adb('shell', 'dumpsys', 'input_method'));
-const bis = async (f, ms) => {
-  for (const ende = Date.now() + ms; Date.now() < ende; await warte(250)) if (await f()) return true;
-  return false;
-};
 await warte(1500);
 const warOffen = tastatur();
 ok(
