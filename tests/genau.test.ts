@@ -486,8 +486,8 @@ describe('Private Krankenkasse und Steuer bei laufender Rente', () => {
     });
   it('eigener Beitrag abzüglich des halben allgemeinen Beitrags auf die Rente', () => {
     const e = r(rentner({ kvAlter: 'privat', pkvBeitrag: 600 }));
-    const j = e.jahre[0]!; // 2027: 2 % teurer als 2026
-    expect(j.posten[0]!.krankenkasse).toBeCloseTo(600 * 1.02 - (j.posten[0]!.brutto * (0.146 + 0.029)) / 2, 6);
+    const j = e.jahre[0]!; // 2027, gerechnet ab Januar: im Mittel ein halbes Jahr Inflation
+    expect(j.posten[0]!.krankenkasse).toBeCloseTo(600 * 1.02 ** 0.5 - (j.posten[0]!.brutto * (0.146 + 0.029)) / 2, 6);
   });
   it('beginnt die Rechnung mitten im Jahr, gilt der Steuersatz des ganzen Jahres', () => {
     // Beginn 2021: 81 % steuerpflichtig. Juni bis Dezember 2026, gerechnet wird aufs Jahr
@@ -983,7 +983,7 @@ describe('Leitplanken Jahr für Jahr', () => {
     e.jahre
       .filter(j => j.alter < 95)
       .forEach((j, k) => {
-        const preis = 1.02 ** (k + 1);
+        const preis = 1.02 ** (k + 0.5); // Mitte des Jahres, gerechnet ab Januar 2027
         const quote = (rate * 12) / (wert / preis);
         if (k === 0) start = quote;
         else if (quote > start * 1.2) rate *= 0.9;

@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">Rentspannt</string>
     <string name="title_activity_main">Rentspannt</string>
-    <string name="package_name">dev.broesamle.rentspannt</string>
-    <string name="custom_url_scheme">dev.broesamle.rentspannt</string>
+    <string name="package_name">rentspannt.pbfman.de</string>
+    <string name="custom_url_scheme">rentspannt.pbfman.de</string>
 </resources>

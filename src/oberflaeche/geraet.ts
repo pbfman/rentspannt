@@ -29,6 +29,9 @@ export const statusleiste = (a: 'auto' | 'light' | 'dark') =>
 
 export const sichtschutz = (an: boolean) => (an ? PrivacyScreen.enable() : PrivacyScreen.disable());
 
+// Die laufende Nummer, unter der diese Fassung im Play Store liegt
+export const baunummer = async () => (await App.getInfo()).build;
+
 export async function geraetIstGesichert() {
   return (await BiometricAuth.checkBiometry()).deviceIsSecure;
 }

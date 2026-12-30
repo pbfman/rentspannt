@@ -4,8 +4,24 @@ import kernLizenz from '../../../kern/vorsorgeplan/LICENSE?raw';
 import interLizenz from '../../../node_modules/@fontsource/inter/LICENSE?raw';
 import outfitLizenz from '../../../node_modules/@fontsource/outfit/LICENSE?raw';
 import reactLizenz from '../../../node_modules/react/LICENSE?raw';
+import { useEffect, useState } from 'react';
+import { version } from '../../../package.json';
 import { ANDROID, WERTE_QUELLE } from '../umgebung';
 import { Rechtliches } from './Rechtliches';
+
+// Eine Nummer für beide Fassungen, es ist derselbe Code. Auf Android dazu die Baunummer aus dem Play Store.
+export function Fassung() {
+  const [bau, setBau] = useState('');
+  useEffect(() => {
+    if (ANDROID) void import('../geraet').then(g => g.baunummer()).then(setBau, () => undefined);
+  }, []);
+  return (
+    <p className="s">
+      {ANDROID ? 'Android-App' : 'Webversion'} {version}
+      {bau && ` (${bau})`}
+    </p>
+  );
+}
 
 export function Ueber() {
   return (
@@ -13,6 +29,7 @@ export function Ueber() {
       <p>
         <b>Rentspannt – dein Rentenplaner.</b> Open Source, ohne Konto, ohne Werbung.
       </p>
+      <Fassung />
       <p>
         Rentspannt ist keine Finanz-, Steuer- oder Rechtsberatung. Alle Ergebnisse sind Schätzungen ohne Gewähr. Die App
         empfiehlt keine einzelnen Produkte oder Anbieter.

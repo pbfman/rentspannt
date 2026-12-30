@@ -92,6 +92,7 @@ export interface EntnahmeErgebnis {
 export interface Ergebnis {
   alterHeute: number;
   vollAlter: number; // ab diesem Alter läuft alles
+  vollJahr: number; // das Jahr, aus dem diese Beträge stammen
   preisindex: number; // Preisniveau im Jahr „alles läuft“, für heutige Kaufkraft teilen
   nettoImMonat: number;
   bruttoImMonat: number;

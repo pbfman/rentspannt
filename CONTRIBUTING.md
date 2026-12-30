@@ -62,5 +62,6 @@ Android braucht mehr, siehe [docs/android.md](docs/android.md).
 2. Ein Thema je Pull Request, mit einem Satz, was sich für wen ändert.
 3. `npm run test:alle` läuft durch. Die Prüfung auf GitHub baut zusätzlich Docker-Container und Android-App und lässt die App bei Änderungen am Android-Teil in Emulatoren laufen.
 4. Wenn etwas anders entschieden wurde als bisher, kurz in [docs/entscheidungen.md](docs/entscheidungen.md) festhalten.
+5. Die Version zählt GitHub nach dem Mergen selbst weiter, wenn sich an der App etwas geändert hat: ohne Marke 1.2.3 → 1.2.4, mit `[minor]` in einer Commit-Nachricht 1.2.3 → 1.3.0 (neue Funktion), mit `[major]` 1.2.3 → 2.0.0 (großer Umbau).
 
 Beiträge stehen unter derselben Lizenz wie das Projekt, der [GNU AGPL 3.0 oder neuer](LICENSE).

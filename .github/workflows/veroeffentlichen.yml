@@ -29,11 +29,12 @@ jobs:
           rsync -a --delete --checksum --exclude .git dist/ "$RUNNER_TEMP/web/"
           diff -r --exclude .git dist "$RUNNER_TEMP/web"
           node tools/pruefe-web.mjs "$RUNNER_TEMP/web"
+          version=$(node -p "require('./package.json').version")
           cd "$RUNNER_TEMP/web"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
-          git diff --staged --quiet || git commit -qm "Webversion aus ${GITHUB_SHA::7}"
+          git diff --staged --quiet || git commit -qm "Webversion $version aus ${GITHUB_SHA::7}"
           git push -q origin webversion
       - name: Kommt die neue Fassung an?
         run: node tools/pruefe-live.mjs dist https://app.rentspannt.pbfman.de/

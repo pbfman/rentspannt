@@ -33,7 +33,14 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
   const [gj, gm, gt] = ich.geburtsdatum.split('-').map(Number) as [number, number, number];
   const geb = gj * 12 + gm - 1 + (gt > 1 ? 1 : 0);
   const ab = (alter: number) => geb + Math.round(alter * 12);
-  const preis = (j: number) => (1 + inf) ** (j - hj);
+  // Preise steigen jeden Monat. Für ein Jahr zählt das Mittel der Monate, die noch kommen, verglichen mit dem Beginn der Rechnung.
+  const imMittel = (satz: number, j: number) => {
+    let summe = 0;
+    let n = 0;
+    for (let m = Math.max(start, j * 12); m < (j + 1) * 12; m++, n++) summe += (1 + satz) ** ((m + 0.5 - start) / 12);
+    return summe / n;
+  };
+  const preis = (j: number) => imMittel(inf, j);
   const hole = <T>(art: string) => plan.vorsorgen.filter(v => v.art === art) as T[];
   const grv = hole<Gesetzlich>('gesetzlich')[0];
   const bavs = hole<Betrieblich>('betrieblich');
@@ -143,7 +150,9 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
   const zugang =
     monate67 >= 0
       ? 1 + monate67 * 0.005
-      : grv && grv.versicherungsjahre + (Math.min(arbeitEnde, rentenAb) - start) / 12 >= 45 && monate67 >= -24
+      : grv &&
+          grv.versicherungsjahre + Math.max(0, Math.min(arbeitEnde, rentenAb) - start) / 12 >= 45 &&
+          monate67 >= -24
         ? 1
         : 1 + monate67 * 0.003;
   const rentenJahr = Math.floor(rentenAb / 12);
@@ -365,7 +374,7 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
       }
       for (const e of einnahmen)
         if (m >= ab(e.beginn) && (e.bis == null || m < ab(e.bis))) {
-          const x = e.betrag * (1 + e.waechst / 100) ** (j - hj);
+          const x = e.betrag * imMittel(e.waechst / 100, j);
           gib(e.id, x, e.steuerpflichtig ? x : 0);
         }
       if (depot) {

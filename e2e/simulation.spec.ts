@@ -85,7 +85,7 @@ test('Simulation mit eigenem Entnahme-Szenario: rechnet damit, „Aktuell“ ble
   await page.getByRole('dialog').getByRole('button', { name: 'Kapital erhalten' }).click();
   await reiter(page, 'Übersicht');
   await page.locator('#szov').selectOption('1');
-  await expect(page.locator('.big').first()).toContainText('2.850');
+  await expect(page.locator('.big').first()).toContainText('2.880');
   await reiter(page, 'Simulation');
   if (istHandy(page)) await page.getByRole('button', { name: 'Einstellen', exact: true }).click();
   const wahl = page.locator('#sz-A');
@@ -94,8 +94,8 @@ test('Simulation mit eigenem Entnahme-Szenario: rechnet damit, „Aktuell“ ble
   await expect(page.getByRole('button', { name: /^Simulation A Entnahme 2: Kapital erhalten/ })).toBeVisible();
   if (istHandy(page)) await page.getByRole('button', { name: 'Vergleichen', exact: true }).first().click();
   const netto = page.locator('.lg button b');
-  await expect(netto.nth(0)).toHaveText('2.850 €');
-  await expect(netto.nth(1)).not.toHaveText('2.850 €');
+  await expect(netto.nth(0)).toHaveText('2.880 €');
+  await expect(netto.nth(1)).not.toHaveText('2.880 €');
   await expect(page.getByText(/^\s*A: Szenario 2, Kapital erhalten/)).toBeVisible();
   // Umschalten für „Aktuell“ lässt die Simulation in Ruhe, und die Wahl übersteht das Neuladen
   const a = await netto.nth(1).textContent();

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
 
 test('Neue Werte: Wirkung sehen, ablehnen und zurücknehmen', async ({ page }) => {
@@ -86,4 +87,11 @@ test('Ohne angegebene Webseite steht nichts von Datenschutz oder Impressum da: V
   await beispiel(page);
   await reiter(page, 'Mehr');
   await expect(page.locator('.recht')).toHaveCount(0);
+});
+
+test('Unter „Mehr“ steht die Version', async ({ page }) => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+  await beispiel(page);
+  await reiter(page, 'Mehr');
+  await expect(page.getByText(`Webversion ${version}`, { exact: true })).toBeVisible();
 });

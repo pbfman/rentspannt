@@ -68,9 +68,12 @@ describe('Gegenprobe zum Original', () => {
         ],
         entnahme: neueEntnahme(1, { bis: 95 }),
       });
-      const abweichung = Math.abs(eigen / original - 1);
+      // Das Original nennt Beträge in Preisen des Jahres 2026, also im Mittel von Mitte 2026. Die App nennt sie in Preisen von heute,
+      // hier Anfang Januar 2027. Dazwischen liegt ein halbes Jahr Inflation.
+      const inPreisen2026 = eigen / (1 + inflation / 100) ** 0.5;
+      const abweichung = Math.abs(inPreisen2026 / original - 1);
       console.log(
-        `Jahrgang ${jahrgang}: Original ${original.toFixed(2)} €, eigene Rechnung ${eigen.toFixed(2)} €, Abweichung ${(abweichung * 100).toFixed(3)} %`,
+        `Jahrgang ${jahrgang}: Original ${original.toFixed(2)} €, eigene Rechnung ${inPreisen2026.toFixed(2)} €, Abweichung ${(abweichung * 100).toFixed(3)} %`,
       );
       if (brutto === 40000) expect(original).toBeCloseTo(R.gegenprobeOriginal.nettoImMonat, 1);
       expect(abweichung).toBeLessThan(R.gegenprobeOriginal.abweichungHoechstens);

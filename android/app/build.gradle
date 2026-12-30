@@ -8,10 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "dev.broesamle.rentspannt"
+    namespace = "rentspannt.pbfman.de"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "dev.broesamle.rentspannt"
+        applicationId "rentspannt.pbfman.de"
         minSdkVersion rootProject.ext.minSdkVersion
         // Jede Fassung im Play Store braucht eine höhere Nummer; die Aktion „Android-Verkaufsfassung“ zählt sie hoch
         versionCode((System.getenv('RENTSPANNT_NUMMER') ?: '1') as int)
