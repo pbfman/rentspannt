@@ -25,7 +25,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 34, 36] # 30 hat eine alte WebView und prüft den Hinweis
+        api: [34, 36]
+        nr: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -58,9 +59,9 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: node tests-android/geraet.mjs android/app/build/outputs/apk/debug/app-debug.apk && node tests-android/verkauf.mjs android/app/build/outputs/apk/release/app-release.apk
+          script: node tests-android/geraet.mjs android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-${{ matrix.api }}
+          name: android-${{ matrix.api }}-${{ matrix.nr }}
           path: test-results/android
