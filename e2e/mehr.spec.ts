@@ -77,3 +77,13 @@ test('Alles ist für alle da: kein Plus, keine Schranke, keine Preise', async ({
   await page.getByRole('dialog').getByRole('button', { name: 'Kapital erhalten' }).click();
   await expect(page.getByRole('button', { name: /^Szenario 2 Kapital erhalten/ })).toBeVisible();
 });
+
+test('Ohne angegebene Webseite steht nichts von Datenschutz oder Impressum da: Verantwortlich ist, wer selbst betreibt', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await expect(page.locator('.recht')).toHaveCount(0);
+  await beispiel(page);
+  await reiter(page, 'Mehr');
+  await expect(page.locator('.recht')).toHaveCount(0);
+});

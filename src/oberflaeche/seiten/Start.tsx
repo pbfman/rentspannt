@@ -1,6 +1,7 @@
 import { Logo } from '../bausteine/Logo';
 import { beispielPlan } from '../../daten/beispiel';
 import { useApp } from '../zustand';
+import { Rechtliches } from './Datenschutz';
 import { LokalHinweis } from './Lokal';
 import { LadeKnopf } from './Sicherung';
 
@@ -38,6 +39,7 @@ export function Start() {
       <p style={{ fontSize: 13 }}>
         Rentspannt ist keine Finanz-, Steuer- oder Rechtsberatung. Alle Ergebnisse sind Schätzungen ohne Gewähr.
       </p>
+      <Rechtliches />
     </div>
   );
 }

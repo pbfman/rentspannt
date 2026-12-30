@@ -1771,6 +1771,10 @@ a {
 .text h3 {
   margin-top: 6px;
 }
+.text section {
+  display: grid;
+  gap: 8px;
+}
 .nurlesen {
   position: absolute;
   width: 1px;
@@ -1866,6 +1870,27 @@ input[type='file'] {
   width: 16px;
   height: 16px;
   margin-top: 1px;
+}
+.recht {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.recht :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.start .recht :is(a, button) {
+  color: var(--ink);
 }
 .hier u {
   text-underline-offset: 2px;

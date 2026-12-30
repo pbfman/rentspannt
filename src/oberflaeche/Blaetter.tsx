@@ -7,6 +7,7 @@ import { MenueBlatt, NameBlatt, WaehlenBlatt } from './blaetter/Auswahl';
 import { NeueSimulationBlatt, NeuesSzenarioBlatt } from './blaetter/Neu';
 import { NeueVorsorgeBlatt } from './blaetter/NeueVorsorge';
 import { Blatt } from './bausteine/Basis';
+import { DatenschutzBlatt } from './seiten/Datenschutz';
 import { LokalBlatt } from './seiten/Lokal';
 import { StandBlatt } from './seiten/Stand';
 import { PasswortBlatt, Sicherung } from './seiten/Sicherung';
@@ -41,6 +42,11 @@ const BLAETTER: Record<string, ComponentType<BlattProps>> = {
   lokal: ({ zu }) => (
     <Blatt titel="Deine Zahlen bleiben hier" zu={zu}>
       <LokalBlatt />
+    </Blatt>
+  ),
+  datenschutz: ({ zu }) => (
+    <Blatt titel="Datenschutz" zu={zu}>
+      <DatenschutzBlatt />
     </Blatt>
   ),
   stand: ({ b, zu }) => (

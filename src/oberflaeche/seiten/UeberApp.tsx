@@ -4,7 +4,8 @@ import kernLizenz from '../../../kern/vorsorgeplan/LICENSE?raw';
 import interLizenz from '../../../node_modules/@fontsource/inter/LICENSE?raw';
 import outfitLizenz from '../../../node_modules/@fontsource/outfit/LICENSE?raw';
 import reactLizenz from '../../../node_modules/react/LICENSE?raw';
-import { ANDROID, WEBSITE, WERTE_QUELLE } from '../umgebung';
+import { ANDROID, WERTE_QUELLE } from '../umgebung';
+import { Rechtliches } from './Datenschutz';
 
 export function Ueber() {
   return (
@@ -24,17 +25,7 @@ export function Ueber() {
           ? 'Nur bei der Suche nach neuen Werten ruft die App die Wertedatei ab, automatisch nur, wenn du das einstellst. Dabei sieht der Server deine IP-Adresse.'
           : 'Die App ruft im Betrieb nichts aus dem Internet ab.'}
       </p>
-      {WEBSITE && (
-        <p>
-          <a href={`${WEBSITE}/impressum`} target="_blank" rel="noopener">
-            Impressum
-          </a>{' '}
-          ·{' '}
-          <a href={`${WEBSITE}/datenschutz-app`} target="_blank" rel="noopener">
-            Datenschutz
-          </a>
-        </p>
-      )}
+      <Rechtliches />
       <p>
         <a href="https://github.com/pbfman/rentspannt" target="_blank" rel="noopener noreferrer">
           Quelltext auf GitHub

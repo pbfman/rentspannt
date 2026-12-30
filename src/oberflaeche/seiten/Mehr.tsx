@@ -6,6 +6,7 @@ import { Abschnitt, Segment } from '../bausteine/Basis';
 import { lies, merke, SCHUTZ, SPERRE } from '../sperre';
 import { ANDROID } from '../umgebung';
 import { useApp } from '../zustand';
+import { Rechtliches } from './Datenschutz';
 import { LokalHinweis } from './Lokal';
 import { Sicherung } from './Sicherung';
 
@@ -150,6 +151,7 @@ export function MehrSeite() {
           Alle Daten löschen
         </button>
         <p className="s">Rentspannt ist keine Beratung. Alle Ergebnisse sind Schätzungen ohne Gewähr.</p>
+        <Rechtliches />
       </section>
       {window.innerWidth < 820 && <LokalHinweis />}
     </>
