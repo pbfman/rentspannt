@@ -7,8 +7,10 @@ import { MenueBlatt, NameBlatt, WaehlenBlatt } from './blaetter/Auswahl';
 import { NeueSimulationBlatt, NeuesSzenarioBlatt } from './blaetter/Neu';
 import { NeueVorsorgeBlatt } from './blaetter/NeueVorsorge';
 import { Blatt } from './bausteine/Basis';
-import { DatenschutzBlatt } from './seiten/Datenschutz';
+import { DATENSCHUTZ } from './datenschutz';
+import { NUTZUNG } from './nutzungsbedingungen';
 import { LokalBlatt } from './seiten/Lokal';
+import { RechtstextBlatt } from './seiten/Rechtliches';
 import { StandBlatt } from './seiten/Stand';
 import { PasswortBlatt, Sicherung } from './seiten/Sicherung';
 import { useApp, type Blatt as Offen } from './zustand';
@@ -46,7 +48,12 @@ const BLAETTER: Record<string, ComponentType<BlattProps>> = {
   ),
   datenschutz: ({ zu }) => (
     <Blatt titel="Datenschutz" zu={zu}>
-      <DatenschutzBlatt />
+      <RechtstextBlatt text={DATENSCHUTZ} rolle="Verantwortlich" seite="datenschutz-app" />
+    </Blatt>
+  ),
+  nutzung: ({ zu }) => (
+    <Blatt titel="Nutzungsbedingungen" zu={zu}>
+      <RechtstextBlatt text={NUTZUNG} rolle="Anbieter" seite="nutzungsbedingungen" />
     </Blatt>
   ),
   stand: ({ b, zu }) => (

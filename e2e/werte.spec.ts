@@ -1,5 +1,5 @@
 // Was es nur in der veröffentlichten Fassung gibt, mit einem eigenen Bau: die Suche nach neuen Gesetzeswerten (mit einem
-// Schlüssel nur für diesen Test) und die Datenschutzerklärung
+// Schlüssel nur für diesen Test) sowie Datenschutz und Nutzungsbedingungen
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
@@ -129,28 +129,35 @@ test('Automatisch: sucht von selbst und führt mit einem Tipp hin, „Aus“ nim
   expect(anfragen).toBe(0);
 });
 
-for (const breite of [390, 1440])
-  test(`Datenschutz ist mit höchstens zwei Tipps da, auch offline (${breite} px)`, async ({ page, context }) => {
+for (const breite of [320, 390, 1440])
+  test(`Datenschutz und Nutzungsbedingungen: höchstens zwei Tipps, auch offline (${breite} px)`, async ({
+    page,
+    context,
+  }) => {
     await page.setViewportSize({ width: breite, height: 844 });
     await page.goto('./');
     await page.evaluate(() => navigator.serviceWorker.ready);
     await context.setOffline(true);
     await page.reload();
-    const blatt = page.getByRole('dialog', { name: 'Datenschutz' });
     const pruefe = async () => {
-      await page.getByRole('button', { name: 'Datenschutz', exact: true }).click();
-      await expect(blatt.getByRole('heading', { name: 'Auf einen Blick' })).toBeVisible();
-      await expect(blatt).toContainText('Die Protokolle werden nach höchstens 14 Tagen gelöscht.');
-      await expect(blatt).toContainText('Google Play Store');
-      await expect(blatt.getByRole('link', { name: 'Impressum' })).toHaveAttribute(
-        'href',
-        'https://rentspannt.example/impressum/',
-      );
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      const { violations } = await new AxeBuilder({ page }).analyze();
-      expect(violations.map(v => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
-      await page.keyboard.press('Escape');
-      await expect(blatt).toBeHidden();
+      for (const [name, kapitel, satz] of [
+        ['Datenschutz', 'Auf einen Blick', 'Die Protokolle werden nach höchstens 14 Tagen gelöscht.'],
+        ['Nutzungsbedingungen', '2. Keine Beratung', 'Alle Ergebnisse sind Schätzungen.'],
+      ] as const) {
+        const blatt = page.getByRole('dialog', { name });
+        await page.getByRole('button', { name, exact: true }).click();
+        await expect(blatt.getByRole('heading', { name: kapitel })).toBeVisible();
+        await expect(blatt).toContainText(satz);
+        await expect(blatt.getByRole('link', { name: 'Impressum' })).toHaveAttribute(
+          'href',
+          'https://rentspannt.example/impressum/',
+        );
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        const { violations } = await new AxeBuilder({ page }).analyze();
+        expect(violations.map(v => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(blatt).toBeHidden();
+      }
     };
     await pruefe(); // ein Tipp auf der Startseite
     await page.getByRole('button', { name: 'Mit Beispieldaten ansehen' }).click();

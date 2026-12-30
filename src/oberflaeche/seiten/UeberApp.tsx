@@ -5,7 +5,7 @@ import interLizenz from '../../../node_modules/@fontsource/inter/LICENSE?raw';
 import outfitLizenz from '../../../node_modules/@fontsource/outfit/LICENSE?raw';
 import reactLizenz from '../../../node_modules/react/LICENSE?raw';
 import { ANDROID, WERTE_QUELLE } from '../umgebung';
-import { Rechtliches } from './Datenschutz';
+import { Rechtliches } from './Rechtliches';
 
 export function Ueber() {
   return (

@@ -1,7 +1,7 @@
 import { Logo } from '../bausteine/Logo';
 import { beispielPlan } from '../../daten/beispiel';
 import { useApp } from '../zustand';
-import { Rechtliches } from './Datenschutz';
+import { Rechtliches } from './Rechtliches';
 import { LokalHinweis } from './Lokal';
 import { LadeKnopf } from './Sicherung';
 

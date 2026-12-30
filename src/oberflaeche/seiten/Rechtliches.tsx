@@ -1,5 +1,5 @@
-// Datenschutz und Impressum: ein Tipp auf der Startseite, zwei Tipps über „Mehr“
-import { DATENSCHUTZ, DATENSCHUTZ_STAND } from '../datenschutz';
+// Datenschutz, Nutzungsbedingungen und Impressum: ein Tipp auf der Startseite, zwei Tipps über „Mehr“
+import type { Rechtstext } from '../datenschutz';
 import { WEBSITE } from '../umgebung';
 import { useApp } from '../zustand';
 
@@ -18,19 +18,23 @@ export function Rechtliches() {
       <button type="button" onClick={() => setBlatt({ t: 'datenschutz' })}>
         Datenschutz
       </button>
+      <button type="button" onClick={() => setBlatt({ t: 'nutzung' })}>
+        Nutzungsbedingungen
+      </button>
       <Impressum />
     </p>
   );
 }
 
-export function DatenschutzBlatt() {
+// rolle: wofür Patrick Brösamle hier steht. seite: derselbe Text auf der Webseite
+export function RechtstextBlatt({ text, rolle, seite }: { text: Rechtstext; rolle: string; seite: string }) {
   return (
     <div className="text">
-      <p className="s">Stand: {DATENSCHUTZ_STAND}</p>
+      <p className="s">Stand: {text.stand}</p>
       <p>
-        Verantwortlich ist Patrick Brösamle. Anschrift und E-Mail stehen im <Impressum />.
+        {rolle} ist Patrick Brösamle. Anschrift und E-Mail stehen im <Impressum />.
       </p>
-      {DATENSCHUTZ.map(([titel, absaetze]) => (
+      {text.teile.map(([titel, absaetze]) => (
         <section key={titel}>
           <h3>{titel}</h3>
           {absaetze.map(a => (
@@ -40,7 +44,7 @@ export function DatenschutzBlatt() {
       ))}
       <p className="s">
         Derselbe Text steht auf der{' '}
-        <a href={`${WEBSITE}/datenschutz-app/`} target="_blank" rel="noopener">
+        <a href={`${WEBSITE}/${seite}/`} target="_blank" rel="noopener">
           Webseite
         </a>
         .

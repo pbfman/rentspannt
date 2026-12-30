@@ -92,7 +92,7 @@ Einstellungen beim Bauen, alle freiwillig:
 
 | Variable | Wirkung |
 | --- | --- |
-| `VITE_WEBSITE` | Impressum und Datenschutzerklärung auf der Startseite, unter „Mehr“ und „Über die App“. Ohne Angabe fehlen sie, denn verantwortlich ist, wer selbst betreibt |
+| `VITE_WEBSITE` | Impressum, Datenschutzerklärung und Nutzungsbedingungen auf der Startseite, unter „Mehr“ und „Über die App“. Ohne Angabe fehlen sie, denn verantwortlich ist, wer selbst betreibt |
 | `VITE_WERTE_URL`, `VITE_WERTE_SCHLUESSEL` | Suche nach neuen Gesetzeswerten: Adresse der Datei und öffentlicher Schlüssel |
 
 ## Tests
