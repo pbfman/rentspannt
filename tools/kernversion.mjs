@@ -5,7 +5,9 @@ const hier = JSON.parse(readFileSync(new URL('../kern/vorsorgeplan/package.json'
 // Kurze Ausfälle beim Abruf werden ein paarmal wiederholt
 let r;
 for (let versuch = 1; versuch <= 4; versuch++) {
-  r = await fetch('https://raw.githubusercontent.com/inazr/vorsorgeplan/HEAD/package.json', { headers: { 'User-Agent': 'rentspannt-wertesuche' } });
+  r = await fetch('https://raw.githubusercontent.com/inazr/vorsorgeplan/HEAD/package.json', {
+    headers: { 'User-Agent': 'rentspannt-wertesuche' },
+  });
   if (r.ok || r.status < 500) break;
   await new Promise(ok => setTimeout(ok, versuch * 10_000));
 }

@@ -9,6 +9,7 @@
 | **Geburtsdatum** | keiner | ab 1930 | Alter, Rentengrenzen, Beginn auf den Monat |
 | **Kinder mit Kindergeld** | 0 | 0 bis 8 | Kinderzulage, Pflegebeitrag |
 | **Alter des jüngsten Kindes** | 5 | 0 bis 17 | wie lange es die Kinderzulage gibt |
+| Erwachsene Kinder | nein | ja, nein | kein Zuschlag für Kinderlose in der Pflegeversicherung |
 | **Was gerade zutrifft** | angestellt | angestellt, selbstständig, arbeitslos mit Arbeitslosengeld, kein Einkommen | ob und wie viel Rentenbeiträge fließen |
 | **Bruttogehalt im Monat** | geschätzt 4.000 € | 0 bis 30.000 € | Rentenpunkte, Steuervorteil |
 | Ich arbeite bis | Beginn der gesetzlichen Rente | 17 bis 75 | Ende aller Beiträge |
@@ -27,7 +28,7 @@ Das Nettogehalt berechnet die App aus dem Brutto. Es dient nur dem Vergleich und
 
 | Feld | Startwert | Erlaubt | Wozu |
 | --- | --- | --- | --- |
-| Beginn der Auszahlung | reguläres Rentenalter | siehe Konzept, je Vorsorge verschieden | eigener Beginn je Vorsorge |
+| Beginn der Auszahlung | reguläres Rentenalter | je Vorsorge verschieden | eigener Beginn je Vorsorge |
 | Pause | keine | 0 bis 40 Jahre, mit Beginn | Elternzeit, Sabbatical, Arbeitslosigkeit |
 | Beitrag in der Pause | 0 € | bis 5.000 € | weniger statt nichts einzahlen |
 | Beitrag steigt im Jahr um | 0 %, Depot 1 % | 0 bis 10 % | zum Beispiel mit dem Gehalt |
@@ -94,7 +95,7 @@ Alle Felder gibt es je Depot.
 | Kinderzulage geht an | mich | mich, anderer Elternteil | bis 300 € je Kind und Jahr |
 | Auszahlung ab | 67 | 65 bis 70, früher nur mit gesetzlicher Rente | Gesetz |
 | Auszahlung als | Auszahlplan | Auszahlplan, lebenslange Rente | Dauer |
-| Auszahlplan bis Alter | 95 | 85 bis 105 | mindestens bis 85 |
+| Auszahlplan bis Alter | so weit wie die Entnahme, mindestens 95 | 85 bis 105 | mindestens bis 85 |
 | Zu Beginn auf einmal | 0 % | 0 bis 30 % | Gesetz |
 | Rendite im Jahr | 6 % | 0 bis 12 % | wie das Depot |
 | Kosten im Jahr | 0,5 % | 0 bis 4 % | beim Standarddepot höchstens 1 % |
@@ -103,13 +104,11 @@ Alle Felder gibt es je Depot.
 
 ## Riester
 
-Diese Felder gehören zu Paket 12 und haben im Prototyp noch keine Seite.
-
 | Feld | Startwert | Wozu |
 | --- | --- | --- |
 | Riester-Guthaben | keiner | Ausgangspunkt |
 | Was damit passieren soll | ruhen lassen | behalten, ruhen lassen, ins AVD übertragen |
-| Vertragsbeginn | keiner | Kosten beim Übertrag |
+| Vertragsbeginn | keiner | nur zur Übersicht |
 | Beiträge und Zulagen bisher | keiner | garantierte Summe |
 | Rendite | 1,7 % | Startwert wie bei Finanzfluss |
 
@@ -119,7 +118,7 @@ Diese Felder gehören zu Paket 12 und haben im Prototyp noch keine Seite.
 | --- | --- | --- | --- |
 | **Wunsch netto im Monat** | 85 % des heutigen Nettos | 0 bis 20.000 € | Lücke, in heutiger Kaufkraft |
 | **Ab welchem Alter** | 67 | 60 bis 75 | Startwert für den Beginn jeder Vorsorge |
-| Art der Entnahme | aufbrauchen | aufbrauchen, Kapital erhalten, fester Betrag, fester Prozentsatz, später Leitplanken | siehe Konzept |
+| Art der Entnahme | aufbrauchen | aufbrauchen, Kapital erhalten, fester Betrag, fester Prozentsatz, Leitplanken | siehe [So wird gerechnet](rechnung.md#entnahme-aus-dem-depot) |
 | Entnahme ab | wie beim Depot | frei | eigener Beginn je Szenario |
 | Soll reichen bis Alter | 95 | 76 bis 105 | Höhe der Rate |
 | Zu Beginn auf einmal | 0 € | ab 0 € | zum Beispiel Reise oder Umbau |
@@ -129,7 +128,20 @@ Diese Felder gehören zu Paket 12 und haben im Prototyp noch keine Seite.
 | Börse | normal | normal, Crash, schwache Jahre | je Szenario |
 | Crash | 40 % mit 68 | 5 bis 80 % | nur bei „Crash“ |
 | Schwache Jahre | 10 Jahre mit 1 % | 1 bis 30 Jahre, −5 bis 6 % | nur bei „schwache Jahre“ |
-| Barreserve | 0 Jahre | 0 bis 5 Jahre | überbrückt schlechte Jahre, Paket 12 |
+| Barreserve | 0 Jahre | 0 bis 5 Jahre | überbrückt schlechte Jahre |
+
+## Weitere Einnahmen
+
+| Feld | Startwert | Erlaubt | Wozu |
+| --- | --- | --- | --- |
+| Betrag im Monat | 300 € | ab 0 € | zum Beispiel Miete oder Minijob |
+| Ab Alter, bis Alter | 67, lebenslang | frei | Dauer |
+| Steigt im Jahr um | 2 % | 0 bis 10 % | Ausgleich der Inflation |
+| Muss versteuert werden | ja | ja, nein | Einkommensteuer |
+
+## Ereignisse
+
+Teilzeit, Gehaltssprung, neue Sparrate, Einmalzahlung oder ein Vertrag, der ruht: jeweils ab einem Alter, einzeln abschaltbar, in „Aktuell“ und je Simulation.
 
 ## Annahmen für die Zukunft
 

@@ -2,7 +2,19 @@
 name: Android-Gerätetest
 on:
   pull_request:
-    paths: ['android/**', 'tests-android/**', 'src/oberflaeche/geraet.ts', 'src/oberflaeche/ansicht.ts', 'src/oberflaeche/sperr*', 'src/daten/android.ts', 'capacitor.config.ts', 'package-lock.json', 'tools/androidbau.mjs', '.github/workflows/android.yml']
+    paths:
+      [
+        'android/**',
+        'tests-android/**',
+        'src/oberflaeche/geraet.ts',
+        'src/oberflaeche/ansicht.ts',
+        'src/oberflaeche/sperr*',
+        'src/daten/android.ts',
+        'capacitor.config.ts',
+        'package-lock.json',
+        'tools/androidbau.mjs',
+        '.github/workflows/android.yml',
+      ]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 34, 36]   # 30 hat eine alte WebView und prüft den Hinweis
+        api: [30, 34, 36] # 30 hat eine alte WebView und prüft den Hinweis
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

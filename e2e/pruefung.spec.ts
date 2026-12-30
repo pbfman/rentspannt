@@ -1,6 +1,8 @@
-import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
+import { aufTag, beispiel, expect, grosserBetrag, HEUTE, istHandy, reiter, test } from './hilfen';
 
-const zurueck = async (page: import('@playwright/test').Page) => { if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click(); };
+const zurueck = async (page: import('@playwright/test').Page) => {
+  if (istHandy(page)) await page.getByRole('button', { name: 'Zurück' }).click();
+};
 
 test('Angaben über mich bleiben auch ohne eine einzige Vorsorge gespeichert', async ({ page }) => {
   await page.goto('./');
@@ -45,7 +47,10 @@ test('Zurück im Browser schließt Unterseiten, ohne hängen zu bleiben', async 
   await page.goto('about:blank');
   await beispiel(page);
   await reiter(page, 'Aktuell');
-  for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: /Über mich/ }).click(); await page.getByRole('button', { name: 'Zurück' }).click(); }
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: /Über mich/ }).click();
+    await page.getByRole('button', { name: 'Zurück' }).click();
+  }
   await page.getByRole('button', { name: /Über mich/ }).click();
   await page.goBack();
   await expect(page.locator('#kopf h1')).toHaveText('Aktuell');
@@ -53,7 +58,7 @@ test('Zurück im Browser schließt Unterseiten, ohne hängen zu bleiben', async 
   await page.goBack();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('#kopf h1')).toHaveText('Aktuell');
-  await page.goBack();                                       // jetzt verlässt man die App sofort
+  await page.goBack(); // jetzt verlässt man die App sofort
   await expect(page).toHaveURL('about:blank');
 });
 
@@ -61,6 +66,7 @@ test('Zwei Fenster überschreiben sich nicht mit altem Stand', async ({ page, co
   await beispiel(page);
   await page.waitForTimeout(300);
   const zwei = await context.newPage();
+  await aufTag(zwei, HEUTE);
   await zwei.goto(page.url());
   await reiter(zwei, 'Mehr');
   await zwei.getByRole('button', { name: 'wie später auf dem Konto' }).click();
@@ -85,7 +91,7 @@ test('Wer schon Rente bekommt, sieht genau diese Rente', async ({ page }) => {
 });
 
 test('An einem Tag in der Zukunft läuft alles weiter', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2029-08-15T12:00:00'));
+  await aufTag(page, '2029-08-15');
   await beispiel(page);
   await reiter(page, 'Aktuell');
   await page.locator('.po').filter({ hasText: 'Gesetzliche Rente' }).click();

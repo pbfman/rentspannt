@@ -10,9 +10,16 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 2 : 4,
   use: { baseURL: extern ?? 'http://localhost:4174/', locale: 'de-DE', trace: 'retain-on-failure' },
-  webServer: extern ? undefined : { command: 'npx vite preview --port 4174 --strictPort', url: 'http://localhost:4174/', reuseExistingServer: false },
+  webServer: extern
+    ? undefined
+    : { command: 'node tools/server.mjs dist 4174', url: 'http://localhost:4174/', reuseExistingServer: false },
   projects: [
-    { name: 'handy', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
+    // Die Suche nach neuen Werten braucht einen eigenen Bau, einmal reicht
+    {
+      name: 'handy',
+      testIgnore: /werte/,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true },
+    },
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
   ],
 });

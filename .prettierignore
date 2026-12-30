@@ -1,0 +1,11 @@
+# Fremder Code und signierte Daten bleiben, wie sie sind
+kern/
+werte/
+android/
+dist/
+LICENSE
+package-lock.json
+tests/*.json
+tests/*.csv
+# Texte brechen wir nicht um
+*.md

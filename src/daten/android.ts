@@ -13,12 +13,18 @@ async function oeffne(): Promise<SQLiteDBConnection> {
     await sqlite.setEncryptionSecret(Array.from(zufall, b => b.toString(16).padStart(2, '0')).join(''));
   }
   await sqlite.checkConnectionsConsistency().catch(() => undefined);
-  const db = (await sqlite.isConnection(DB, false)).result ? await sqlite.retrieveConnection(DB, false) : await sqlite.createConnection(DB, true, 'secret', 1, false);
+  const db = (await sqlite.isConnection(DB, false)).result
+    ? await sqlite.retrieveConnection(DB, false)
+    : await sqlite.createConnection(DB, true, 'secret', 1, false);
   await db.open();
   await db.execute('CREATE TABLE IF NOT EXISTS ablage (schluessel TEXT PRIMARY KEY, wert TEXT NOT NULL);');
   return db;
 }
-const verbindung = () => (offen ??= oeffne().catch(e => { offen = null; throw e; }));
+const verbindung = () =>
+  (offen ??= oeffne().catch(e => {
+    offen = null;
+    throw e;
+  }));
 
 export const androidAblage: Ablage = {
   async lies() {
@@ -26,6 +32,12 @@ export const androidAblage: Ablage = {
     const wert = r.values?.[0]?.wert as string | undefined;
     return wert ? JSON.parse(wert) : undefined;
   },
-  async schreib(x) { await (await verbindung()).run('INSERT OR REPLACE INTO ablage (schluessel, wert) VALUES (?, ?);', ['plan', JSON.stringify(x)]); },
-  async loesche() { await (await verbindung()).run('DELETE FROM ablage WHERE schluessel = ?;', ['plan']); },
+  async schreib(x) {
+    await (
+      await verbindung()
+    ).run('INSERT OR REPLACE INTO ablage (schluessel, wert) VALUES (?, ?);', ['plan', JSON.stringify(x)]);
+  },
+  async loesche() {
+    await (await verbindung()).run('DELETE FROM ablage WHERE schluessel = ?;', ['plan']);
+  },
 };

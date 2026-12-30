@@ -1,4 +1,4 @@
-# Baut die Webversion und legt sie fertig in den Zweig „webversion“. Das Webhosting holt sie sich von dort (Plesk, Git).
+# Baut die Webversion und legt sie fertig in den Zweig „webversion“. Das Webhosting holt sie sich von dort.
 # Läuft nur von Hand oder nach bestätigten neuen Gesetzeswerten, sobald es den Zweig gibt.
 name: Veröffentlichen
 on:

@@ -1,10 +1,10 @@
 # Vergleich mit anderen Rechnern
 
-Stand 28. Dezember 2026.
+Stand 30. Dezember 2026. Neben eigenen Tests wird die Rechnung mit einer zweiten, unabhängigen Fassung und mit anderen Rechnern verglichen.
 
 ## Zweite, unabhängige Rechnung
 
-`tests/zweitrechnung.ts` rechnet Monat für Monat und ist aus Gesetz und Bauplan neu geschrieben, ohne Rechenkern und ohne `src/rechnung`. 1.000 zufällige Pläne laufen an drei verschiedenen Tagen gegen die App. Jeder zweite hat Ereignisse und ein schwieriges Entnahme-Szenario mit Einmalentnahme, Barreserve, Crash, schwachen Jahren oder Leitplanken.
+`tests/zweitrechnung.ts` rechnet Monat für Monat und ist aus Gesetz und [Rechenregeln](rechnung.md) neu geschrieben, ohne Rechenkern und ohne `src/rechnung`. 1.000 zufällige Pläne laufen an drei verschiedenen Tagen gegen die App. Jeder zweite hat Ereignisse und ein schwieriges Entnahme-Szenario mit Einmalentnahme, Barreserve, Crash, schwachen Jahren oder Leitplanken.
 
 | Verglichen | Erlaubt | Erklärung |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Stand 28. Dezember 2026.
 | Netto zusammen im angezeigten Jahr | 1,2 %, mit schwierigem Szenario 2,5 % | größter Unterschied in dem Jahr, in dem im Depot der alte Bestand aufgebraucht ist |
 | Netto über die ganze Rentenzeit | 1 % | – |
 
-Der Vergleich hat Fehler der App gezeigt, alle sind behoben. Die wichtigsten: Bei einer Rente vor 67 fehlten die Beitragsjahre erst nach und nach statt ab dem ersten Jahr. Eine Barreserve blieb am Ende liegen, statt mitzuzählen. Das Entnahme-Szenario galt schon ab dem 1. Januar statt ab dem Beginn.
+Der Vergleich hat Fehler der App gezeigt, alle sind behoben. Die wichtigsten: Bei einer Rente vor 67 fehlten die Beitragsjahre erst nach und nach statt ab dem ersten Jahr. Eine Barreserve blieb am Ende liegen, statt mitzuzählen. Das Entnahme-Szenario galt schon ab dem 1. Januar statt ab dem Beginn. Ein Crash gleich zu Beginn der Entnahme blieb bei im Dezember Geborenen aus. Bei 12.000 weiteren zufälligen Plänen lag der größte Unterschied beim Netto über die ganze Rentenzeit bei 0,9 %.
 
 Dazu kamen Probeläufe mit absichtlich verfälschten Rechenstellen. Was die Tests dabei nicht bemerkten, ist in `tests/genau.test.ts` von Hand nachgerechnet; Reste ohne Wirkung auf die Anzeige sind geblieben.
 
@@ -48,6 +48,21 @@ Gesamtrechnung ohne betriebliche Altersvorsorge, höchstes Netto bei „Depot mi
 | Rentenrechner ohne Anpassung | 3 | gleich | – |
 | Rentenrechner mit 2,6 % | 1 | Finanzfluss 1.469 €, wir 1.432 € ab Juli 2037 | Finanzfluss zählt zwölf Anpassungen auf den Rentenwert, der die von 2026 schon enthält; wir elf |
 | Rentenlücke | 1 | gleiches Netto vor Krankenkasse | Finanzfluss zieht keine Kranken- und Pflegeversicherung ab (bei 1.050 € Rente rund 120 € im Monat) und kennt keine Inflation |
+
+## Feste Testfälle
+
+Von Hand nachgerechnet, in `tests/referenzfaelle.json`:
+
+| Fall | Eingabe | Ergebnis |
+| --- | --- | --- |
+| Einkommensteuer 2026, ledig | 15.000 / 30.000 / 50.000 / 100.000 € zu versteuern | 435 / 4.217 / 10.548 / 30.864 € |
+| Steuerpflichtiger Teil der Rente | Beginn 2026 / 2058 | 84 % / 100 % |
+| Grundzulage im AVD | 100 / 120 / 1.000 / 1.800 € Eigenbeitrag im Jahr | 0 / 60 / 340 / 540 € |
+| Rente mit 63, Jahrgang 1992 | 35 Versicherungsjahre | 14,4 % Abschlag |
+| Rente mit 65, Jahrgang 1992 | 45 Versicherungsjahre | ohne Abschlag |
+| Rente mit 62, Schwerbehinderung | 35 Versicherungsjahre | 10,8 % Abschlag |
+| Rente mit 70, Jahrgang 1992 | regulär 67 | 18 % Zuschlag |
+| Kaufkraft | 2.000 € heute, 2 % Inflation, 32 Jahre | 3.769 € |
 
 ## Nicht verglichen
 

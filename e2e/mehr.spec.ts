@@ -21,7 +21,10 @@ test('Sicherung: speichern, alles löschen, mit Passwort wieder laden', async ({
   const vorher = await grosserBetrag(page);
   await reiter(page, 'Mehr');
   await page.getByLabel('Passwort für die Datei').fill('geheim123');
-  const [datei] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Als Datei sichern' }).click()]);
+  const [datei] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Als Datei sichern' }).click(),
+  ]);
   const pfad = await datei.path();
   await page.getByRole('button', { name: 'Alle Daten löschen' }).click();
   await page.getByRole('button', { name: 'Endgültig löschen' }).click();
@@ -48,14 +51,29 @@ test('Über die App mit Lizenzen, Assistent lässt sich wiederholen', async ({ p
 });
 
 test('Über die App nennt Lizenz, Quelltext und den fremden Rechenkern', async ({ page }) => {
-  await beispiel(page); await reiter(page, 'Mehr'); await page.getByRole('button', { name: 'Über die App' }).click();
-  await expect(page.getByText(/freie Software unter der GNU AGPL 3\.0/)).toBeVisible(); await expect(page.getByRole('link', { name: 'Quelltext auf GitHub' })).toHaveAttribute('href', 'https://github.com/pbfman/rentspannt');
-  await page.getByText('Rentspannt (GNU AGPL 3.0)', { exact: true }).click(); await expect(page.getByText(/GNU AFFERO GENERAL PUBLIC LICENSE/).first()).toBeVisible();
-  await expect(page.getByText(/Rechenkern stammt aus Vorsorgeplan, Copyright \(c\) 2026 Stephan Ohm, MIT-Lizenz/)).toBeVisible();
+  await beispiel(page);
+  await reiter(page, 'Mehr');
+  await page.getByRole('button', { name: 'Über die App' }).click();
+  await expect(page.getByText(/freie Software unter der GNU AGPL 3\.0/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Quelltext auf GitHub' })).toHaveAttribute(
+    'href',
+    'https://github.com/pbfman/rentspannt',
+  );
+  await page.getByText('Rentspannt (GNU AGPL 3.0)', { exact: true }).click();
+  await expect(page.getByText(/GNU AFFERO GENERAL PUBLIC LICENSE/).first()).toBeVisible();
+  await expect(
+    page.getByText(/Rechenkern stammt aus Vorsorgeplan, Copyright \(c\) 2026 Stephan Ohm, MIT-Lizenz/),
+  ).toBeVisible();
 });
 
 test('Alles ist für alle da: kein Plus, keine Schranke, keine Preise', async ({ page }) => {
   await beispiel(page);
-  for (const r of ['Übersicht', 'Simulation', 'Entnahme', 'Aktuell', 'Mehr']) { await reiter(page, r); expect(await page.locator('#root').innerText()).not.toMatch(/\bPlus\b|kostenlos|6,99/i); }
-  await reiter(page, 'Entnahme'); await page.locator('#kopf .nb').click(); await page.getByRole('dialog').getByRole('button', { name: 'Kapital erhalten' }).click(); await expect(page.getByRole('button', { name: /^Szenario 2 Kapital erhalten/ })).toBeVisible();
+  for (const r of ['Übersicht', 'Simulation', 'Entnahme', 'Aktuell', 'Mehr']) {
+    await reiter(page, r);
+    expect(await page.locator('#root').innerText()).not.toMatch(/\bPlus\b|kostenlos|6,99/i);
+  }
+  await reiter(page, 'Entnahme');
+  await page.locator('#kopf .nb').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Kapital erhalten' }).click();
+  await expect(page.getByRole('button', { name: /^Szenario 2 Kapital erhalten/ })).toBeVisible();
 });

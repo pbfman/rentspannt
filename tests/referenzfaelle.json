@@ -1,5 +1,5 @@
 {
-  "hinweis": "Nachgerechnete Fälle aus docs/werte-und-tests.md. Beträge in Euro, Anteile als Dezimalzahl.",
+  "hinweis": "Nachgerechnete Fälle aus docs/vergleich.md. Beträge in Euro, Anteile als Dezimalzahl.",
   "einkommensteuer2026": { "genauigkeit": 1, "faelle": [[15000, 435], [30000, 4217], [50000, 10548], [70600, 18516], [100000, 30864]] },
   "besteuerungsanteil": { "genauigkeit": 0.000001, "faelle": [[2026, 0.84], [2027, 0.845], [2058, 1]] },
   "grundzulageAvd": { "genauigkeit": 0.01, "faelle": [[100, 0], [120, 60], [1000, 340], [1800, 540]] },
