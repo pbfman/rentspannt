@@ -2,7 +2,7 @@
 //   node tests-android/geraet.mjs pfad/zur/app-debug.apk
 // Prüft Start, verschlüsselten Speicher, Neustart, Zurück-Taste und App-Sperre mit PIN.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { _android } from 'playwright-core';
 
 const APK = process.argv[2];
@@ -236,6 +236,9 @@ ok(
   `${gehalten} von 5`,
 );
 await waehle('Automatisch');
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+const fassung = await p.getByText(/^Android-App/).textContent();
+ok('Version mit Baunummer unter „Mehr“', new RegExp(`^Android-App ${version} \\(\\d+\\)$`).test(fassung), fassung);
 
 // 3 Datenbank ist wirklich verschlüsselt
 const liste = adb('shell', 'run-as', PAKET, 'ls', 'databases')

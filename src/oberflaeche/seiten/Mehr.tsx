@@ -9,6 +9,7 @@ import { useApp } from '../zustand';
 import { Rechtliches } from './Rechtliches';
 import { LokalHinweis } from './Lokal';
 import { Sicherung } from './Sicherung';
+import { Fassung } from './UeberApp';
 
 // Nur auf Android: Sperre und Bildschirmschutz
 function Geraet() {
@@ -152,6 +153,7 @@ export function MehrSeite() {
         </button>
         <p className="s">Rentspannt ist keine Beratung. Alle Ergebnisse sind Schätzungen ohne Gewähr.</p>
         <Rechtliches />
+        <Fassung />
       </section>
       {window.innerWidth < 820 && <LokalHinweis />}
     </>

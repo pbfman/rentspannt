@@ -1,0 +1,41 @@
+# Zählt nach jeder Änderung an der App die Version weiter und setzt einen Tag, zum Beispiel v1.2.3. Regeln in tools/version.mjs:
+# [minor] oder [major] in einer Commit-Nachricht erhöht die zweite oder erste Stelle, sonst steigt die letzte.
+# Änderungen nur an Dokumenten oder Tests zählen nicht. Der eigene Commit löst keine weiteren Aktionen aus.
+name: Version
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'kern/**'
+      - 'werte/**'
+      - 'public/**'
+      - 'android/**'
+      - 'index.html'
+      - 'vite*.ts'
+      - 'capacitor.config.ts'
+      - 'package-lock.json'
+      - 'web.json'
+concurrency: version
+permissions:
+  contents: write
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          neu=$(node tools/version.mjs)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -qam "Version $neu"
+          git tag -a "v$neu" -m "Version $neu"
+          git push -q --atomic origin main "v$neu"
+          echo "Version $neu" >> "$GITHUB_STEP_SUMMARY"
