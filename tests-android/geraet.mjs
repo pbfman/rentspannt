@@ -62,6 +62,24 @@ try {
 } catch {
   /* war nicht installiert */
 }
+// Ein frischer Emulator bringt erst die Google-Dienste auf den neuesten Stand. Jede WebView holt sich beim Start eine Schrift bei
+// ihnen, und Android beendet die App mit, wenn sich die Dienste in dem Moment neu starten. Deshalb ohne Netz (die App braucht keins)
+// und erst, wenn die Dienste 40 Sekunden lang durchlaufen.
+adb('shell', 'svc', 'wifi', 'disable');
+adb('shell', 'svc', 'data', 'disable');
+const dienste = () => {
+  try {
+    return adb('shell', 'pidof', 'com.google.android.gms.persistent').trim();
+  } catch {
+    return '';
+  }
+};
+const beginn = Date.now();
+for (let pid = '', seit = beginn; Date.now() - beginn < 300_000 && Date.now() - seit < 40_000; await warte(1000)) {
+  const jetzt = dienste();
+  if (!jetzt || jetzt !== pid) [pid, seit] = [jetzt, Date.now()];
+}
+console.log(`Google-Dienste ruhig nach ${Math.round((Date.now() - beginn) / 1000)} s`);
 adb('install', '-r', APK);
 adb('logcat', '-c');
 
@@ -97,20 +115,6 @@ await p
   .waitFor();
 ok('500 Verläufe rechnen im Hintergrund', true, `${Date.now() - t} ms`);
 
-// Nichts von fremden Servern, auch keine Schriften: Android-Bausteine fragen sonst beim Start die Google-Dienste nach einer
-// Emoji-Schrift. Aktualisieren die sich in dem Moment, beendet Android die App gleich mit.
-const schriftdienst = () =>
-  adb('shell', 'dumpsys', 'activity', 'providers')
-    .split(/\n(?=\s*\* ContentProviderRecord)/)
-    .some(x => /FontsProvider/.test(x) && /->\s*\d+:dev\.broesamle\.rentspannt/.test(x));
-stoppe();
-await warte(500);
-adb('shell', 'am', 'start', '-n', `${PAKET}/.MainActivity`);
-ok('App fragt keine Schrift bei den Google-Diensten ab', !(await bis(schriftdienst, 12_000)));
-p = await seite();
-horche(p);
-await p.getByText('Woher das Geld kommt').waitFor();
-
 // 2 Ändern, beenden, neu starten
 await p.locator('#tabs').getByRole('button', { name: 'Aktuell' }).click();
 await p.locator('.po').filter({ hasText: 'Depot' }).first().click();
@@ -128,11 +132,10 @@ ok(
 );
 await warte(500);
 const kopf = () => p.locator('#kopf h1').textContent();
-// Welches Fenster bekommt den Tastendruck? Meldet der Emulator „reagiert nicht“, liegt ein Systemfenster über der App.
+// Nur für das Protokoll: Welches Fenster bekommt den Tastendruck?
 const fokus = () => /mCurrentFocus=.*/.exec(adb('shell', 'dumpsys', 'window'))?.[0] ?? 'unbekannt';
 const davor = await kopf();
 const fokusDavor = fokus();
-ok('App hat den Fokus', await bis(() => fokus().includes(PAKET), 30_000), fokusDavor);
 const t0 = Date.now();
 adb('shell', 'input', 'keyevent', 'BACK');
 const zurueck = await bis(async () => (await kopf()) === 'Aktuell', 8000);

@@ -35,8 +35,7 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
-        <!-- Ohne das fragt AppCompat beim Start die Google-Dienste nach einer Emoji-Schrift. Die App braucht sie nicht, soll nichts
-             von außen laden und würde von Android beendet, wenn sich die Google-Dienste in dem Moment aktualisieren. -->
+        <!-- Ohne das fragt AppCompat beim Start die Google-Dienste nach einer Emoji-Schrift. Die App braucht sie nicht. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
