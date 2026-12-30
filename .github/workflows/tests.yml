@@ -16,7 +16,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run typen
+      - run: npm run typen && npm run stil
       - run: npm run test:original
       - run: node tests/referenz-pruefen.mjs
       - run: node beispiele/jahresschleife.mjs
