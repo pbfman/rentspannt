@@ -66,6 +66,7 @@ for (const [name, breite, hoehe, r] of [
   ['schmal', 320, 600, hoch],
   ['quer', 915, 412, quer],
   ['quer, kleines Handy', 740, 360, quer],
+  ['quer, flach', 820, 360, quer],
   ['Tablet', 1280, 800, { ...hoch, bottom: 48 }],
 ] as const)
   for (const art of ['Android', 'Browser'] as const)
@@ -99,6 +100,9 @@ for (const [name, breite, hoehe, r] of [
       await fuss('Assistent', '#seite button');
       await beispiel(page);
       await pruefe('Übersicht');
+      // Alle fünf Bereiche sind ohne Scrollen ganz zu sehen
+      const mehr = (await page.locator('#tabs').getByRole('button', { name: 'Mehr' }).boundingBox())!;
+      expect(mehr.y + mehr.height, '„Mehr“ ganz sichtbar').toBeLessThanOrEqual(hoehe - r.bottom + 0.5);
       await fuss('Übersicht', '#seite p, #seite button');
       await reiter(page, 'Entnahme');
       await pruefe('Entnahme');

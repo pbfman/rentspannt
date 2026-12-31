@@ -1507,6 +1507,7 @@ input[type='checkbox'] {
   height: 88px;
   margin-bottom: 14px;
   border-radius: 20px;
+  overflow: hidden; /* der Ausschnitt im Zeichen selbst fehlt, solange die App dahinter ausgeblendet ist */
   box-shadow: 0 0 0 2px rgb(255 255 255/0.55);
 }
 .sperre h1 {
@@ -2051,6 +2052,21 @@ input[type='file'] {
 }
 .schmal .marke > span:last-child {
   display: none;
+}
+/* Handy im Querformat: Alle fünf Bereiche passen ohne Scrollen über die Navigationsleiste */
+@media (max-height: 480px) {
+  .breit.schmal #tabs {
+    gap: 2px;
+    padding-top: 8px;
+  }
+  .breit.schmal #tabs button {
+    min-height: 48px;
+    gap: 1px;
+    padding: 3px 2px;
+  }
+  .breit.schmal .marke {
+    display: none;
+  }
 }
 /* Farben des Zeichens, aus tools/zeichen.mjs */
 .logo svg {
