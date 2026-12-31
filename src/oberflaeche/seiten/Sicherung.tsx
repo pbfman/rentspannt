@@ -37,11 +37,7 @@ function useStand() {
     () => !am && !!beispielTag && fingerabdruck(beispielPlan(beispielTag)) === jetzt,
     [am, jetzt, beispielTag],
   );
-  return {
-    am: am || null,
-    gleich: abdruck === jetzt,
-    offen: plan.vorsorgen.length > 0 && abdruck !== jetzt && !beispiel,
-  };
+  return { am: am || null, offen: plan.vorsorgen.length > 0 && abdruck !== jetzt && !beispiel };
 }
 
 // Bittet den Browser, die Daten nicht von selbst wegzuräumen. Manche fragen dabei nach, deshalb nur auf einen Klick hin.
@@ -142,7 +138,7 @@ export function PasswortBlatt({ datei }: { datei: string }) {
   );
 }
 
-// Hinweis in der Seitenleiste, solange es Änderungen gibt, die in keiner Datei stehen
+// Hinweis, solange es Änderungen gibt, die in keiner Datei stehen: am Desktop in der Seitenleiste, am Handy oben auf „Mehr“
 export function SicherHinweis() {
   const { setBlatt } = useApp();
   const { am, offen } = useStand();
@@ -156,12 +152,23 @@ export function SicherHinweis() {
     </button>
   );
 }
-// Punkt am Reiter „Mehr“ für schmale Bildschirme. In Worten steht es in „Aktuell“ und „Mehr“.
+// Derselbe Punkt am Reiter „Mehr“ (nur am Handy), an der Überschrift und vor dem Satz, der ihn erklärt. So führt er bis zum Knopf.
 export const SicherPunkt = () => (useStand().offen ? <i className="punkt" aria-hidden="true" /> : null);
+
+// Ob die letzte Datei noch passt
+function Sicherungsstand() {
+  const { am, offen } = useStand();
+  if (!am && !offen) return null;
+  return (
+    <p className={offen ? 'or stark' : 's'} role="status">
+      <SicherPunkt />
+      {am ? `Zuletzt gesichert am ${tag(am)}${offen ? ', seitdem geändert.' : '.'}` : 'Noch nicht als Datei gesichert.'}
+    </p>
+  );
+}
 
 export function Sicherung() {
   const { plan, heute, melde } = useApp();
-  const stand = useStand();
   const [passwort, setPasswort] = useState('');
   const id = useId();
   const voll = plan.vorsorgen.length > 0;
@@ -174,6 +181,7 @@ export function Sicherung() {
   };
   return (
     <>
+      <Sicherungsstand />
       <p className="s">
         Deine Eingaben speichert {ANDROID ? 'die App' : 'dieser Browser'} von selbst. Die Datei ist deine Kopie für den
         Notfall.
@@ -206,12 +214,6 @@ export function Sicherung() {
       <button type="button" className="bt h v" onClick={() => void sichern()}>
         Als Datei sichern
       </button>
-      {stand.am && voll && (
-        <p className="s" role="status">
-          Zuletzt gesichert am {tag(stand.am)}
-          {stand.gleich ? '.' : ', seitdem geändert.'}
-        </p>
-      )}
       <LadeKnopf />
       {voll && <p className="s">Das Laden ersetzt, was hier gerade eingetragen ist.</p>}
     </>
@@ -221,16 +223,19 @@ export function Sicherung() {
 // Zeile auf „Aktuell“: sagt ohne Mahnung, ob die Sicherung noch passt
 export function SicherKnopf() {
   const { setBlatt } = useApp();
-  const { am, gleich } = useStand();
+  const { am, offen } = useStand();
   return (
     <button type="button" className="lk" onClick={() => setBlatt({ t: 'sicherung' })}>
       <span>
         Sichern und laden
         <br />
-        <span className="s">
-          {!am
-            ? 'Als Datei, für einen anderen Browser oder ein anderes Gerät'
-            : `Gesichert am ${tag(am)}${gleich ? '' : ', seitdem geändert'}`}
+        <span className={offen ? 's or' : 's'}>
+          <SicherPunkt />
+          {am
+            ? `Gesichert am ${tag(am)}${offen ? ', seitdem geändert' : ''}`
+            : offen
+              ? 'Noch nicht als Datei gesichert'
+              : 'Als Datei, für einen anderen Browser oder ein anderes Gerät'}
         </span>
       </span>
     </button>
