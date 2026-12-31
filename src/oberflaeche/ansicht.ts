@@ -17,7 +17,7 @@ export const ansicht = (): Ansicht => {
 function zeige(a: Ansicht) {
   if (a === 'auto') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = a;
-  // Farbe der Browserleiste wie --sky in app.css
+  // Farbe der Browserleiste wie --himmel in app.css
   document
     .querySelector('meta[name=theme-color]')
     ?.setAttribute('content', (a === 'auto' ? geraet.matches : a === 'dark') ? '#112f48' : '#7cc6ee');
