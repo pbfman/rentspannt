@@ -567,3 +567,64 @@ describe('Anzeige aus der richtigen Quelle', () => {
     expect(l.bis).toBeGreaterThanOrEqual(30); // die höchste Zulage gibt es auf die ersten 30 € im Monat
   });
 });
+
+describe('Versicherungsjahre bis zum Beginn', () => {
+  // Am 10. Januar 1966 geboren. Heute, Ende 2026, sind es 41 Jahre. Ohne Abschlag geht es ab 65 nur mit 45
+  const rente = (arbeitBis: number | null) =>
+    r(
+      planMit({
+        ich: neuesIch({ geburtsdatum: '1966-01-10', arbeitBis }),
+        vorsorgen: [neueGesetzliche({ id: 'g', beginn: 65, versicherungsjahre: 41 })],
+      }),
+    ).rente!;
+  it('zählen nur so lange weiter, wie gearbeitet wird', () => {
+    expect(rente(null).versicherungsjahre).toBeCloseTo(41 + 49 / 12, 6); // Januar 2027 bis Januar 2031
+    expect(rente(null).art).toBe('lang45');
+    expect(rente(62).versicherungsjahre).toBeCloseTo(41 + 13 / 12, 6);
+    expect(rente(62).art).toBe('lang35');
+    expect(rente(62).prozent).toBeCloseTo(-7.2, 6);
+  });
+});
+
+describe('Rechenweg geht auf', () => {
+  const schritt = (v: Plan['vorsorgen'][number], label: string | RegExp, t: object = {}) =>
+    r(planMit({ ich: ich({ inflation: 0, ...t }), vorsorgen: [v] })).rechenweg[v.id]!.find(s =>
+      typeof label === 'string' ? s.label === label : label.test(s.label),
+    );
+  it('Riester: Stand, Beiträge samt Zulagen und Rendite ergeben das Guthaben', () => {
+    const v = neuesRiester({
+      id: 'r',
+      verwendung: 'behalten',
+      beitrag: 100,
+      zulageImJahr: 240,
+      staende: stand(5000),
+      beginn: 67,
+    });
+    const formel = schritt(v, 'Guthaben zum Beginn')!.formel;
+    // Januar 2027 bis einschließlich Dezember 2058
+    expect(formel).toContain('5.000 € Stand + 46.080 € Beiträge und Zulagen');
+    const zahlen = [...formel.matchAll(/([\d.]+) €/g)].map(m => Number(m[1]!.replaceAll('.', '')));
+    expect(Math.abs(zahlen[0]! + zahlen[1]! + zahlen[2]! - zahlen[3]!)).toBeLessThanOrEqual(1);
+  });
+  it('Rentenpunkte: Ein Schritt „dazu oder weg“ steht nur da, wenn sich etwas ändert', () => {
+    const g = neueGesetzliche({ id: 'g' });
+    const labels = (t: object) =>
+      r(planMit({ ich: ich(t), vorsorgen: [g] }))
+        .rechenweg.g!.map(s => s.label)
+        .join('|');
+    expect(labels({ arbeitBis: 60 })).not.toBe(labels({}));
+  });
+  it('Kosten eines Jahres: Kostensatz auf das mittlere Guthaben', () => {
+    const e = r(
+      planMit({
+        ich: ich(),
+        vorsorgen: [
+          neuesDepot({ id: 'd', sparrate: 0, rendite: 6, kosten: 1, staende: stand(100000), einstand: 100000 }),
+        ],
+      }),
+    );
+    const [a, b] = e.jahre;
+    const mittel = (a!.posten[0]!.stand + b!.posten[0]!.stand) / 2;
+    expect(b!.posten[0]!.kosten / (mittel * 0.01)).toBeCloseTo(1, 2);
+  });
+});
