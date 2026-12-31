@@ -208,7 +208,31 @@ describe('Linien im Vergleich', () => {
 });
 
 it('die Browserleiste hat dieselbe Farbe wie der Himmel der Startseite, hell und dunkel', () => {
-  const [, hell, dunkel] = /--sky: light-dark\((#\w+), (#\w+)\)/.exec(readFileSync('src/oberflaeche/app.css', 'utf8'))!;
+  const [, hell, dunkel] = /--himmel: light-dark\((#\w+), (#\w+)\)/.exec(
+    readFileSync('src/oberflaeche/app.css', 'utf8'),
+  )!;
   expect(readFileSync('src/oberflaeche/ansicht.ts', 'utf8')).toContain(`? '${dunkel}' : '${hell}'`);
   expect(readFileSync('index.html', 'utf8')).toContain(`content="${hell}"`);
+});
+
+it('das Börsenband in den Diagrammen hebt sich hell und dunkel vom Hintergrund ab', () => {
+  const css = readFileSync('src/oberflaeche/app.css', 'utf8');
+  const farben = (name: string) => new RegExp(`--${name}: light-dark\\((#\\w+), (#\\w+)\\)`).exec(css)!.slice(1);
+  const lang = (f: string) => (f.length === 4 ? [...f.slice(1)].map(x => x + x).join('') : f.slice(1));
+  // Helligkeit nach WCAG
+  const helligkeit = (f: string) => {
+    const [r, g, b] = [0, 2, 4].map(i => {
+      const x = parseInt(lang(f).slice(i, i + 2), 16) / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const kontrast = (a: string, b: string) => {
+    const [x, y] = [helligkeit(a), helligkeit(b)].sort((p, q) => q - p);
+    return (x! + 0.05) / (y! + 0.05);
+  };
+  const band = farben('sky');
+  farben('bg').forEach((grund, i) => expect(kontrast(grund, band[i]!), i ? 'dunkel' : 'hell').toBeGreaterThan(1.8));
+  // Der Ton der Startseite wäre im Dunkeln zu schwach
+  expect(kontrast(farben('bg')[1]!, farben('himmel')[1]!)).toBeLessThan(1.8);
 });

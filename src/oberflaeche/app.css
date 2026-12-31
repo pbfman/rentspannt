@@ -7,7 +7,8 @@
   --line: light-dark(#d5e0ea, #263b52);
   --edge: light-dark(#8fa3b6, #587089);
   --fill: light-dark(#eaf2f8, #14273c);
-  --sky: light-dark(#7cc6ee, #112f48);
+  --himmel: light-dark(#7cc6ee, #112f48); /* Startseite und Rand um den Assistenten */
+  --sky: light-dark(#7cc6ee, #174f77); /* Bänder in den Diagrammen */
   --link: light-dark(#1b5f8a, #7cc6ee);
   --ab: light-dark(#b8470a, #ff9a55);
   --abf: light-dark(#fff4ea, #2a1c13);
@@ -41,7 +42,7 @@ body {
 }
 body {
   margin: 0;
-  background: var(--sky);
+  background: var(--himmel);
   color: var(--ink);
   font:
     15px/1.42 Inter,
@@ -1433,7 +1434,7 @@ input[type='checkbox'] {
 .start {
   margin: -14px -16px -28px;
   min-height: calc(100% + 42px);
-  background: var(--sky);
+  background: var(--himmel);
   padding: 28px 18px;
   display: flex;
   flex-direction: column;
