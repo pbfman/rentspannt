@@ -114,7 +114,7 @@ ok(
 );
 await warte(500);
 const kopf = () => p.locator('#kopf h1').textContent();
-// Nur für das Protokoll: Welches Fenster bekommt den Tastendruck?
+// Welches Fenster bekommt den Tastendruck?
 const fokus = () => /FocusedWindows:\s*([^\n]*)/.exec(adb('shell', 'dumpsys', 'input'))?.[1] ?? 'unbekannt';
 const davor = await kopf();
 const fokusDavor = fokus();
@@ -266,7 +266,10 @@ ok(
   ),
 );
 
-// 5 App-Sperre mit Geräte-PIN
+// 5 App-Sperre mit Geräte-PIN. Die Abfrage gehört Android und liegt über der App. Eine Taste zählt erst, wenn sie offen ist: Vorher
+// ginge „Zurück“ an die App und schöbe sie in den Hintergrund.
+const abfrageOffen = () => bis(() => !fokus().includes(PAKET), 20_000);
+const abfrageZu = () => bis(() => fokus().includes(PAKET), 20_000);
 adb('shell', 'locksettings', 'set-pin', PIN);
 try {
   stoppe();
@@ -280,6 +283,7 @@ try {
     (await p.getByRole('heading', { name: 'Gesperrt' }).isVisible()) &&
       !(await p.getByText('Woher das Geld kommt').isVisible()),
   );
+  ok('Android fragt nach der PIN', await abfrageOffen(), fokus());
   writeFileSync(`${bilder}/pin-abfrage.xml`, oberflaeche());
   adb('shell', 'input', 'text', PIN);
   adb('shell', 'input', 'keyevent', 'ENTER');
@@ -292,11 +296,14 @@ try {
   starte();
   await warte(4000);
   ok('sperrt nach dem Wechsel in den Hintergrund', await p.getByRole('heading', { name: 'Gesperrt' }).isVisible());
+  await abfrageOffen();
   adb('shell', 'input', 'keyevent', 'BACK');
-  await warte(2500);
+  await abfrageZu();
+  await warte(1000);
   ok('abgebrochene PIN lässt die App gesperrt', await p.getByRole('heading', { name: 'Gesperrt' }).isVisible());
   await p.getByRole('button', { name: 'Entsperren' }).click();
-  await warte(3500);
+  await abfrageOffen();
+  await warte(1000);
   adb('shell', 'input', 'text', PIN);
   adb('shell', 'input', 'keyevent', 'ENTER');
   await warte(4000);

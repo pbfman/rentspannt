@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // Kleine Helfer der Oberfläche: Zahlen lesen und schreiben, Namen, CSV, Anlegen von Simulationen und Szenarien
 import { describe, expect, it } from 'vitest';
 import { beispielPlan } from '../src/daten/beispiel';
@@ -204,4 +205,10 @@ describe('Linien im Vergleich', () => {
     const stile = ['aktuell', ...SIM_IDS].map(id => JSON.stringify(stilS(id)));
     expect(new Set(stile).size).toBe(11);
   });
+});
+
+it('die Browserleiste hat dieselbe Farbe wie der Himmel der Startseite, hell und dunkel', () => {
+  const [, hell, dunkel] = /--sky: light-dark\((#\w+), (#\w+)\)/.exec(readFileSync('src/oberflaeche/app.css', 'utf8'))!;
+  expect(readFileSync('src/oberflaeche/ansicht.ts', 'utf8')).toContain(`? '${dunkel}' : '${hell}'`);
+  expect(readFileSync('index.html', 'utf8')).toContain(`content="${hell}"`);
 });
