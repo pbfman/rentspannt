@@ -20,7 +20,7 @@ function zeige(a: Ansicht) {
   // Farbe der Browserleiste wie --sky in app.css
   document
     .querySelector('meta[name=theme-color]')
-    ?.setAttribute('content', (a === 'auto' ? geraet.matches : a === 'dark') ? '#174f77' : '#7cc6ee');
+    ?.setAttribute('content', (a === 'auto' ? geraet.matches : a === 'dark') ? '#112f48' : '#7cc6ee');
   if (ANDROID) void import('./geraet').then(g => g.statusleiste(a)).catch(() => undefined);
 }
 
