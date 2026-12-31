@@ -132,3 +132,34 @@ test('Hinweis auf nicht gesicherte Änderungen: bei Beispieldaten nicht, nach ei
   await expect(hinweis).toHaveCount(1);
   if (!istHandy(page)) await expect(hinweis).toContainText(/Änderungen seit \d+\.\d+\.\d{4} noch nicht gesichert/);
 });
+
+test('Der Punkt führt bis zum Knopf: Hinweis, Überschrift und Satz sagen, was er bedeutet', async ({ page }) => {
+  await beispiel(page);
+  await reiter(page, 'Mehr');
+  const app = page.locator('#app');
+  const ueberschrift = app.getByRole('heading', { name: 'Sichern und laden' });
+  await expect(ueberschrift.locator('.punkt')).toHaveCount(0);
+  await expect(app.getByRole('status')).toHaveCount(0);
+
+  await reiter(page, 'Aktuell');
+  await page.locator('button.po', { hasText: 'Depot' }).click();
+  await page.getByRole('button', { name: 'Sparrate im Monat mehr' }).click();
+  await reiter(page, 'Aktuell');
+  await expect(page.getByRole('button', { name: /^Sichern und laden/ }).locator('.or')).toContainText('Noch nicht');
+  await reiter(page, 'Mehr');
+  await expect(ueberschrift.locator('.punkt')).toBeVisible();
+  const satz = app.locator('.or', { hasText: 'Noch nicht als Datei gesichert.' });
+  await expect(satz).toBeVisible();
+  // Der Hinweis ist ohne Scrollen zu sehen und öffnet das Sichern
+  const hinweis = app.getByRole('button', { name: /^Noch nicht als Datei gesichert/ });
+  await expect(hinweis).toHaveCount(1);
+  await expect(hinweis).toBeInViewport();
+  await hinweis.click();
+  await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('dialog').getByRole('button', { name: 'Als Datei sichern' }).click(),
+  ]);
+  await page.keyboard.press('Escape');
+  await expect(app.locator('.punkt, .offen, .or')).toHaveCount(0);
+  await expect(app.getByText(/^Zuletzt gesichert am [\d.]+\.$/)).toBeVisible();
+});

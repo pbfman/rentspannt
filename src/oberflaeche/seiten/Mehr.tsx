@@ -8,7 +8,7 @@ import { ANDROID } from '../umgebung';
 import { useApp } from '../zustand';
 import { Rechtliches } from './Rechtliches';
 import { LokalHinweis } from './Lokal';
-import { Sicherung } from './Sicherung';
+import { SicherHinweis, SicherPunkt, Sicherung } from './Sicherung';
 import { Fassung } from './UeberApp';
 
 // Nur auf Android: Sperre und Bildschirmschutz
@@ -90,6 +90,7 @@ export function MehrSeite() {
   return (
     <>
       {speicherFehler && <p className="warn">{speicherFehler}</p>}
+      {window.innerWidth < 820 && <SicherHinweis />}
       <section className="sp">
         <h2>Erklärungen und Felder</h2>
         <Segment
@@ -144,7 +145,13 @@ export function MehrSeite() {
         </button>
       </section>
       {ANDROID && <Geraet />}
-      <Abschnitt titel="Sichern und laden">
+      <Abschnitt
+        titel={
+          <>
+            Sichern und laden <SicherPunkt />
+          </>
+        }
+      >
         <Sicherung />
       </Abschnitt>
       <section className="ab">
