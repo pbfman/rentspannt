@@ -124,6 +124,8 @@ const frei = async (wo, ...texte) => {
   const passt = () => {
     l = leisten();
     lagen = texte.map(stelle);
+    // Ein CSS-Pixel sind hier fast drei Bildschirmpunkte, so viel darf das Runden ausmachen
+    l = { oben: l.oben - 3, unten: l.unten + 3, links: l.links - 3, rechts: l.rechts + 3 };
     return (
       l.oben > 0 &&
       lagen.every(r => r && r[0] >= l.links && r[1] >= l.oben && r[2] <= l.rechts && r[3] <= l.unten && r[3] > r[1])
@@ -140,6 +142,14 @@ const blicke = async n => {
   await warte(800);
   foto(n);
   await schutz(true);
+};
+// Farbe des Bildschirms ganz oben links, neben der Uhr: unkomprimiertes Bildschirmfoto, vier Zahlen am Anfang, dann RGBA
+const eckfarbe = () => {
+  const roh = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 5e7 });
+  const b = roh.readUInt32LE(0);
+  const anfang = roh.length - b * roh.readUInt32LE(4) * 4;
+  const stelleImBild = anfang + (40 * b + 20) * 4;
+  return [...roh.subarray(stelleImBild, stelleImBild + 3)];
 };
 await p.getByRole('button', { name: 'Mit Beispieldaten ansehen' }).waitFor();
 await frei('Startseite', 'Rentspannt', 'Nutzungsbedingungen');
@@ -264,7 +274,13 @@ await waehle('Hell');
 const hell = [await hintergrund(), dunkleSymbole()];
 await waehle('Dunkel');
 const dunkel = [await hintergrund(), dunkleSymbole()];
-await blicke('leiste-dunkel');
+// Die Farbe unter der Uhr muss zur App gehören, nicht zum Gerät
+await schutz(false);
+await warte(800);
+const ecke = eckfarbe();
+foto('leiste-dunkel');
+await schutz(true);
+ok('dunkle App auf hellem Gerät: Uhr steht auf dunklem Grund', Math.max(...ecke) < 90, `Farbe ${ecke}`);
 ok(
   'Ansicht umstellen, Statusleiste zieht mit',
   hell.join() === 'light,true' && dunkel.join() === 'dark,false',
@@ -346,7 +362,16 @@ ok(
 // 5 App-Sperre mit Geräte-PIN. Die Abfrage gehört Android und liegt über der App. Eine Taste zählt erst, wenn sie offen ist: Vorher
 // ginge „Zurück“ an die App und schöbe sie in den Hintergrund.
 const abfrageOffen = () => bis(() => !fokus().includes(PAKET), 20_000);
-const abfrageZu = () => bis(() => fokus().includes(PAKET), 20_000);
+// Das erste „Zurück“ schließt manchmal nur die Tastatur
+const brichAb = async () => {
+  let zu = false;
+  for (let i = 0; i < 3 && !zu; i++) {
+    adb('shell', 'input', 'keyevent', 'BACK');
+    zu = await bis(() => fokus().includes(PAKET), 7000);
+  }
+  await warte(1000);
+  return zu;
+};
 adb('shell', 'locksettings', 'set-pin', PIN);
 try {
   stoppe();
@@ -361,9 +386,7 @@ try {
       !(await p.getByText('Woher das Geld kommt').isVisible()),
   );
   ok('Android fragt nach der PIN', await abfrageOffen(), fokus());
-  adb('shell', 'input', 'keyevent', 'BACK');
-  await abfrageZu();
-  await warte(1000);
+  ok('PIN-Abfrage lässt sich abbrechen', await brichAb());
   await frei('Sperrbildschirm', 'Gesperrt', 'Entsperren');
   await blicke('leiste-sperre');
   await p.getByRole('button', { name: 'Entsperren' }).click();
@@ -382,9 +405,7 @@ try {
   await warte(4000);
   ok('sperrt nach dem Wechsel in den Hintergrund', await p.getByRole('heading', { name: 'Gesperrt' }).isVisible());
   await abfrageOffen();
-  adb('shell', 'input', 'keyevent', 'BACK');
-  await abfrageZu();
-  await warte(1000);
+  await brichAb();
   ok('abgebrochene PIN lässt die App gesperrt', await p.getByRole('heading', { name: 'Gesperrt' }).isVisible());
   await p.getByRole('button', { name: 'Entsperren' }).click();
   await abfrageOffen();

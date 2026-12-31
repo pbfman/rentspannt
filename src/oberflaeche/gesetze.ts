@@ -1,6 +1,6 @@
 // Zugeschaltete Entwürfe und die Suche nach neuen Werten
 import type { Plan } from '../daten/modell';
-import { alleDateien, dateiId, nimmAuf, sucheWerte } from '../gesetz';
+import { alleDateien, bringtNeues, dateiId, nimmAuf, sucheWerte } from '../gesetz';
 import { WERTE_QUELLE } from './umgebung';
 
 export const STEUERREFORM = ['est.tarif@2027'];
@@ -15,15 +15,15 @@ export const sollSuchen = (g: Plan['gesetz'], heute: string) =>
   g.suche === 'automatisch' &&
   (!g.zuletztGesucht || g.zuletztGesucht > heute || (Date.parse(heute) - Date.parse(g.zuletztGesucht)) / 864e5 >= 7);
 
-// Lädt die Wertedatei. Neue Werte liegen danach bereit, gerechnet wird erst nach dem Haken mit ihnen.
+// Lädt die Wertedatei. Neue Werte liegen danach bereit, gerechnet wird mit ihnen erst, wenn sie übernommen sind.
 export async function suche(plan: Plan, heute: string): Promise<{ neu: boolean; trage: (p: Plan) => void }> {
   const d = await sucheWerte(WERTE_QUELLE!);
-  const neu = !alleDateien(plan.gesetz.nachgeladen).some(x => dateiId(x) === dateiId(d));
+  const unbekannt = !alleDateien(plan.gesetz.nachgeladen).some(x => dateiId(x) === dateiId(d));
   return {
-    neu,
+    neu: unbekannt && bringtNeues(plan.gesetz, d, heute),
     trage: p => {
       p.gesetz.zuletztGesucht = heute;
-      if (neu) nimmAuf(p.gesetz, d);
+      if (unbekannt) nimmAuf(p.gesetz, d);
     },
   };
 }

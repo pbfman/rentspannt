@@ -88,10 +88,14 @@ test('Abgelehnte Werte: Die Übersicht sagt, dass altes Recht gilt', async ({ pa
   await beispiel(page);
   await reiter(page, 'Mehr');
   await page.getByRole('button', { name: 'Gesetze und neue Werte' }).click();
-  await page.getByRole('checkbox', { name: /Beitragsgrenze Krankenkasse/ }).uncheck();
+  await page.getByRole('button', { name: /^Zuletzt geändert/ }).click();
+  await page.getByRole('button', { name: /^Mit altem Wert rechnen: Beitragsgrenze Krankenkasse/ }).click();
   await reiter(page, 'Übersicht');
-  await page.getByRole('button', { name: /Rechnet mit altem Recht/ }).click();
-  await expect(page.getByRole('checkbox', { name: /Beitragsgrenze Krankenkasse/ })).not.toBeChecked();
+  await page.getByRole('button', { name: /Rechnet mit altem Recht.*Ein neuer Wert ist noch nicht übernommen/ }).click();
+  await page.getByRole('button', { name: /^Übernehmen: Beitragsgrenze Krankenkasse/ }).click();
+  await reiter(page, 'Übersicht');
+  await expect(page.getByText('Woher das Geld kommt')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Rechnet mit altem Recht/ })).toHaveCount(0);
 });
 
 test('Mehrere Szenarien: Übersicht und Simulation rechnen mit dem gewählten', async ({ page }) => {

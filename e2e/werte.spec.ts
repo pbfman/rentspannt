@@ -57,7 +57,7 @@ const zuDenWerten = async (page: Page) => {
 };
 const suche = async (page: Page) => page.getByRole('button', { name: 'Jetzt suchen' }).click();
 
-test('Neue Werte liegen nach der Suche bereit, gerechnet wird erst nach dem Haken', async ({ page }) => {
+test('Neue Werte liegen nach der Suche bereit, gerechnet wird erst nach dem Übernehmen', async ({ page }) => {
   lege(neueGrenze);
   await beispiel(page);
   const vorher = await grosserBetrag(page);
@@ -70,7 +70,7 @@ test('Neue Werte liegen nach der Suche bereit, gerechnet wird erst nach dem Hake
   await reiter(page, 'Übersicht');
   expect(await grosserBetrag(page)).toBe(vorher);
   await zuDenWerten(page);
-  await page.getByRole('checkbox', { name: 'Zusatzbeitrag Krankenkasse 2027' }).check();
+  await page.getByRole('button', { name: 'Übernehmen: Zusatzbeitrag Krankenkasse 2027' }).click();
   await expect(page.getByText('Werte übernommen.')).toBeVisible();
   await reiter(page, 'Übersicht');
   expect(Number(await grosserBetrag(page))).toBeLessThan(Number(vorher));

@@ -17,11 +17,10 @@ export const ansicht = (): Ansicht => {
 function zeige(a: Ansicht) {
   if (a === 'auto') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = a;
+  const dunkel = a === 'auto' ? geraet.matches : a === 'dark';
   // Farbe der Browserleiste wie --himmel in app.css
-  document
-    .querySelector('meta[name=theme-color]')
-    ?.setAttribute('content', (a === 'auto' ? geraet.matches : a === 'dark') ? '#112f48' : '#7cc6ee');
-  if (ANDROID) void import('./geraet').then(g => g.statusleiste(a)).catch(() => undefined);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dunkel ? '#112f48' : '#7cc6ee');
+  if (ANDROID) void import('./geraet').then(g => g.statusleiste(a, dunkel)).catch(() => undefined);
 }
 
 export function waehleAnsicht(a: Ansicht) {

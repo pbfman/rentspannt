@@ -166,7 +166,7 @@ export async function suche({ werte, jahr, holen = fetch, ki = null, quellen = Q
   return treffer;
 }
 
-// Trägt bestätigte Werte in die Wertedatei ein. In der App gelten sie trotzdem erst nach dem Haken.
+// Trägt bestätigte Werte in die Wertedatei ein. In der App gelten sie trotzdem erst, wenn man sie übernimmt.
 export function trageEin(datei, treffer, heute) {
   const neu = treffer.filter(t => t.ergebnis === 'bestaetigt');
   for (const t of neu) {

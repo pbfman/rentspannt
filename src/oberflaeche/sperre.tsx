@@ -44,16 +44,16 @@ export function Sperre({ children }: { children: ReactNode }) {
     <>
       <div style={{ display: zu ? 'none' : 'contents' }}>{children}</div>
       {zu && (
-        <div className="start" style={{ margin: 0, minHeight: '100%' }}>
-          <p className="mk">
+        <main className="sperre">
+          <div>
             <Logo />
-            Rentspannt
-          </p>
-          <h1>Gesperrt</h1>
-          <button type="button" className="bt h v" onClick={() => void oeffnen()}>
-            Entsperren
-          </button>
-        </div>
+            <h1>Gesperrt</h1>
+            <p>Deine Zahlen siehst nur du.</p>
+            <button type="button" className="bt h v" onClick={() => void oeffnen()}>
+              Entsperren
+            </button>
+          </div>
+        </main>
       )}
     </>
   );

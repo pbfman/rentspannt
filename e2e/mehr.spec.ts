@@ -1,16 +1,25 @@
 import { readFileSync } from 'node:fs';
-import { beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
+import { aufTag, beispiel, expect, grosserBetrag, istHandy, reiter, test } from './hilfen';
 
 test('Neue Werte: Wirkung sehen, ablehnen und zurücknehmen', async ({ page }) => {
   await beispiel(page);
   await reiter(page, 'Mehr');
   await page.getByRole('button', { name: 'Gesetze und neue Werte' }).click();
-  const haken = page.getByRole('checkbox', { name: /Beitragsgrenze Krankenkasse/ });
-  await expect(haken).toBeChecked();
-  await haken.uncheck();
+  // Ist alles übernommen, steht nur das da. Was sich geändert hat, liegt darunter zum Aufklappen.
+  await expect(page.getByRole('heading', { name: 'Alles auf neuestem Stand' })).toBeVisible();
+  await expect(page.getByText(/Stand: 28\.12\.2026/)).toBeVisible();
+  const grenze = page.locator('.ka', { hasText: 'Beitragsgrenze Krankenkasse 2027' });
+  await expect(grenze).toHaveCount(0);
+  await page.getByRole('button', { name: /^Zuletzt geändert: \d+ Werte/ }).click();
+  await expect(grenze).toContainText('69.750 € im Jahr → 76.500 € im Jahr');
+  await expect(grenze).toContainText('Bei dir:');
+  await grenze.getByRole('button', { name: /^Mit altem Wert rechnen/ }).click();
   await expect(page.getByText(/rechnet mit altem Recht/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Alles auf neuestem Stand' })).toHaveCount(0);
+  await expect(grenze.getByRole('button', { name: /^Übernehmen/ })).toBeVisible();
   await page.getByRole('button', { name: 'Rückgängig' }).click();
-  await expect(haken).toBeChecked();
+  await expect(grenze.getByRole('button', { name: /^Mit altem Wert rechnen/ })).toBeVisible();
+  await expect(page.getByText(/rechnet mit altem Recht/)).toHaveCount(0);
   await page.getByRole('switch', { name: 'Steuerreform 2027 mitrechnen' }).click();
   await expect(page.getByRole('switch', { name: 'Steuerreform 2027 mitrechnen' })).toBeChecked();
   // Ohne eingerichtete Adresse gibt es keinen Knopf, der nichts tut
@@ -94,4 +103,13 @@ test('Unter „Mehr“ steht die Version', async ({ page }) => {
   await beispiel(page);
   await reiter(page, 'Mehr');
   await expect(page.getByText(`Webversion ${version}`, { exact: true })).toBeVisible();
+});
+
+test('Neue Werte: Was übernommen ist, steht nach Ablauf des Jahres nicht mehr da', async ({ page }) => {
+  await aufTag(page, '2028-01-02');
+  await beispiel(page);
+  await reiter(page, 'Mehr');
+  await page.getByRole('button', { name: 'Gesetze und neue Werte' }).click();
+  await expect(page.getByRole('heading', { name: 'Alles auf neuestem Stand' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Zuletzt geändert/ })).toHaveCount(0);
 });

@@ -51,7 +51,7 @@ export function useUebersicht() {
   const v = useSpannen(plan.vorsorgen.length ? ['aktuell'] : []).aktuell;
   const E = plan.entnahmen.find(x => x.id === ui.entnahme)!;
   const schaetz = useGeschaetzt();
-  const alt = neuerungen(plan.gesetz).filter(x => !x.an).length;
+  const alt = neuerungen(plan.gesetz, heute).filter(x => !x.an).length;
   const [alleJahre, setAlle] = useState(false);
   if (!e.posten.length) return null;
   const bisVon = (id: string) => {
@@ -135,7 +135,7 @@ export function useUebersicht() {
                 Rechnet mit altem Recht
                 <br />
                 <span className="s">
-                  {alt === 1 ? 'Ein neuer Wert wartet' : `${alt} neue Werte warten`} auf deinen Haken.
+                  {alt === 1 ? 'Ein neuer Wert ist' : `${alt} neue Werte sind`} noch nicht übernommen.
                 </span>
               </span>
             </button>
