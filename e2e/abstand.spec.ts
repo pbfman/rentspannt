@@ -106,6 +106,14 @@ for (const [name, breite, hoehe, r] of [
       await fuss('Übersicht', '#seite p, #seite button');
       await reiter(page, 'Entnahme');
       await pruefe('Entnahme');
+      await reiter(page, 'Mehr');
+      await pruefe('Mehr');
+      const zuBreit = await page.evaluate(() =>
+        [...document.querySelectorAll('.seg button')]
+          .filter(e => e.scrollWidth > e.clientWidth + 1)
+          .map(e => e.textContent),
+      );
+      expect(zuBreit, 'Beschriftung ragt über ihren Knopf').toEqual([]);
       await reiter(page, 'Übersicht');
       await page.locator('#seite .i').first().click();
       await expect(page.getByRole('dialog')).toBeVisible();

@@ -368,6 +368,7 @@ svg.ic {
 }
 .seg button {
   flex: 1;
+  min-width: min-content; /* „Automatisch“ braucht in schmalen Spalten mehr als ein Drittel */
   min-height: 44px;
   padding: 4px 6px;
   border: 0;
