@@ -114,7 +114,7 @@ ok(
 );
 await warte(500);
 const kopf = () => p.locator('#kopf h1').textContent();
-// Nur für das Protokoll: Welches Fenster bekommt den Tastendruck?
+// Welches Fenster bekommt den Tastendruck?
 const fokus = () => /FocusedWindows:\s*([^\n]*)/.exec(adb('shell', 'dumpsys', 'input'))?.[1] ?? 'unbekannt';
 const davor = await kopf();
 const fokusDavor = fokus();
@@ -266,7 +266,10 @@ ok(
   ),
 );
 
-// 5 App-Sperre mit Geräte-PIN
+// 5 App-Sperre mit Geräte-PIN. Die Abfrage gehört Android und liegt über der App. Eine Taste zählt erst, wenn sie offen ist: Vorher
+// ginge „Zurück“ an die App und schöbe sie in den Hintergrund.
+const abfrageOffen = () => bis(() => !fokus().includes(PAKET), 20_000);
+const abfrageZu = () => bis(() => fokus().includes(PAKET), 20_000);
 adb('shell', 'locksettings', 'set-pin', PIN);
 try {
   stoppe();
