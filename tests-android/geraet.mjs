@@ -1,6 +1,6 @@
 // Bedient die echte App in einem Android-Emulator (oder am angeschlossenen Handy mit USB-Debugging):
 //   node tests-android/geraet.mjs pfad/zur/app-debug.apk
-// Prüft Start, verschlüsselten Speicher, Neustart, Zurück-Taste und App-Sperre mit PIN.
+// Prüft Start, Abstand zu Statusleiste und Kamera, verschlüsselten Speicher, Neustart, Zurück-Taste und App-Sperre mit PIN.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { _android } from 'playwright-core';
@@ -64,6 +64,13 @@ try {
 }
 adb('install', '-r', APK);
 adb('logcat', '-c');
+// Ein Handy mit Kamera in der Statusleiste, wie es fast alle haben
+try {
+  adb('shell', 'cmd', 'overlay', 'enable', '--user', '0', 'com.android.internal.display.cutout.emulation.tall');
+  await warte(3000);
+} catch (e) {
+  console.log(`  Keine Aussparung für die Kamera: ${String(e.message).split('\n')[0]}`);
+}
 
 // 1 Erster Start
 starte();
@@ -85,6 +92,58 @@ let p = await seite();
 const fehler = [];
 const horche = q => q.on('pageerror', e => fehler.push(e.message));
 horche(p);
+
+// Nichts darf unter Statusleiste, Kamera oder Navigationsleiste liegen. Gemessen wird in Bildschirmpunkten, wie Android es meldet:
+// Neuere WebViews (ab 140) überlassen den Abstand der Seite, bei älteren rückt Android das ganze Fenster ein.
+const leisten = () => {
+  const l = { oben: 0, unten: Infinity, links: 0, rechts: Infinity };
+  const [b, h] = /cur=(\d+)x(\d+)/
+    .exec(adb('shell', 'dumpsys', 'window', 'displays'))
+    .slice(1)
+    .map(Number);
+  const quellen =
+    /type=(statusBars|navigationBars|displayCutout) frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\] visible=true/g;
+  for (const [, , ...z] of adb('shell', 'dumpsys', 'window').matchAll(quellen)) {
+    const [x1, y1, x2, y2] = z.map(Number);
+    if (x2 - x1 >= b && y1 <= 0 && y2 < h / 2) l.oben = Math.max(l.oben, y2);
+    else if (x2 - x1 >= b && y2 >= h && y1 > h / 2) l.unten = Math.min(l.unten, y1);
+    else if (y2 - y1 >= h && x1 <= 0 && x2 < b / 2) l.links = Math.max(l.links, x2);
+    else if (y2 - y1 >= h && x2 >= b && x1 > b / 2) l.rechts = Math.min(l.rechts, x1);
+  }
+  return l;
+};
+const stelle = text => {
+  const m = new RegExp(`(?:text|content-desc)="${text}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`).exec(
+    oberflaeche(),
+  );
+  return m?.slice(1).map(Number);
+};
+const frei = async (wo, ...texte) => {
+  let l;
+  let lagen = [];
+  const passt = () => {
+    l = leisten();
+    lagen = texte.map(stelle);
+    return (
+      l.oben > 0 &&
+      lagen.every(r => r && r[0] >= l.links && r[1] >= l.oben && r[2] <= l.rechts && r[3] <= l.unten && r[3] > r[1])
+    );
+  };
+  const gut = await bis(passt, 15_000);
+  const zeige = texte.map((x, i) => `${x} ${lagen[i] ?? 'fehlt'}`).join(', ');
+  ok(`${wo}: frei von Statusleiste, Kamera und Navigation`, gut, `${zeige}; Leisten ${Object.values(l)}`);
+};
+// Bildschirmfotos dieser Stellen, dafür kurz ohne den Schutz davor
+const schutz = an => p.evaluate(x => window.Capacitor.Plugins.PrivacyScreen[x ? 'enable' : 'disable'](), an);
+const blicke = async n => {
+  await schutz(false);
+  await warte(800);
+  foto(n);
+  await schutz(true);
+};
+await p.getByRole('button', { name: 'Mit Beispieldaten ansehen' }).waitFor();
+await frei('Startseite', 'Rentspannt', 'Nutzungsbedingungen');
+await blicke('leiste-start');
 await p.getByRole('button', { name: 'Mit Beispieldaten ansehen' }).click();
 await p.getByText('Woher das Geld kommt').waitFor();
 const betrag = async q => (await q.locator('.big').first().textContent()).replace(/\D/g, '');
@@ -96,6 +155,23 @@ await p
   .first()
   .waitFor();
 ok('500 Verläufe rechnen im Hintergrund', true, `${Date.now() - t} ms`);
+
+await frei('Übersicht', 'Übersicht', 'Mehr');
+await blicke('leiste-uebersicht');
+await p.locator('#tabs').getByRole('button', { name: 'Mehr' }).click();
+await p.getByRole('button', { name: 'Datenschutz', exact: true }).click();
+await p.getByRole('dialog').waitFor();
+await frei('Blatt', 'Datenschutz');
+await blicke('leiste-blatt');
+await p.keyboard.press('Escape');
+await p.locator('#tabs').getByRole('button', { name: 'Übersicht' }).click();
+adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
+adb('shell', 'settings', 'put', 'system', 'user_rotation', '1');
+await warte(3000);
+await frei('Querformat', 'Übersicht', 'Mehr');
+await blicke('leiste-quer');
+adb('shell', 'settings', 'put', 'system', 'user_rotation', '0');
+await warte(3000);
 
 // 2 Ändern, beenden, neu starten
 await p.locator('#tabs').getByRole('button', { name: 'Aktuell' }).click();
@@ -188,6 +264,7 @@ await waehle('Hell');
 const hell = [await hintergrund(), dunkleSymbole()];
 await waehle('Dunkel');
 const dunkel = [await hintergrund(), dunkleSymbole()];
+await blicke('leiste-dunkel');
 ok(
   'Ansicht umstellen, Statusleiste zieht mit',
   hell.join() === 'light,true' && dunkel.join() === 'dark,false',
@@ -284,6 +361,14 @@ try {
       !(await p.getByText('Woher das Geld kommt').isVisible()),
   );
   ok('Android fragt nach der PIN', await abfrageOffen(), fokus());
+  adb('shell', 'input', 'keyevent', 'BACK');
+  await abfrageZu();
+  await warte(1000);
+  await frei('Sperrbildschirm', 'Gesperrt', 'Entsperren');
+  await blicke('leiste-sperre');
+  await p.getByRole('button', { name: 'Entsperren' }).click();
+  await abfrageOffen();
+  await warte(1000);
   writeFileSync(`${bilder}/pin-abfrage.xml`, oberflaeche());
   adb('shell', 'input', 'text', PIN);
   adb('shell', 'input', 'keyevent', 'ENTER');
