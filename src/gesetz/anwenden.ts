@@ -24,7 +24,7 @@ export const alleDateien = (nachgeladen: Wertedatei[]) =>
 export const wahlSchluessel = (w: Wert, d: Wertedatei) =>
   d === MITGELIEFERT ? schluessel(w) : `${schluessel(w)}#${dateiId(d)}`;
 
-// Trägt eine geladene Datei ein. Alles, was sich dadurch ändern würde, wartet auf den Haken.
+// Trägt eine geladene Datei ein. Alles, was sich dadurch ändern würde, gilt erst, wenn es übernommen ist.
 export function nimmAuf(wahl: Wahl, d: Wertedatei): void {
   const jetzt = gueltigeWerte(wahl);
   const alt = wahl.nachgeladen.filter(x => x.paket === d.paket).map(dateiId);
@@ -35,43 +35,69 @@ export function nimmAuf(wahl: Wahl, d: Wertedatei): void {
   wahl.abgelehnt = [...new Set([...wahl.abgelehnt.filter(k => !alt.some(id => k.endsWith(`#${id}`))), ...offen])];
 }
 
+// Übernimmt Werte. Ältere derselben Größe gehen mit: Wer mit dem Wert für 2028 rechnet, will nicht 2027 noch den von 2026.
+export function uebernimm(wahl: Wahl, ids: string[]): void {
+  const teile = (k: string) => {
+    const [id, rest = ''] = k.split('@');
+    return { id, jahr: parseInt(rest) };
+  };
+  const neu = ids.map(teile);
+  wahl.abgelehnt = wahl.abgelehnt.filter(k => {
+    const a = teile(k);
+    return !neu.some(n => n.id === a.id && a.jahr <= n.jahr);
+  });
+}
+
 export interface Neuerung {
   w: Wert;
   k: string;
   an: boolean;
   vor: Wert;
 }
-// Werte, die sich gegenüber dem Vorjahr oder durch eine geladene Datei ändern, mit dem Haken dazu
-export function neuerungen(wahl: Wahl): Neuerung[] {
-  const letzte = new Map<string, { w: Wert; k: string; vorher?: Wert }>();
-  const gilt = gueltigeWerte(wahl);
+// Werte, die sich gegenüber dem Vorjahr oder durch eine geladene Datei ändern: übernommen (an) oder nicht, und was sie ersetzen.
+// Die Liste bleibt kurz: Übernommenes fällt mit dem Ende seines Jahres heraus. Nicht Übernommenes bleibt, denn es verändert das
+// Ergebnis, aber je Größe nur das neueste, das schon gilt.
+export function neuerungen(wahl: Wahl, heute: string): Neuerung[] {
+  const jetzt = Number(heute.slice(0, 4));
+  const letzte = new Map<string, { w: Wert; k: string; vorher?: Wert; an: boolean }>();
   for (const d of alleDateien(wahl.nachgeladen))
-    for (const w of d.werte)
-      letzte.set(schluessel(w), { w, k: wahlSchluessel(w, d), vorher: letzte.get(schluessel(w))?.w });
-  return [...letzte.values()].flatMap(({ w, k, vorher }) => {
-    const an = !wahl.abgelehnt.includes(k) && !wahl.abgelehnt.includes(schluessel(w));
-    const gleichesJahr =
-      vorher && vorher.status !== 'entwurf' && JSON.stringify(vorher.wert) !== JSON.stringify(w.wert)
-        ? vorher
-        : undefined;
-    const vor =
-      gleichesJahr ??
-      [...letzte.values()]
-        .filter(x => x.w.id === w.id && (an ? x.w.jahr === w.jahr - 1 : x.w.jahr < w.jahr) && x.w.status !== 'entwurf')
-        .sort((a, b) => b.w.jahr - a.w.jahr)[0]?.w ??
-      (an ? undefined : gilt.get(schluessel(w)));
-    // Frühere Jahre dienen nur dem Umrechnen alter Rentenbriefe, neu ist daran nichts
-    if (
-      !vor ||
-      (an && w.jahr < Number(MITGELIEFERT.stand.slice(0, 4))) ||
-      w.status === 'entwurf' ||
-      JSON.stringify(vor.wert) === JSON.stringify(w.wert)
-    )
-      return [];
-    return an && (w.status === 'annahme' || typeof w.wert !== 'number')
-      ? []
-      : [{ w, k: wahl.abgelehnt.includes(schluessel(w)) ? schluessel(w) : k, an, vor }];
+    for (const w of d.werte) {
+      const s = schluessel(w);
+      const abgelehnt = wahl.abgelehnt.includes(s);
+      const k = wahlSchluessel(w, d);
+      const an = !abgelehnt && !wahl.abgelehnt.includes(k);
+      letzte.set(s, { w, k: abgelehnt ? s : k, vorher: letzte.get(s)?.w, an });
+    }
+  const alle = [...letzte.values()].filter(x => x.w.status !== 'entwurf');
+  const gilt = gueltigeWerte(wahl);
+  const gleich = (a: Wert, b: Wert) => JSON.stringify(a.wert) === JSON.stringify(b.wert);
+  return alle.flatMap(({ w, k, vorher, an }): Neuerung[] => {
+    const derselben = alle.filter(x => x.w.id === w.id);
+    if (an) {
+      if (w.jahr < jetzt || w.status === 'annahme' || typeof w.wert !== 'number') return [];
+      const vor =
+        vorher && vorher.status !== 'entwurf' && !gleich(vorher, w)
+          ? vorher
+          : derselben.find(x => x.w.jahr === w.jahr - 1)?.w;
+      return vor && !gleich(vor, w) ? [{ w, k, an, vor }] : [];
+    }
+    if (derselben.some(x => !x.an && x.w.jahr > w.jahr && x.w.jahr <= jetzt)) return [];
+    const jahre = [...gilt.values()].filter(x => x.id === w.id).sort((a, b) => a.jahr - b.jahr);
+    const vor = jahre.filter(x => x.jahr <= w.jahr).at(-1) ?? jahre[0];
+    return vor && !gleich(vor, w) ? [{ w, k, an, vor }] : [];
   });
+}
+
+// Bringt eine geladene Datei etwas, das noch zu entscheiden ist?
+export function bringtNeues(wahl: Wahl, d: Wertedatei, heute: string): boolean {
+  const offen = (g: Wahl) =>
+    neuerungen(g, heute)
+      .filter(x => !x.an)
+      .map(x => schluessel(x.w) + JSON.stringify(x.w.wert));
+  const danach = structuredClone(wahl);
+  nimmAuf(danach, d);
+  const bekannt = new Set(offen(wahl));
+  return offen(danach).some(x => !bekannt.has(x));
 }
 
 // Alle gültigen Werte: neuere Dateien ersetzen ältere, Abgelehntes und nicht zugeschaltete Entwürfe fehlen.

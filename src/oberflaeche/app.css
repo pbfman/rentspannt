@@ -25,6 +25,12 @@
   --s3: light-dark(#5a7a10, #adcf5e);
   --s4: light-dark(#8a5a2b, #d8a670);
   --s5: light-dark(#0a8196, #5ad0e2);
+  /* Platz für Statusleiste, Kamera und Navigationsleiste. Hintergründe reichen bis zum Rand, Inhalt nie. Im Browser meist 0.
+     Auf Android setzt Capacitor die Werte (SystemBars, insetsHandling „css“), sonst kennt sie der Browser. */
+  --oben: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --rechts: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --unten: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --links: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -42,6 +48,7 @@ body {
 }
 body {
   margin: 0;
+  padding: 0 var(--rechts) 0 var(--links);
   background: var(--himmel);
   color: var(--ink);
   font:
@@ -114,8 +121,8 @@ button {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
-  min-height: 56px;
+  padding: calc(8px + var(--oben)) 16px 8px;
+  min-height: calc(56px + var(--oben));
   border-bottom: 1px solid var(--line);
 }
 #kopf h1 {
@@ -153,6 +160,7 @@ button {
 }
 #seite {
   grid-row: 2;
+  position: relative; /* sonst ragt Unsichtbares für Vorleseprogramme heraus und das ganze Fenster ließe sich verschieben */
   overflow-y: auto;
   overflow-x: clip;
   padding: 14px 16px 28px;
@@ -178,6 +186,13 @@ button {
 #tabs:empty {
   display: none;
 }
+/* Startseite und Assistent haben unten keine Reiter */
+#app:has(> #tabs:empty) #seite {
+  padding-bottom: calc(28px + var(--unten));
+}
+#app:has(> #tabs:empty) #toast {
+  bottom: calc(10px + var(--unten));
+}
 #leiste {
   border-top: 2px dashed var(--ab);
   background: var(--bg);
@@ -201,7 +216,7 @@ button {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--unten);
 }
 #tabs button {
   border: 0;
@@ -353,6 +368,7 @@ svg.ic {
 }
 .seg button {
   flex: 1;
+  min-width: min-content; /* „Automatisch“ braucht in schmalen Spalten mehr als ein Drittel */
   min-height: 44px;
   padding: 4px 6px;
   border: 0;
@@ -994,6 +1010,7 @@ th .sw {
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  padding: var(--oben) var(--rechts) 0 var(--links);
   background: rgb(8 18 30/0.55);
 }
 .sheet > div > * {
@@ -1006,7 +1023,7 @@ th .sw {
   overflow: auto;
   background: var(--bg);
   border-radius: 20px 20px 0 0;
-  padding: 12px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  padding: 12px 16px calc(18px + var(--unten));
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1170,14 +1187,18 @@ input[type='checkbox'] {
 }
 #app.breit {
   max-width: none;
+  /* Die Streifen neben der Kamera im Querformat */
+  box-shadow:
+    calc(-1 * var(--links)) 0 var(--bg),
+    var(--rechts) 0 var(--bg);
   grid-template-columns: 216px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) 0;
   background: var(--grund);
 }
 .breit #kopf {
   grid-column: 2;
-  padding: 8px 28px;
-  min-height: 64px;
+  padding: calc(8px + var(--oben)) 28px 8px;
+  min-height: calc(64px + var(--oben));
   background: var(--bg);
 }
 .breit #kopf h1 {
@@ -1189,8 +1210,8 @@ input[type='checkbox'] {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 16px 12px;
-  border-top: 0;
+  padding: 16px 12px calc(16px + var(--unten));
+  border-top: var(--oben) solid var(--bg); /* Rand statt Abstand: Er scrollt nicht mit */
   border-right: 1px solid var(--line);
   background: var(--bg);
   overflow-y: auto;
@@ -1244,7 +1265,7 @@ input[type='checkbox'] {
   grid-template-columns: 76px minmax(0, 1fr);
 }
 .schmal #tabs {
-  padding: 12px 6px;
+  padding: 12px 6px calc(12px + var(--unten));
 }
 .breit.schmal #tabs button {
   flex-direction: column;
@@ -1260,7 +1281,7 @@ input[type='checkbox'] {
 .breit #toast {
   left: auto;
   right: 28px;
-  bottom: 24px;
+  bottom: calc(24px + var(--unten));
   width: min(430px, calc(100% - 56px));
 }
 .breit #seite {
@@ -1270,7 +1291,7 @@ input[type='checkbox'] {
 }
 .breit #seite.ras {
   display: block;
-  padding: 22px 28px 40px;
+  padding: 22px 28px calc(40px + var(--unten));
 }
 .raster {
   display: grid;
@@ -1296,12 +1317,13 @@ input[type='checkbox'] {
 }
 .sp-l,
 .sp-r {
+  position: relative;
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 .sp-l {
-  padding: 18px 20px 40px;
+  padding: 18px 20px calc(40px + var(--unten));
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1312,7 +1334,7 @@ input[type='checkbox'] {
   flex: none;
 }
 .sp-r {
-  padding: 22px 24px 40px;
+  padding: 22px 24px calc(40px + var(--unten));
 }
 .karte,
 .karten > *,
@@ -1409,15 +1431,22 @@ input[type='checkbox'] {
   }
 }
 @media (min-width: 820px) {
+  /* Als Karte in der Mitte: Der Abstand liegt außen herum */
+  body:has(#app:not(.breit)) {
+    padding-top: max(24px, var(--oben));
+    padding-bottom: max(24px, var(--unten));
+  }
   #app:not(.breit) {
+    --oben: 0px;
+    --unten: 0px;
     max-width: 600px;
-    height: min(880px, calc(100% - 48px));
-    margin: 24px auto;
+    height: min(880px, 100%);
     border-radius: 20px;
     overflow: hidden;
   }
   #app:not(.breit) ~ #blatt .sheet {
     align-items: center;
+    padding-bottom: var(--unten);
   }
   #app:not(.breit) ~ #blatt .sheet > div {
     border-radius: 18px;
@@ -1425,6 +1454,7 @@ input[type='checkbox'] {
 }
 .breit ~ #blatt .sheet {
   align-items: center;
+  padding-bottom: var(--unten);
 }
 .breit ~ #blatt .sheet > div {
   max-width: 500px;
@@ -1432,13 +1462,17 @@ input[type='checkbox'] {
   padding: 14px 22px 22px;
 }
 .start {
-  margin: -14px -16px -28px;
-  min-height: calc(100% + 42px);
+  margin: -14px -16px calc(-28px - var(--unten));
+  min-height: calc(100% + 42px + var(--unten));
   background: var(--himmel);
-  padding: 28px 18px;
+  padding: 28px 18px calc(28px + var(--unten));
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+#app:has(> #seite > .start) {
+  padding-top: var(--oben);
+  background: var(--himmel);
 }
 .start h1 {
   font-size: 40px;
@@ -1449,6 +1483,43 @@ input[type='checkbox'] {
     600 19px/1.2 Outfit,
     Inter,
     sans-serif;
+}
+
+/* App-Sperre auf Android */
+.sperre {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  display: flex;
+  padding: calc(24px + var(--oben)) calc(24px + var(--rechts)) calc(24px + var(--unten)) calc(24px + var(--links));
+  background: var(--himmel);
+}
+.sperre > div {
+  width: 100%;
+  max-width: 320px;
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.sperre .logo {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 14px;
+  border-radius: 20px;
+  overflow: hidden; /* der Ausschnitt im Zeichen selbst fehlt, solange die App dahinter ausgeblendet ist */
+  box-shadow: 0 0 0 2px rgb(255 255 255/0.55);
+}
+.sperre h1 {
+  font-size: 34px;
+}
+.sperre p {
+  font-size: 17px;
+}
+.sperre .bt {
+  margin-top: 22px;
+  min-height: 52px;
 }
 
 /* Ergänzungen für die echte App */
@@ -1983,6 +2054,21 @@ input[type='file'] {
 .schmal .marke > span:last-child {
   display: none;
 }
+/* Handy im Querformat: Alle fünf Bereiche passen ohne Scrollen über die Navigationsleiste */
+@media (max-height: 480px) {
+  .breit.schmal #tabs {
+    gap: 2px;
+    padding-top: 8px;
+  }
+  .breit.schmal #tabs button {
+    min-height: 48px;
+    gap: 1px;
+    padding: 3px 2px;
+  }
+  .breit.schmal .marke {
+    display: none;
+  }
+}
 /* Farben des Zeichens, aus tools/zeichen.mjs */
 .logo svg {
   --z-himmel: light-dark(#7cc6ee, #1b4a6b);
@@ -2085,7 +2171,7 @@ h2 .punkt {
   max-width: 520px;
   min-height: 100%;
   margin: auto;
-  padding: 32px 20px;
+  padding: calc(32px + var(--oben)) 20px calc(32px + var(--unten));
   display: flex;
   flex-direction: column;
   justify-content: center;

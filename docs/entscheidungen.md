@@ -19,7 +19,7 @@ Warum etwas so ist, wie es ist. Regeln und Vereinfachungen der Rechnung stehen i
 ## Oberfläche
 
 - **„Aktuell“ und „Simulation“ sind streng getrennt.** In „Aktuell“ steht nur, was wirklich da ist oder schon feststeht. Eine Simulation speichert nur ihre Abweichungen, spätere Änderungen in „Aktuell“ kommen also an. Vorschläge legen immer eine neue Simulation an und überschreiben nichts.
-- **Neue Gesetzeswerte gelten erst nach einem Haken**, mit Wirkung auf das eigene Ergebnis daneben. Auch ein bekannter Wert ändert sich nie von selbst.
+- **Neue Gesetzeswerte gelten erst, wenn man sie übernimmt**, mit Wirkung auf das eigene Ergebnis daneben. Auch ein bekannter Wert ändert sich nie von selbst. Die Liste bleibt kurz: Übernommenes verschwindet mit dem Ende seines Jahres, von nicht Übernommenem steht je Größe nur das neueste da, das schon gilt.
 - **Verschiedenes sieht verschieden aus:** Eingaben stehen offen und in Gruppen, Summen unter einem Strich, Tipps getönt direkt bei der Angabe, Fragen als eigener Bereich. Der Rechenweg ist ein Zettel in drei Schritten, die Erklärung steckt hinter jeder Zeile. Im Expertenmodus ist alles offen.
 - **Zwei Erklärungen je Begriff**, einfach und genauer. Welche zuerst erscheint, stellt man unter „Mehr“ ein.
 - **„Schlecht“ ist nicht der schlimmste Fall**, sondern die Grenze zu den schlechtesten 10 von 100 Verläufen. Deshalb kann sie über dem Wunsch liegen, obwohl ihn nicht alle Verläufe erreichen. Das steht dabei.
@@ -39,5 +39,6 @@ Warum etwas so ist, wie es ist. Regeln und Vereinfachungen der Rechnung stehen i
 - **Suche nach Gesetzeswerten:** Eine Zahl gilt nur als bestätigt, wenn ein fester Ausdruck und eine KI unabhängig voneinander dasselbe lesen, das Zitat wörtlich in der Quelle steht und der Sprung plausibel ist. Alles andere wird als Issue gemeldet.
 - **Veröffentlichen prüft sich selbst:** Jede Datei auf dem Server muss dem Bau gleichen. Fehlt eine, läuft die App nicht ohne Netz.
 - **Alte Android-WebView** (vor Version 111): Statt einer leeren Seite erscheint die Bitte um ein Update.
+- **Statusleiste und Kamera:** Hintergründe reichen bis zum Bildschirmrand, Text und Knöpfe nie. Den Abstand setzt die Seite selbst (`--oben`, `--rechts`, `--unten`, `--links` in `app.css`), denn ab WebView 140 überlässt Capacitor ihn ihr. Ältere rückt Android ein, dort färbt `FensterPlugin.java` den Streifen dahinter wie die App. Der Gerätetest misst beides nach.
 - **Die Verkaufsfassung für Android** baut GitHub ohne Unterschrift, unterschrieben wird auf dem eigenen Rechner. So liegt der Schlüssel nie im Netz.
 - **Logo:** `tools/zeichen.mjs` erzeugt alle Fassungen aus einer Quelle.

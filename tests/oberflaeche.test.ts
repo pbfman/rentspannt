@@ -207,6 +207,13 @@ describe('Linien im Vergleich', () => {
   });
 });
 
+it('das Fenster hinter der Statusleiste hat die Farbe der Seite', () => {
+  const weiss = (x: string) => x.replace(/^#fff$/, '#ffffff');
+  const [, hell, dunkel] = /--bg: light-dark\((#\w+), (#\w+)\)/.exec(readFileSync('src/oberflaeche/app.css', 'utf8'))!;
+  expect(readFileSync('src/oberflaeche/geraet.ts', 'utf8')).toContain(
+    `farbe: dunkel ? '${dunkel}' : '${weiss(hell!)}'`,
+  );
+});
 it('die Browserleiste hat dieselbe Farbe wie der Himmel der Startseite, hell und dunkel', () => {
   const [, hell, dunkel] = /--himmel: light-dark\((#\w+), (#\w+)\)/.exec(
     readFileSync('src/oberflaeche/app.css', 'utf8'),

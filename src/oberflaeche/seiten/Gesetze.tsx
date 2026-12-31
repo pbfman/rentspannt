@@ -1,7 +1,7 @@
-// Gesetzeswerte mit Quelle und Haken, geplante Reformen und die Suche nach neuen Werten
+// Neue Gesetzeswerte mit Quelle und Wirkung, geplante Reformen und die Suche nach neuen Werten
 import { useState } from 'react';
 import type { Plan } from '../../daten/modell';
-import { MITGELIEFERT, neuerungen, type Wert } from '../../gesetz';
+import { alleDateien, neuerungen, uebernimm, type Neuerung, type Wert } from '../../gesetz';
 import { grenzenVon } from '../../rechnung';
 import { Mehr as Aufklappen, Segment } from '../bausteine/Basis';
 import { eur, nf, pm, r10, tag } from '../format';
@@ -161,18 +161,60 @@ function Rentenreform() {
   );
 }
 
+// Ein Wert, der sich geändert hat: vorher, nachher, was es für das eigene Ergebnis heißt
+function Geaendert({ x: { w, k, an, vor }, tun }: { x: Neuerung; tun: () => void }) {
+  const { plan, heute, ui } = useApp();
+  const name = `${NAMEN[w.id] ?? w.id} ${w.jahr}`;
+  const d = plan.vorsorgen.length
+    ? wirkung(plan, ui.entnahme, heute, p => {
+        if (an) p.gesetz.abgelehnt.push(k);
+        else uebernimm(p.gesetz, [k]);
+      }) * (an ? 1 : -1)
+    : 0;
+  return (
+    <div className="ka" style={{ padding: '12px 13px', display: 'grid', gap: 6 }}>
+      <h3>{name}</h3>
+      <p>
+        {zeigeWert(vor)} → <b>{zeigeWert(w)}</b>
+      </p>
+      <p className="s">
+        {w.erklaerung}
+        {w.erklaerungVon === 'ki' && ' (Erklärung von einer KI geschrieben)'}
+      </p>
+      {plan.vorsorgen.length > 0 && (
+        <p>
+          <b>Bei dir:</b> {d ? `etwa ${pm(d)} im Monat` : 'keine Änderung'}
+        </p>
+      )}
+      <a href={w.quelle} target="_blank" rel="noopener noreferrer">
+        Amtliche Quelle ansehen
+      </a>
+      <button
+        type="button"
+        className={an ? 'tx' : 'bt h v'}
+        onClick={tun}
+        aria-label={an ? `Mit altem Wert rechnen: ${name}` : `Übernehmen: ${name}`}
+      >
+        {an ? 'Mit altem Wert rechnen' : 'Übernehmen'}
+      </button>
+    </div>
+  );
+}
+
 export function GesetzeSeite() {
-  const { plan, heute, ui, aendere, melde } = useApp();
+  const { plan, heute, aendere, melde } = useApp();
   const [sucht, setSucht] = useState(false);
-  const liste = neuerungen(plan.gesetz);
+  const liste = neuerungen(plan.gesetz, heute);
   const offen = liste.filter(x => !x.an);
-  const uebernehmen = (ids: string[], annehmen: boolean) => {
+  const drin = liste.filter(x => x.an);
+  const stand = tag(alleDateien(plan.gesetz.nachgeladen).at(-1)!.stand);
+  const setze = (ids: string[], annehmen: boolean) => {
     const vorher = structuredClone(plan.gesetz);
     aendere(p => {
-      p.gesetz.abgelehnt = annehmen
-        ? p.gesetz.abgelehnt.filter(x => !ids.includes(x))
-        : [...new Set([...p.gesetz.abgelehnt, ...ids])];
-      p.gesetz.protokoll.push({ am: heute, paket: annehmen ? 'übernommen' : 'abgelehnt', ids });
+      if (annehmen) uebernimm(p.gesetz, ids);
+      else p.gesetz.abgelehnt = [...new Set([...p.gesetz.abgelehnt, ...ids])];
+      const eintrag = { am: heute, paket: annehmen ? 'übernommen' : 'abgelehnt', ids };
+      p.gesetz.protokoll = [...p.gesetz.protokoll, eintrag].slice(-20);
     });
     melde(annehmen ? 'Werte übernommen.' : 'Gerechnet wird wieder mit altem Recht.', 'Rückgängig', () =>
       aendere(p => {
@@ -194,60 +236,54 @@ export function GesetzeSeite() {
   };
   return (
     <>
-      {offen.length > 0 && (
-        <p className="warn">
-          Dein Ergebnis rechnet mit altem Recht: {offen.length === 1 ? 'Ein Wert ist' : `${offen.length} Werte sind`}{' '}
-          nicht übernommen.
-        </p>
+      {offen.length > 0 ? (
+        <>
+          <p className="warn">
+            Dein Ergebnis rechnet mit altem Recht: {offen.length === 1 ? 'Ein Wert ist' : `${offen.length} Werte sind`}{' '}
+            nicht übernommen.
+          </p>
+          {offen.length > 1 && (
+            <button
+              type="button"
+              className="bt h v"
+              onClick={() =>
+                setze(
+                  offen.map(x => x.k),
+                  true,
+                )
+              }
+            >
+              Alle übernehmen
+            </button>
+          )}
+          {offen.map(x => (
+            <Geaendert key={x.k} x={x} tun={() => setze([x.k], true)} />
+          ))}
+          <p className="s">Stand der Werte: {stand}</p>
+        </>
+      ) : (
+        <div className="sp">
+          <h2>Alles auf neuestem Stand</h2>
+          <p>Dein Ergebnis rechnet mit allen beschlossenen Werten, die die App kennt. Stand: {stand}</p>
+        </div>
       )}
-      <h2>Beschlossen, mit Wirkung auf die Rechnung</h2>
-      <p className="s">
-        Stand der mitgelieferten Werte: {tag(MITGELIEFERT.stand)}. Jeder Haken lässt sich jederzeit zurücknehmen.
-      </p>
-      {offen.length > 1 && (
-        <button
-          type="button"
-          className="bt h v"
-          onClick={() =>
-            uebernehmen(
-              offen.map(x => x.k),
-              true,
-            )
-          }
+      {drin.length > 0 && (
+        <Aufklappen
+          k="uebernommen"
+          titel={drin.length === 1 ? 'Zuletzt geändert: 1 Wert' : `Zuletzt geändert: ${drin.length} Werte`}
         >
-          Alle übernehmen
-        </button>
-      )}
-      {liste.map(({ w, k, an, vor }) => {
-        const d = plan.vorsorgen.length
-          ? wirkung(plan, ui.entnahme, heute, p => {
-              p.gesetz.abgelehnt = an ? [...p.gesetz.abgelehnt, k] : p.gesetz.abgelehnt.filter(x => x !== k);
-            }) * (an ? 1 : -1)
-          : 0;
-        return (
-          <div className="ka" key={k} style={{ padding: '12px 13px', display: 'grid', gap: 6 }}>
-            <label className="row" style={{ justifyContent: 'flex-start', fontWeight: 600 }}>
-              <input type="checkbox" checked={an} onChange={e => uebernehmen([k], e.target.checked)} />
-              {NAMEN[w.id] ?? w.id} {w.jahr}
-            </label>
-            <p>
-              {zeigeWert(vor)} → <b>{zeigeWert(w)}</b>
-            </p>
-            <p className="s">
-              {w.erklaerung}
-              {w.erklaerungVon === 'ki' && ' (Erklärung von einer KI geschrieben)'}
-            </p>
-            {plan.vorsorgen.length > 0 && (
-              <p>
-                <b>Bei dir:</b> {d ? `etwa ${pm(d)} im Monat` : 'keine Änderung'}
+          {() => (
+            <>
+              <p className="s">
+                Schon eingerechnet. Ist sein Jahr vorbei, verschwindet ein Wert von selbst aus dieser Liste.
               </p>
-            )}
-            <a href={w.quelle} target="_blank" rel="noopener noreferrer">
-              Amtliche Quelle ansehen
-            </a>
-          </div>
-        );
-      })}
+              {drin.map(x => (
+                <Geaendert key={x.k} x={x} tun={() => setze([x.k], false)} />
+              ))}
+            </>
+          )}
+        </Aufklappen>
+      )}
       {WERTE_QUELLE ? (
         <section className="ab">
           <h2>Nach neuen Werten suchen</h2>

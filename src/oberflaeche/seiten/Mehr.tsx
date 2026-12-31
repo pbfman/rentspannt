@@ -83,10 +83,10 @@ function Darstellung() {
 }
 
 export function MehrSeite() {
-  const { plan, aendere, zeige, setBlatt, speicherFehler } = useApp();
+  const { plan, heute, aendere, zeige, setBlatt, speicherFehler } = useApp();
   const push = (p: string) => zeige(u => ({ stack: [...(window.innerWidth >= 820 ? [] : u.stack), { p }] }));
   const E = plan.einstellungen;
-  const wartet = neuerungen(plan.gesetz).filter(x => !x.an).length;
+  const wartet = neuerungen(plan.gesetz, heute).filter(x => !x.an).length;
   return (
     <>
       {speicherFehler && <p className="warn">{speicherFehler}</p>}

@@ -25,7 +25,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 34, 36] # 30 hat eine alte WebView und prüft den Hinweis
+        # 30 hat eine alte WebView und prüft den Hinweis. 37.2 hat eine neue (ab 140), dort muss die Seite selbst Platz für Statusleiste
+        # und Kamera lassen. So ist es auf den meisten Handys, denn die WebView kommt über den Play Store.
+        api: ['30', '34', '36', '37.2']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,7 +55,8 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
+          api-level: ${{ matrix.api == '37.2' && '36' || matrix.api }} # die Aktion kennt für die Plattform nur ganze Zahlen
+          system-image-api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           profile: pixel_6

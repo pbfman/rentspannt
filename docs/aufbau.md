@@ -62,7 +62,7 @@ Lange Rechnungen laufen in einem Web Worker (`hintergrund.ts`). Es läuft immer 
 `werte/2027-01.json` enthält jeden Gesetzeswert mit Jahr, Status, amtlicher Quelle, wörtlichem Zitat und Erklärung. Vor dem Rechnen ersetzen diese Werte die Tabellen des Kerns.
 
 - `pruefen.ts` lässt nur amtliche Seiten als Quelle und plausible Größen zu.
-- `suche.ts` lädt auf Wunsch eine neuere Datei und prüft ihre Signatur. Gerechnet wird mit neuen Werten erst nach dem Haken.
+- `suche.ts` lädt auf Wunsch eine neuere Datei und prüft ihre Signatur. Gerechnet wird mit neuen Werten erst, wenn man sie übernimmt.
 - Eine Aktion auf GitHub sucht jede Woche auf den amtlichen Seiten nach neuen Werten (`tools/wertesuche.mjs`) und meldet Funde als Issue.
 
 ## Oberfläche: `src/oberflaeche`
