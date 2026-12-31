@@ -283,6 +283,7 @@ try {
     (await p.getByRole('heading', { name: 'Gesperrt' }).isVisible()) &&
       !(await p.getByText('Woher das Geld kommt').isVisible()),
   );
+  ok('Android fragt nach der PIN', await abfrageOffen(), fokus());
   writeFileSync(`${bilder}/pin-abfrage.xml`, oberflaeche());
   adb('shell', 'input', 'text', PIN);
   adb('shell', 'input', 'keyevent', 'ENTER');
@@ -295,11 +296,14 @@ try {
   starte();
   await warte(4000);
   ok('sperrt nach dem Wechsel in den Hintergrund', await p.getByRole('heading', { name: 'Gesperrt' }).isVisible());
+  await abfrageOffen();
   adb('shell', 'input', 'keyevent', 'BACK');
-  await warte(2500);
+  await abfrageZu();
+  await warte(1000);
   ok('abgebrochene PIN lässt die App gesperrt', await p.getByRole('heading', { name: 'Gesperrt' }).isVisible());
   await p.getByRole('button', { name: 'Entsperren' }).click();
-  await warte(3500);
+  await abfrageOffen();
+  await warte(1000);
   adb('shell', 'input', 'text', PIN);
   adb('shell', 'input', 'keyevent', 'ENTER');
   await warte(4000);
