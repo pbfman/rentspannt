@@ -36,5 +36,32 @@ jobs:
           git add -A
           git diff --staged --quiet || git commit -qm "Webversion $version aus ${GITHUB_SHA::7}"
           git push -q origin webversion
-      - name: Kommt die neue Fassung an?
-        run: node tools/pruefe-live.mjs dist https://app.rentspannt.pbfman.de/
+  # Kommt die neue Fassung an? Manche Rechner von GitHub erreichen den Server nicht, obwohl alles stimmt. Deshalb darf ein zweiter
+  # nachsehen, bevor die Aktion rot wird.
+  live:
+    needs: webversion
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      ergebnis: ${{ steps.pruefung.outcome }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: webversion
+          path: webversion
+      - id: pruefung
+        continue-on-error: true
+        run: node tools/pruefe-live.mjs webversion https://app.rentspannt.pbfman.de/
+  live-zweiter-versuch:
+    needs: live
+    if: needs.live.outputs.ergebnis != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: webversion
+          path: webversion
+      - run: node tools/pruefe-live.mjs webversion https://app.rentspannt.pbfman.de/

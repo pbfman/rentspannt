@@ -7,14 +7,23 @@ const [ordner, adresse] = process.argv.slice(2);
 const warte = ms => new Promise(ok => setTimeout(ok, ms));
 const hier = f => readFileSync(join(ordner, f));
 const hole = async f => {
-  const a = await fetch(new URL(f, adresse), { cache: 'no-store' });
-  return { ok: a.ok, typ: a.headers.get('content-type') ?? '', inhalt: Buffer.from(await a.arrayBuffer()) };
+  const a = await fetch(new URL(f, adresse), { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+  return {
+    ok: a.ok,
+    status: a.status,
+    typ: a.headers.get('content-type') ?? '',
+    inhalt: Buffer.from(await a.arrayBuffer()),
+  };
 };
+let grund = '';
 const gleich = async f => {
   try {
     const a = await hole(f);
-    return a.ok && a.inhalt.equals(hier(f));
-  } catch {
+    const passt = a.ok && a.inhalt.equals(hier(f));
+    grund = passt ? '' : a.ok ? 'Der Server liefert noch die alte Fassung.' : `Der Server antwortet mit ${a.status}.`;
+    return passt;
+  } catch (e) {
+    grund = `Der Server ist von hier aus nicht erreichbar (${e.cause?.code ?? e.name}).`;
     return false;
   }
 };
@@ -22,10 +31,13 @@ const gleich = async f => {
 let da = false;
 for (let i = 0; i < 24 && !da; i++) {
   da = await gleich('sw.js');
-  if (!da) await warte(10_000);
+  if (!da) {
+    console.log(`Versuch ${i + 1}: ${grund}`);
+    await warte(10_000);
+  }
 }
 if (!da) {
-  console.error('Nach vier Minuten liegt noch nicht die neue Fassung auf dem Server.');
+  console.error(`Nach vier Minuten ist die neue Fassung nicht zu sehen. ${grund}`);
   process.exit(1);
 }
 const fehler = [];
