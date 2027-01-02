@@ -190,9 +190,9 @@ describe('Ruhen lassen oder übertragen?', () => {
   });
   it('was schon im AVD liegt, zählt beim Vergleich nicht mit', () => {
     // So wenig Geld, dass nie Steuern anfallen
-    const alt = riester({ staende: stand(12000), rendite: 2 });
+    const alt = riester({ staende: stand(3000), rendite: 2 });
     const leer = riesterVergleich(plan([alt, avd({ rendite: 6 })]), 'r', 1, HEUTE)!;
-    const voll = riesterVergleich(plan([alt, avd({ rendite: 6, staende: stand(5000), beitrag: 20 })]), 'r', 1, HEUTE)!;
+    const voll = riesterVergleich(plan([alt, avd({ rendite: 6, staende: stand(1000), beitrag: 10 })]), 'r', 1, HEUTE)!;
     expect(voll.uebertragen.kapital).toBeCloseTo(leer.uebertragen.kapital, 4);
     expect(voll.uebertragen.monatlich).toBeCloseTo(leer.uebertragen.monatlich, 4);
     expect(voll.gleichBei).toBeCloseTo(leer.gleichBei!, 1);
