@@ -127,6 +127,12 @@ describe('Ein Riester-Vertrag neben dem Altersvorsorgedepot (§ 52 Abs. 50a Satz
     expect(b).toBeCloseTo(30, 9);
     expect(jahr([behalten({ beitrag: 0 }), avd({ beitrag: 5 })])).toEqual([0, 0]);
   });
+  it('unter 120 € gibt es auch keine Kinderzulage', () =>
+    expect(jahr([behalten({ beitrag: 4 }), avd({ beitrag: 5 })], { kinder: 2, alterJuengstes: 5 })).toEqual([48, 0]));
+  it('nach dem Arbeitsende fließen weder Beiträge noch Zulagen, mit und ohne AVD', () => {
+    expect(jahr([behalten()], { arbeitBis: 60 }, 2055)[0]).toBe(0);
+    expect(jahr([behalten(), avd({ beitrag: 100 })], { arbeitBis: 60 }, 2055)).toEqual([0, 0]);
+  });
   it('ruht der Riester-Vertrag, bekommt das AVD die ganze Zulage', () =>
     expect(jahr([behalten({ verwendung: 'ruhen' }), avd({ beitrag: 150 })])).toEqual([0, 540]));
   it('ein ausgeblendetes AVD ändert nichts', () =>
@@ -182,6 +188,15 @@ describe('Ruhen lassen oder übertragen?', () => {
     expect(w.gleichBei).toBeLessThan(5.5);
     expect(w.avdRendite).toBeCloseTo(5.5, 9);
   });
+  it('was schon im AVD liegt, zählt beim Vergleich nicht mit', () => {
+    // So wenig Geld, dass nie Steuern anfallen
+    const alt = riester({ staende: stand(12000), rendite: 2 });
+    const leer = riesterVergleich(plan([alt, avd({ rendite: 6 })]), 'r', 1, HEUTE)!;
+    const voll = riesterVergleich(plan([alt, avd({ rendite: 6, staende: stand(5000), beitrag: 20 })]), 'r', 1, HEUTE)!;
+    expect(voll.uebertragen.kapital).toBeCloseTo(leer.uebertragen.kapital, 4);
+    expect(voll.uebertragen.monatlich).toBeCloseTo(leer.uebertragen.monatlich, 4);
+    expect(voll.gleichBei).toBeCloseTo(leer.gleichBei!, 1);
+  });
   it('ohne AVD entsteht eines mit Startwerten, und die jetzige Wahl ändert am Vergleich nichts', () => {
     const wege = (['ruhen', 'uebertragen', 'behalten'] as const).map(verwendung =>
       riesterVergleich(plan([riester({ verwendung, beitrag: 50, staende: stand(12000) })]), 'r', 1, HEUTE)!,
@@ -199,5 +214,6 @@ describe('Ruhen lassen oder übertragen?', () => {
   it('gibt es ohne Guthaben oder Riester-Vertrag nicht', () => {
     expect(riesterVergleich(plan([riester()]), 'r', 1, HEUTE)).toBeNull();
     expect(riesterVergleich(plan([avd()]), 'a', 1, HEUTE)).toBeNull();
+    expect(riesterVergleich(plan([riester({ staende: stand(12000), aus: true })]), 'r', 1, HEUTE)).toBeNull();
   });
 });
