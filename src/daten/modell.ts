@@ -131,7 +131,9 @@ export interface Riester extends Basis {
   art: 'riester';
   verwendung: 'behalten' | 'ruhen' | 'uebertragen';
   vertragsbeginn: string | null;
-  eingezahlt: number;
+  eingezahlt: number; // Summe der Beiträge laut Jahresmitteilung, bei manchen Anbietern samt Zulagen
+  zulagen: number; // Summe der Zulagen, wenn die Mitteilung sie extra nennt
+  garantierteRente: number; // im Monat, ohne weitere Beiträge. 0: nicht bekannt
   beitrag: number;
   zulageImJahr: number;
   rendite: number;
@@ -331,18 +333,22 @@ export const neuesDepot = (t: Partial<Depot> = {}): Depot => ({
   sparplaene: [],
   ...t,
 });
+// Höchstens 150 € für den alten und 150 € für den neuen Anbieter (§ 1 Abs. 1 Satz 3 und 4 AltZertG). Oft ist es weniger.
+export const WECHSELKOSTEN = 300;
 export const neuesRiester = (t: Partial<Riester> = {}): Riester => ({
   ...basis('riester', 'Riester-Vertrag'),
   art: 'riester',
   verwendung: 'ruhen',
   vertragsbeginn: null,
   eingezahlt: 0,
+  zulagen: 0,
+  garantierteRente: 0,
   beitrag: 0,
   zulageImJahr: 0,
   rendite: 1.7,
   kosten: 0,
   rentenfaktor: 27,
-  wechselkosten: 0,
+  wechselkosten: WECHSELKOSTEN,
   ...t,
 });
 export const neueEinnahme = (t: Partial<Einnahme> = {}): Einnahme => ({

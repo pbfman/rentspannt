@@ -6,7 +6,7 @@ import { e10, eur, jm, nf } from '../format';
 import { beitragVon } from '../namen';
 import { useApp, useErgebnisse, useKk, useSpannen } from '../zustand';
 import { Abgleich } from './Abgleich';
-import { Auszahlwege, Dreifach, LohntSich, Wirkung } from './Entscheidung';
+import { Auszahlwege, Dreifach, LohntSich, RiesterWege, Wirkung } from './Entscheidung';
 import { useGeschaetzt } from './Geschaetzt';
 import { Leer } from './Leer';
 import { LokalHinweis } from './Lokal';
@@ -41,7 +41,9 @@ export function ListeAktuell({ aktiv }: { aktiv?: string }) {
               <span className="s">
                 {v.art === 'gesetzlich'
                   ? `laut Rentenbrief, ab ${jm(v.beginn)}`
-                  : `${eur(beitragVon(v))} im Monat, ab ${jm(v.beginn)}`}
+                  : v.art === 'riester' && v.verwendung === 'uebertragen'
+                    ? 'wird ins AVD übertragen'
+                    : `${eur(beitragVon(v))} im Monat, ab ${jm(v.beginn)}`}
               </span>
             </span>
             <b>{v.art === 'gesetzlich' ? eur(v.rente) : v.art === 'einnahme' ? eur(v.betrag) : eur(jetzt(v))}</b>
@@ -53,11 +55,13 @@ export function ListeAktuell({ aktiv }: { aktiv?: string }) {
           + Vorsorge hinzufügen
         </button>
       )}
-      {plan.vorsorgen.some(v => v.art === 'riester') && plan.vorsorgen.some(v => v.art === 'avd') && (
-        <p className="warn">
-          Riester und AVD zusammen: Der Wechsel in die neue Förderung ist endgültig. <InfoKnopf k="riesterWarnung" />
-        </p>
-      )}
+      {plan.vorsorgen.some(v => v.art === 'riester' && v.verwendung === 'behalten') &&
+        plan.vorsorgen.some(v => v.art === 'avd') && (
+          <p className="warn">
+            Mit dem AVD gilt auch für deinen Riester-Vertrag die neue Förderung, endgültig.{' '}
+            <InfoKnopf k="riesterWarnung" />
+          </p>
+        )}
       <section className="ab">
         <button type="button" className="lk" onClick={() => gehe('ich')}>
           <span>
@@ -114,6 +118,9 @@ export function Detail({ id }: { id: string }) {
           <span className="tag">ab {jm(x.beginn)}</span>
         </div>
       )}
+      {!x && v.art === 'riester' && v.verwendung === 'uebertragen' && !v.aus && (
+        <p>Dieses Guthaben zählt bei deinem Altersvorsorgedepot mit.</p>
+      )}
       {topf && x && x.kapital > 0 && <Dreifach e={e} x={x} spanne={spanne} />}
       {einmal.map(l => (
         <p className="kl" key={l.alter}>
@@ -165,6 +172,19 @@ export function Detail({ id }: { id: string }) {
             }
           >
             {() => <Auszahlwege id={id} bav={v.art === 'betrieblich'} />}
+          </Auf>
+        </Abschnitt>
+      )}
+      {v.art === 'riester' && !!v.staende.at(-1)?.betrag && e.alterHeute < v.beginn && (
+        <Abschnitt titel="Was lohnt sich mehr?" klasse="fragen">
+          <Auf
+            k={`ri${id}`}
+            art="frage"
+            icon="frage"
+            titel="Ruhen lassen oder übertragen?"
+            unter="Was dein Guthaben hier bringt und was im AVD"
+          >
+            {() => <RiesterWege id={id} />}
           </Auf>
         </Abschnitt>
       )}

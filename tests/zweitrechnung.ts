@@ -1,16 +1,17 @@
 // Zweite, unabhängige Rechnung: aus Gesetz und Rechenregeln neu geschrieben, Monat für Monat und ohne Rechenkern und ohne src/rechnung.
 // Sie teilt mit der App nur die Wertedatei und das Datenmodell. Weichen beide ab, steckt in einer ein Fehler.
 import datei from '../werte/2027-01.json';
-import type {
-  Avd,
-  Betrieblich,
-  Depot,
-  Einnahme,
-  Ereignis,
-  Gesetzlich,
-  Plan,
-  Riester,
-  Vorsorge,
+import {
+  neuesAvd,
+  type Avd,
+  type Betrieblich,
+  type Depot,
+  type Einnahme,
+  type Ereignis,
+  type Gesetzlich,
+  type Plan,
+  type Riester,
+  type Vorsorge,
 } from '../src/daten/modell';
 
 type W = { id: string; jahr: number; wert: number | Record<string, number>; status: string };
@@ -54,9 +55,17 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
   const hole = <T>(art: string) => plan.vorsorgen.filter(v => v.art === art) as T[];
   const grv = hole<Gesetzlich>('gesetzlich')[0];
   const bavs = hole<Betrieblich>('betrieblich');
-  const avd = hole<Avd>('avd')[0];
   const depot = hole<Depot>('depot')[0];
-  const riester = hole<Riester>('riester');
+  const riester = hole<Riester>('riester').filter(v => v.verwendung !== 'uebertragen');
+  // Ein übertragener Riester-Vertrag füllt das AVD. Gibt es keines, entsteht eines mit 6 % Rendite, 0,5 % Kosten und Auszahlplan.
+  const umzug = hole<Riester>('riester').filter(v => v.verwendung === 'uebertragen');
+  const avd: Avd | undefined =
+    hole<Avd>('avd')[0] ??
+    (umzug[0] && {
+      ...neuesAvd({ beitrag: 0, rendite: 6, kosten: 0.5, planBis: Math.min(105, Math.max(95, E.bis)) }),
+      id: umzug[0].id,
+      beginn: umzug[0].beginn > 70 ? 70 : umzug[0].beginn < 65 ? 65 : umzug[0].beginn,
+    });
   const einnahmen = hole<Einnahme>('einnahme');
 
   const kirche = ich.kirche ? (['Bayern', 'Baden-Württemberg'].includes(ich.bundesland) ? 0.08 : 0.09) : 0;
@@ -92,7 +101,15 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
   // ── Gesetzliche Rente ──
   const rentenAb = grv ? ab(grv.beginn) : Infinity;
   const arbeitEnde =
-    ich.arbeitBis != null ? ab(ich.arbeitBis) : grv ? rentenAb : Math.min(...plan.vorsorgen.map(v => ab(v.beginn)));
+    ich.arbeitBis != null
+      ? ab(ich.arbeitBis)
+      : grv
+        ? rentenAb
+        : Math.min(
+            ...[...plan.vorsorgen.filter(v => !umzug.includes(v as Riester)), ...(avd ? [avd] : [])].map(v =>
+              ab(v.beginn),
+            ),
+          );
   const regel = grv ? ab(67) : 0; // nur Jahrgänge ab 1964
   const rentenwert = (j: number) => {
     let r = G('rentenwert');
@@ -171,7 +188,14 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
   // ── Töpfe ──
   const hoch = (r: number) => (1 + r) ** (1 / 12);
   // Ein älterer Stand wird Monat für Monat bis heute fortgeschrieben, mit den Beiträgen, die seitdem geflossen sind
-  const bisHeute = (v: Vorsorge, satz: number, rate: number, zulagen = 0, fruehestens = 0, laeuft = true) => {
+  const bisHeute = (
+    v: Vorsorge,
+    satz: number,
+    rate: number,
+    zulagen = (_m: number) => 0,
+    fruehestens = 0,
+    laeuft = true,
+  ) => {
     const letzterStand = v.staende.at(-1);
     let k = letzterStand?.betrag ?? 0;
     let eingezahlt = 0;
@@ -180,7 +204,7 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     for (let m = sj * 12 + sm; m < start; m++) {
       const j = Math.floor(m / 12);
       const zahlt = laeuft && m >= fruehestens && m < Math.min(ab(v.beginn), arbeitEnde) && !ruht(j, v.id);
-      const c = !zahlt ? 0 : inPause(v, m) ? v.pause!.beitrag : (letztes(j, 'sparrate', v.id) ?? rate) + zulagen;
+      const c = !zahlt ? 0 : inPause(v, m) ? v.pause!.beitrag : (letztes(j, 'sparrate', v.id) ?? rate) + zulagen(m);
       k = (k + c / 2) * hoch(satz) + c / 2;
       eingezahlt += c;
     }
@@ -192,15 +216,24 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     const { k } = bisHeute(b, satz - b.kosten / 100, b.eigen + b.zuschuss);
     return { b, k, gezahlt: k, rente: 0 };
   });
+  // § 84 EStG: 50 % auf 360 €, 25 % bis 1.800 €, erst ab 120 € (§ 86). Alle Verträge zusammen, verteilt nach den Beiträgen (§ 87).
+  const grundzulage = (x: number) =>
+    x < 120 ? 0 : 0.5 * Math.min(360, x) + 0.25 * Math.max(0, Math.min(1800, x) - 360);
+  const zusammen =
+    (avd ? avd.beitrag : 0) * 12 + riester.reduce((s, b) => s + (b.verwendung === 'behalten' ? b.beitrag * 12 : 0), 0);
+  const anteilAn = (beitrag: number) => (zusammen ? (grundzulage(zusammen) * beitrag) / zusammen : 0);
   const topfR = riester.map(b => {
     const weiter = b.verwendung === 'behalten';
-    const { k } = bisHeute(b, (b.rendite - b.kosten) / 100, b.beitrag, b.zulageImJahr / 12, 0, weiter);
-    return { b, k, gezahlt: Math.max(b.eingezahlt, k), rente: 0 };
+    const neu = (m: number) => (avd && m >= 2027 * 12 ? anteilAn(b.beitrag * 12) : b.zulageImJahr) / 12;
+    const { k, eingezahlt } = bisHeute(b, (b.rendite - b.kosten) / 100, b.beitrag, neu, 0, weiter);
+    const summe = b.eingezahlt + b.zulagen > 0 ? b.eingezahlt + b.zulagen : (b.staende.at(-1)?.betrag ?? 0);
+    return { b, k, gezahlt: summe + eingezahlt, jeEuro: summe ? b.garantierteRente / summe : 0, rente: 0 };
   });
-  const zulageAvd = avd
-    ? 0.5 * Math.min(360, avd.beitrag * 12) + 0.25 * Math.max(0, Math.min(1800, avd.beitrag * 12) - 360)
+  let kA = avd
+    ? bisHeute(avd, (avd.rendite - avd.kosten) / 100, avd.beitrag, () => anteilAn(avd.beitrag * 12) / 12, 2027 * 12).k
     : 0;
-  const kA = avd ? bisHeute(avd, (avd.rendite - avd.kosten) / 100, avd.beitrag, zulageAvd / 12, 2027 * 12).k : 0;
+  for (const b of umzug)
+    kA += Math.max(0, bisHeute(b, (b.rendite - b.kosten) / 100, 0, () => 0, 0, false).k - b.wechselkosten);
   const topfA = { k: kA, gezahlt: kA };
   const topfU = { k: 0, gezahlt: 0 }; // topfU: Beiträge über 1.800 € im Jahr, ohne Förderung
   let pflichtA = 1;
@@ -239,6 +272,14 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
   };
   const teilfrei = depot?.aktienfonds ? 1 - G('teilfreistellung.aktien') : 1;
 
+  // Eigene Beiträge eines Riester-Vertrags im Kalenderjahr
+  const riesterImJahr = (b: Riester, j: number) => {
+    let summe = Math.max(start, j * 12) < ab(b.beginn) ? einmalIn(j, b.id) : 0;
+    for (let m = Math.max(start, j * 12); m < Math.min((j + 1) * 12, ab(b.beginn), arbeitEnde); m++)
+      if (b.verwendung === 'behalten' && !ruht(j, b.id) && !inPause(b, m))
+        summe += letztes(j, 'sparrate', b.id) ?? b.beitrag;
+    return summe;
+  };
   const ende = ab(Math.max(E.bis, 95));
   const jahre: Jahr2[] = [];
   let rentenFrei: number | null = null;
@@ -283,6 +324,7 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     let avdBeitrag = 0;
     let zulage = 0;
     let ohneFoerderung = 0;
+    let jeBeitrag: number | null = null; // Zulage je Euro eigenem Beitrag, sobald die neue Förderung für alle Verträge gilt
     // Verträge für das Altersvorsorgedepot gibt es erst ab dem 1. Januar 2027 (BGBl. 2026 I Nr. 156)
     const sparzeitAvd = avd ? monate.filter(m => m >= 2027 * 12 && m < Math.min(ab(avd.beginn), arbeitEnde)) : [];
     if (avd) {
@@ -295,13 +337,15 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
           : (letztes(j, 'sparrate', avd.id) ?? avd.beitrag * (1 + avd.dynamik / 100) ** (j - hj)) * sparM +
             (avd.pause?.beitrag ?? 0) * pauseM) + (sparM + pauseM ? einmalIn(j, avd.id) : 0),
       );
-      avdBeitrag = Math.min(1800, gesamtA);
-      ohneFoerderung = gesamtA - avdBeitrag;
-      if (gesamtA) avdErster = Math.min(avdErster, monate[0]!);
       const kinder = avd.kinderzulage === 'ich' && ich.alterJuengstes + (j - hj) < 18 ? ich.kinder : 0;
-      if (avdBeitrag >= 120)
-        zulage =
-          0.5 * Math.min(360, avdBeitrag) + 0.25 * Math.max(0, avdBeitrag - 360) + kinder * Math.min(300, avdBeitrag);
+      const alle = gesamtA + riester.reduce((s, b) => s + riesterImJahr(b, j), 0);
+      const gefoerdert = Math.min(1800, alle);
+      const ganze = grundzulage(gefoerdert) + (gefoerdert >= 120 ? kinder * Math.min(300, gefoerdert) : 0);
+      jeBeitrag = alle && j >= 2027 ? ganze / alle : null;
+      avdBeitrag = alle ? (gesamtA * gefoerdert) / alle : 0;
+      ohneFoerderung = gesamtA - avdBeitrag;
+      zulage = gesamtA * (jeBeitrag ?? 0);
+      if (gesamtA) avdErster = Math.min(avdErster, monate[0]!);
       topfA.gezahlt += avdBeitrag + zulage + ohneFoerderung;
     }
     const sparMonateAvd = sparzeitAvd.length;
@@ -358,15 +402,14 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
         const b = s.b;
         if (m < ab(b.beginn)) {
           const vorher = monate.filter(x => x < ab(b.beginn)).length;
-          const c =
-            (b.verwendung === 'behalten' && m < arbeitEnde && !ruht(j, b.id)
-              ? (letztes(j, 'sparrate', b.id) ?? b.beitrag) + b.zulageImJahr / 12
-              : 0) +
-            einmalIn(j, b.id) / vorher;
+          const spart = b.verwendung === 'behalten' && m < arbeitEnde && !ruht(j, b.id) && !inPause(b, m);
+          const eigen = (spart ? (letztes(j, 'sparrate', b.id) ?? b.beitrag) : 0) + einmalIn(j, b.id) / vorher;
+          const neuesRecht = avd && j >= 2027;
+          const c = eigen + (neuesRecht ? eigen * (jeBeitrag ?? 0) : spart ? b.zulageImJahr / 12 : 0);
           s.k = (s.k + c / 2) * hoch((b.rendite - b.kosten) / 100) + c / 2;
           s.gezahlt += c;
         } else {
-          if (!s.rente) s.rente = (Math.max(s.k, s.gezahlt) / 1e4) * b.rentenfaktor;
+          if (!s.rente) s.rente = Math.max((Math.max(s.k, s.gezahlt) / 1e4) * b.rentenfaktor, s.gezahlt * s.jeEuro);
           s.k = 0;
           gib(b.id, s.rente, s.rente);
         }

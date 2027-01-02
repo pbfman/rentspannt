@@ -49,7 +49,10 @@ Regeln, Annahmen und Vereinfachungen. Welche Werte man eintragen kann, steht unt
 
 ### Riester und weitere Einnahmen
 
-- Riester: weiter einzahlen, ruhen lassen oder ins AVD übertragen. Die Rente ist Guthaben × Rentenfaktor, mindestens aus den eingezahlten Beiträgen, voll steuerpflichtig und ohne Krankenkassenbeitrag. Zulagen und Wechselkosten trägt man selbst ein.
+- Riester: weiter einzahlen, ruhen lassen oder ins AVD übertragen. Die Rente ist Guthaben × Rentenfaktor, voll steuerpflichtig und ohne Krankenkassenbeitrag. Zum Beginn sicher sind die eingezahlten Beiträge und Zulagen, auch wenn das Guthaben darunter liegt ([BT-Drs. 21/4088](https://dserver.bundestag.de/btd/21/040/2104088.pdf), zu § 1 Abs. 1 Nr. 3 AltZertG). Ist die garantierte Rente aus der Jahresmitteilung eingetragen, ist sie die Untergrenze und zählt zum sicheren Teil. Weitere Beiträge erhöhen sie im selben Verhältnis.
+- **Riester ins AVD übertragen:** Es reicht das gebildete Kapital mit seinem Datum. Es wächst bis heute mit der Rendite des alten Vertrags, dann gehen die Kosten ab, und der Rest wächst wie das übrige AVD. Der Übertrag ist steuerfrei ([§ 3 Nr. 55c EStG](https://www.gesetze-im-internet.de/estg/__3.html)), die Förderung bleibt ([§ 93 Abs. 2 EStG](https://www.gesetze-im-internet.de/estg/__93.html)), neue Zulagen gibt es auf das Geld nicht. Startwert für die Kosten sind 300 €: höchstens 150 € für den alten und 150 € für den neuen Anbieter ([§ 1 Abs. 1 Satz 3 und 4 AltZertG](https://www.gesetze-im-internet.de/altzertg/__1.html)).
+- **Riester neben einem AVD:** Wer ab 2027 einen neuen Vertrag abschließt, für den gilt die neue Förderung einheitlich auch für den alten ([§ 52 Abs. 50a Satz 6 EStG](https://www.gesetze-im-internet.de/estg/__52.html)). Gefördert sind dann alle Beiträge zusammen bis 1.800 € im Jahr. Zulage und Kinderzulage verteilen sich nach den Beiträgen auf die Verträge ([§ 87 Abs. 1 EStG](https://www.gesetze-im-internet.de/estg/__87.html)). Ohne AVD gilt die eingetragene Zulage weiter.
+- **Ruhen lassen oder übertragen:** verglichen wird nur das Guthaben von heute, ohne weitere Beiträge, als gleich bleibender Monatsbetrag wie unter „Vertrag oder Depot“.
 - Weitere Einnahmen zählen zum Netto und zum sicheren Teil, auf Wunsch steuerpflichtig, immer ohne Krankenkassenbeitrag.
 
 ## Auszahlen
@@ -95,6 +98,7 @@ Wege mit AVD zahlen am Anfang wenig und später mehr. Nur das erste Jahr zu verg
 
 - **Verheiratet:** Die Steuer im Alter wird wie für Alleinstehende gerechnet, also eher vorsichtig. Die Steuerklasse wirkt nur auf das heutige Netto.
 - **Krankenkasse auf eine Kapitalauszahlung:** Der Beitrag wird zehn Jahre lang auf je 1/120 im Monat fällig. Die App zieht ihn in einer Summe vom Einmalbetrag ab.
+- **Riester:** Den Steuervorteil auf laufende Beiträge rechnen wir nicht mit, Beiträge über der Förderung versteuern wir trotzdem voll. Der Übertrag gilt ab sofort, in Wirklichkeit dauert er bis zum Ende eines Quartals. Bei mehr als zwei Verträgen gibt es die Zulage nur für zwei (§ 87 EStG), das prüft die App nicht. Wohn-Riester kennt sie nicht.
 - **Kinder bei der Steuer:** Beim Steuervorteil des AVD bleiben Kinderfreibetrag und Kindergeld außen vor.
 - **Gesetzlich krankenversichert** heißt hier: pflichtversichert in der Krankenversicherung der Rentner ([§ 5 Abs. 1 Nr. 11 SGB V](https://www.gesetze-im-internet.de/sgb_5/__5.html)). Wer freiwillig versichert ist, zahlt auch auf Depot, AVD und andere Einkünfte Beiträge und hat weniger übrig.
 - **Jahresschritte:** Beitragsgrenzen und Steuer gelten je Jahr, nicht je Monat. Der Unterschied liegt unter einem Prozent.

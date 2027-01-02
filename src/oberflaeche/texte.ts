@@ -260,6 +260,11 @@ export const INFO: Record<string, [titel: string, einfach: string, experte: stri
     'So viel liegt heute in deinem Vertrag, mit allen Zulagen.',
     'Aktueller Vertragswert laut Anbieter. Bereits beantragte, aber noch nicht gutgeschriebene Zulagen zählen nicht mit.',
   ],
+  standR: [
+    'Riester-Guthaben',
+    'So viel liegt in deinem Vertrag. Nimm die Zahl aus der letzten Jahresmitteilung, mit ihrem Datum.',
+    'Gemeint ist das gebildete Kapital (§ 1 Abs. 5 AltZertG). Nicht die Summe deiner Beiträge und nicht der Betrag bei Kündigung. In der Bescheinigung nach § 92 EStG steht es als „Stand des Altersvorsorgevermögens“.',
+  ],
   schwankung: [
     'Schwankung',
     'So stark geht dein Depot von Jahr zu Jahr auf und ab.',
@@ -278,17 +283,32 @@ export const INFO: Record<string, [titel: string, einfach: string, experte: stri
   riesterZulage: [
     'Riester-Zulagen',
     'So viel legt der Staat jedes Jahr dazu. Steht in deiner Jahresmitteilung.',
-    'Für Verträge vor 2027 gelten die bisherigen Zulagen weiter, solange du nicht in die neue Förderung wechselst.',
+    'Für Verträge vor 2027 gelten die bisherigen Zulagen weiter, solange du nicht in die neue Förderung wechselst. Einen Steuervorteil auf deine Riester-Beiträge rechnen wir nicht mit.',
   ],
   riesterGarantie: [
-    'Bisher eingezahlt',
-    'Alle Beiträge und Zulagen zusammen. So viel ist dir zu Beginn sicher.',
-    'Riester-Verträge garantieren die eingezahlten Beiträge und Zulagen zum Beginn der Auszahlung.',
+    'Summe der Beiträge',
+    'Alles, was bisher in den Vertrag geflossen ist. Viele Anbieter zählen die Zulagen schon dazu.',
+    'Beiträge und Zulagen sind im Riester-Vertrag zum Beginn der Auszahlung sicher, auch wenn das Guthaben darunter liegt. Bei einem Übertrag ins Altersvorsorgedepot fällt diese Zusage weg.',
+  ],
+  riesterZulagen: [
+    'Summe der Zulagen',
+    'Alle Zulagen, die bisher in den Vertrag geflossen sind. Nennt deine Mitteilung nur eine gemeinsame Summe, bleibt hier 0 €.',
+    'Beide Summen stehen in der Bescheinigung nach § 92 EStG, die jeder Anbieter einmal im Jahr schickt.',
+  ],
+  riesterRente: [
+    'Garantierte Rente',
+    'So viel bekommst du mindestens im Monat, auch wenn du nichts mehr einzahlst. Steht in deiner Jahresmitteilung bei „Beitragsfreistellung“.',
+    'Zahlst du weiter ein, wächst sie in unserer Rechnung im selben Verhältnis wie deine Beiträge. Fonds- und Banksparpläne nennen oft keine garantierte Rente, dann bleibt hier 0 €.',
   ],
   wechselkosten: [
     'Kosten beim Übertrag',
-    'Das verlangen die Anbieter für den Wechsel ins Altersvorsorgedepot.',
-    'Trage ein, was deine Anbieter nennen. Das Altersvorsorgereformgesetz begrenzt die Kosten.',
+    'Höchstens 300 €: Der alte Anbieter darf bis zu 150 € verlangen, der neue auch. Oft ist es weniger.',
+    '§ 1 Abs. 1 Satz 3 und 4 AltZertG. Seit 2027 ist der Wechsel beim alten Anbieter nach fünf Jahren kostenlos. Ob das auch für deinen älteren Vertrag gilt, sagt dir dein Anbieter. In vielen Jahresmitteilungen steht der Betrag unter „Anbieterwechsel“.',
+  ],
+  uebertrag: [
+    'Riester-Vertrag übertragen',
+    'Dein Guthaben zieht ins Altersvorsorgedepot um. Zulagen und Steuervorteile musst du nicht zurückzahlen. Beauftrage den neuen Anbieter damit und kündige nicht selbst.',
+    'Der Übertrag ist steuerfrei und keine schädliche Verwendung (§ 3 Nr. 55c, § 93 Abs. 2 EStG). Die Frist beträgt drei Monate zum Ende eines Quartals. Auf das übertragene Geld gibt es keine neue Zulage, und die Garantie des alten Vertrags fällt weg. Zurück in die alte Förderung geht es nicht.',
   ],
   kez: [
     'Kindererziehungszeiten',
@@ -336,8 +356,8 @@ export const INFO: Record<string, [titel: string, einfach: string, experte: stri
     'Die Reserve wird zu Beginn aus dem Depot genommen, bringt keinen Zins und wird in Jahren mit Verlust zuerst verbraucht. Was übrig bleibt, zahlt die letzten Raten.',
   ],
   riesterWarnung: [
-    'Riester und AVD',
-    'Der Wechsel in die neue Förderung ist endgültig.',
-    'Er betrifft auch den alten Vertrag, wenn du nur zusätzlich ein Altersvorsorgedepot eröffnest.',
+    'Riester neben dem AVD',
+    'Schließt du ab 2027 ein Altersvorsorgedepot ab, gilt die neue Förderung auch für deinen alten Riester-Vertrag. Das lässt sich nicht zurücknehmen.',
+    'Gefördert sind dann alle Beiträge zusammen bis 1.800 € im Jahr. Die Zulage verteilt sich nach den Beiträgen auf die Verträge, die bisherige Riester-Zulage fällt weg (§ 52 Abs. 50a Satz 6, § 87 Abs. 1 EStG). So rechnet die App.',
   ],
 };

@@ -10,6 +10,7 @@ import {
   neuesAvd,
   neuesRiester,
   type Plan,
+  type Riester,
 } from '../src/daten/modell';
 import { anfang, antworten, fertigerPlan, type Werte } from '../src/oberflaeche/assistent';
 import { HEUTE } from './hilfen';
@@ -156,6 +157,50 @@ describe('Noch einmal mit den bisherigen Angaben', () => {
     expect(rente({})).toBe(1400);
     expect(rente({ brutto: 6000 })).toBeGreaterThan(1800);
     expect(rente({ brutto: 6000, rente: 1500 })).toBe(1500);
+  });
+});
+
+describe('Riester-Vertrag ins Altersvorsorgedepot', () => {
+  const mit = { a: 1, aRiester: 12000, aRiesterD: '2025-12-31' };
+  const riester = (p: Plan) => p.vorsorgen.filter((v): v is Riester => v.art === 'riester');
+  it('Guthaben und Datum aus der Jahresmitteilung reichen', () => {
+    const p = neu({ ...mit, ret: 66 });
+    expect(p.vorsorgen.map(v => v.art)).toEqual(['avd', 'riester']);
+    expect(riester(p)[0]).toMatchObject({
+      verwendung: 'uebertragen',
+      beginn: 66,
+      wechselkosten: 300,
+      staende: [{ betrag: 12000, am: '2025-12-31' }],
+    });
+  });
+  it('leer gelassen oder ohne Altersvorsorgedepot entsteht keiner', () => {
+    expect(riester(neu({ a: 1 }))).toEqual([]);
+    expect(riester(neu({ ...mit, a: 0 }))).toEqual([]);
+  });
+  it('beim Wiederholen bleibt er derselbe, ein neuer Betrag kommt als Stand dazu', () => {
+    const alt = neu(mit);
+    riester(alt)[0]!.wechselkosten = 150;
+    expect(riester(nochmal(alt))).toEqual(riester(alt));
+    const p = nochmal(alt, { aRiester: 13000, aRiesterD: '2026-12-20' });
+    expect(riester(p)).toHaveLength(1);
+    expect(riester(p)[0]).toMatchObject({
+      id: riester(alt)[0]!.id,
+      wechselkosten: 150,
+      staende: [
+        { betrag: 12000, am: '2025-12-31' },
+        { betrag: 13000, am: '2026-12-20' },
+      ],
+    });
+  });
+  it('steht er schon in der Digitalen Rentenübersicht, zählt er nur einmal', () => {
+    const fund = [neuesRiester({ id: 'f', name: 'Riester bei der Bank' })];
+    const p = fertigerPlan(
+      { ...LEER, ...mit },
+      { plan: neuerPlan(), heute: HEUTE, nochmal: false, vorhanden: {} },
+      fund,
+    );
+    expect(riester(p)).toHaveLength(1);
+    expect(riester(p)[0]).toMatchObject({ id: 'f', name: 'Riester bei der Bank', verwendung: 'uebertragen' });
   });
 });
 

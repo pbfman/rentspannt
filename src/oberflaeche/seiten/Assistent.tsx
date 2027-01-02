@@ -121,7 +121,7 @@ export function Assistent() {
       );
     }
     const x = w[k] as number | undefined;
-    const fest = ['kinder', 'kidAge', 'ret'].includes(k);
+    const fest = ['kinder', 'kidAge', 'ret', 'aRiester'].includes(k);
     const g = schaetz(k) as number;
     return (
       <div className="sp" key={k}>
@@ -151,7 +151,7 @@ export function Assistent() {
           />
           <span className="s">{einheit}</span>
         </div>
-        {['bStand', 'dStand', 'aStand'].includes(k) && (
+        {['bStand', 'dStand', 'aStand', 'aRiester'].includes(k) && (
           <div className="row">
             <label className="s" htmlFor={`w-${k}D`}>
               Stand vom

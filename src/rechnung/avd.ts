@@ -3,18 +3,19 @@ import { planBisZu, type Avd, type Riester } from '../daten/modell';
 import { wertFuer } from '../gesetz';
 import { ertragsanteil } from './annahmen';
 import { P } from './finanz';
+import { NEUES_RECHT, type Anteil } from './foerderung';
 import type { Avd as Topf } from './kern';
 import type { Jahreslage, Rahmen } from './lauf';
 import { faktorFuer, riesterStand, type Fristen } from './vertraege';
 
-const START = 2027 * 12; // Das AVD gibt es ab 2027
 const SCHWANKUNG = 0.16;
 
+export const avdAlterAusRiester = (beginn: number) => Math.min(70, Math.max(65, beginn));
 // Ein übertragener Riester-Vertrag ohne AVD daneben legt eines mit Startwerten an, unter der Kennung des Vertrags
 const ausRiester = (r: Riester, planBis: number): Avd => ({
   ...(r as unknown as Avd),
   art: 'avd',
-  beginn: Math.min(70, Math.max(65, r.beginn)),
+  beginn: avdAlterAusRiester(r.beginn),
   beitrag: 0,
   auszahlung: 'plan',
   planBis,
@@ -79,11 +80,17 @@ export class Altersvorsorgedepot {
     this.ab = r.ab(alterAb);
     let stand = 0;
     if (eigenes) {
-      const zulage = K.zulageGrund(Math.min(p.beitrag * 12, K.AVD.fMax), K.AVD) / 12;
-      stand = r.standHeute(p, p.beitrag, P(p.rendite) - P(p.kosten), f.eingezahltBis(p), { zulage, von: START }).stand;
+      const zulage = (m: number) => f.zulageSeitStand(p, m);
+      stand = r.standHeute(p, p.beitrag, P(p.rendite) - P(p.kosten), f.eingezahltBis(p), {
+        zulage,
+        von: NEUES_RECHT,
+      }).stand;
       r.D(p.id).standJetzt = stand;
     }
-    for (const v of uebertragen) stand += Math.max(0, riesterStand(r, v, f) - v.wechselkosten);
+    // Der Übertrag ist steuerfrei, die Förderung bleibt (§ 3 Nr. 55c, § 93 Abs. 2 EStG). Neue Zulagen gibt es auf das Geld nicht.
+    const mitgebracht = uebertragen.reduce((s, v) => s + Math.max(0, riesterStand(r, v, f).stand - v.wechselkosten), 0);
+    stand += mitgebracht;
+    r.D(p.id).uebertragen = mitgebracht;
     this.topf = K.makeAVD();
     this.topf.fv = stand;
     this.gezahlt = stand;
@@ -94,7 +101,25 @@ export class Altersvorsorgedepot {
     return this.r.K.avdValue(this.topf);
   }
 
-  jahr(l: Jahreslage): AvdJahr {
+  // Eigener Beitrag dieses Jahres, ohne Zulagen
+  beitrag(l: Jahreslage): number {
+    const { p, r } = this;
+    const [m, pause] = this.sparMonate(l);
+    return Math.min(r.K.AVD.einMax, l.beitraege(p, p.beitrag, p.dynamik, m - pause, pause) + l.einmalzahlungen(p));
+  }
+  private sparMonate(l: Jahreslage): [alle: number, pause: number] {
+    const { p, r } = this;
+    const bis = Math.min(this.ab, this.f.arbeitEnde);
+    const m = Math.max(0, r.monate(l.j, NEUES_RECHT, bis));
+    return [m, Math.min(m, r.pauseMonate(p, l.j, NEUES_RECHT, bis))];
+  }
+  // Kinder, für die hier noch Kinderzulage fließt
+  kinder(l: Jahreslage): number {
+    const { ich } = this.r;
+    return this.p.kinderzulage === 'ich' && ich.alterJuengstes + l.n < 18 ? ich.kinder : 0;
+  }
+
+  jahr(l: Jahreslage, teil: Anteil): AvdJahr {
     const { p, r, topf } = this;
     const { K } = r;
     const kosten = P(p.kosten);
@@ -102,39 +127,30 @@ export class Altersvorsorgedepot {
     // Beginnt die Auszahlung mitten im Jahr, wächst das Guthaben bis dahin und der Rest danach, jeder Teil für seine Monate
     const anfang = Math.max(r.start, l.j * 12);
     const sparTeil = Math.min(1, Math.max(0, this.ab - anfang) / l.restMonate);
-    const teil = (anteil: number) =>
+    const fuer = (anteil: number) =>
       anteil === 1 ? rendite : Math.pow(Math.max(0.01, 1 + rendite - kosten), anteil) - 1 + kosten;
 
-    const foerderung = this.spare(l, sparTeil, teil(sparTeil), kosten);
+    const foerderung = this.spare(l, sparTeil, fuer(sparTeil), kosten, teil);
 
     const zahlAb = Math.max(this.ab, anfang);
     const halb = this.halberGewinn(zahlAb);
     const einmal = r.monate(l.j, this.ab, Infinity) && !this.begonnen ? this.beginne(l, halb) : KEIN_AVD.einmal;
     const auszahlung = this.zahleAus(l, zahlAb, halb);
-    if (sparTeil < 1) K.avdGrowPaid(topf, teil(1 - sparTeil), kosten, auszahlung.ausTopf, 0.5);
+    if (sparTeil < 1) K.avdGrowPaid(topf, fuer(1 - sparTeil), kosten, auszahlung.ausTopf, 0.5);
     l.zeile(p.id).stand = this.wert;
     return { ...foerderung, einmal, brutto: auszahlung.brutto, steuerpflichtig: auszahlung.steuerpflichtig };
   }
 
-  private spare(l: Jahreslage, sparTeil: number, rendite: number, kosten: number) {
+  private spare(l: Jahreslage, sparTeil: number, rendite: number, kosten: number, { gefoerdert, zulage }: Anteil) {
     const { p, r, topf } = this;
-    const { K, ich } = r;
-    const bis = Math.min(this.ab, this.f.arbeitEnde);
-    const m = Math.max(0, r.monate(l.j, START, bis));
-    const pause = Math.min(m, r.pauseMonate(p, l.j, START, bis));
-    const beitrag = Math.min(
-      K.AVD.einMax,
-      l.beitraege(p, p.beitrag, p.dynamik, m - pause, pause) + l.einmalzahlungen(p),
-    );
+    const { K } = r;
+    const beitrag = this.beitrag(l);
     if (!(beitrag > 0)) {
       if (sparTeil > 0) K.avdGrowPaid(topf, rendite, kosten, 0, 0);
       return { gefoerdert: 0, zulage: 0 };
     }
-    const gefoerdert = Math.min(beitrag, K.AVD.fMax);
-    const wirdGefoerdert = ich.avdFoerderungBis == null || l.j <= ich.avdFoerderungBis;
-    const zulage = wirdGefoerdert ? this.zulage(gefoerdert, l.n) : 0;
     topf.startAbs ??= Math.max(l.j * 12, r.start);
-    const mitte = r.monate(l.j, START, bis) / (2 * sparTeil * l.restMonate);
+    const mitte = this.sparMonate(l)[0] / (2 * sparTeil * l.restMonate);
     K.avdSaveYear(topf, rendite, kosten, gefoerdert, beitrag - gefoerdert, zulage, mitte);
     this.gezahlt += beitrag + zulage;
     const Z = l.zeile(p.id);
@@ -143,14 +159,9 @@ export class Altersvorsorgedepot {
     const D = r.D(p.id);
     D.einzahlungen += beitrag;
     D.zulagen += zulage;
-    return wirdGefoerdert ? { gefoerdert, zulage } : { gefoerdert: 0, zulage: 0 };
-  }
-
-  private zulage(beitrag: number, jahre: number): number {
-    const { K, ich } = this.r;
-    const kinder = this.p.kinderzulage === 'ich' && ich.alterJuengstes + jahre < 18 ? ich.kinder : 0;
-    const jeKind = beitrag >= K.AVD.minEigen ? Math.min(beitrag, K.AVD.kindMax) : 0;
-    return K.zulageGrund(beitrag, K.AVD) + kinder * jeKind;
+    // Im Test „Förderung endet“ gibt es danach weder Zulagen noch Steuervorteil
+    const endet = r.ich.avdFoerderungBis;
+    return endet == null || l.j <= endet ? { gefoerdert, zulage } : { gefoerdert: 0, zulage: 0 };
   }
 
   // Beiträge ohne Förderung: vom Gewinn ist nach zwölf Jahren und ab 62 nur die Hälfte steuerpflichtig (§ 22 Nr. 5 Satz 2 c EStG)

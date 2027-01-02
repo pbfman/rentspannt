@@ -7,8 +7,10 @@ import {
   neuesAvd,
   neuesDepot,
   neuesIch,
+  neuesRiester,
   planBisZu,
   type Plan,
+  type Riester,
   type Status,
   type Vorsorge,
 } from '../daten/modell';
@@ -44,6 +46,12 @@ export const FELD: Record<string, [frage: string, einheit: string, hilfe?: strin
   dDyn: ['Sparrate steigt im Jahr um', '%', '', 'dyn'],
   aBeitrag: ['Eigener Beitrag im Monat', '€', 'Mit 150 € gibt es die volle Zulage.', 'beitragA'],
   aStand: ['Guthaben', '€', 'Bei einem neuen Vertrag 0 €.'],
+  aRiester: [
+    'Überträgst du einen Riester-Vertrag?',
+    '€ Guthaben',
+    'In deiner Jahresmitteilung heißt es „Gebildetes Kapital“. Ohne Riester-Vertrag bleibt das Feld leer.',
+    'uebertrag',
+  ],
   wunsch: [
     'Wie viel möchtest du im Alter netto im Monat haben?',
     '€',
@@ -91,7 +99,7 @@ export const SCHRITTE: {
   },
   {
     titel: 'Altersvorsorgedepot',
-    felder: ['aBeitrag', 'aStand'],
+    felder: ['aBeitrag', 'aStand', 'aRiester'],
     tor: 'a',
     frage: 'Hast du schon ein Altersvorsorgedepot?',
     hilfe: 'Das neue, vom Staat geförderte Depot (AVD). Es startet 2027.',
@@ -116,6 +124,9 @@ export const GRENZEN: Record<string, number> = {
   dDyn: 10,
 };
 
+const umzugVon = (plan: Plan) =>
+  plan.vorsorgen.find((v): v is Riester => v.art === 'riester' && v.verwendung === 'uebertragen');
+
 // Bisherige Angaben, wenn der Assistent noch einmal läuft. Geschätztes bleibt leer, damit man es sieht.
 export function anfang(plan: Plan, auchGeschaetzt = false): Werte {
   const i = plan.ich;
@@ -125,6 +136,7 @@ export function anfang(plan: Plan, auchGeschaetzt = false): Werte {
   const b = finde('betrieblich');
   const d = finde('depot');
   const a = finde('avd');
+  const r = umzugVon(plan);
   const ja = (v: Vorsorge | undefined, f: string, x: number | undefined) =>
     v && (auchGeschaetzt || !v.geschaetzt.includes(f)) ? x : undefined;
   return {
@@ -154,6 +166,8 @@ export function anfang(plan: Plan, auchGeschaetzt = false): Werte {
     aBeitrag: ja(a, 'beitrag', a?.beitrag),
     aStand: ja(a, 'stand', a?.staende.at(-1)?.betrag),
     aStandD: a?.staende.at(-1)?.am,
+    aRiester: r?.staende.at(-1)?.betrag || undefined,
+    aRiesterD: r?.staende.at(-1)?.am,
     wunsch: i.wunsch,
     ret: i.wunschAlter,
   };
@@ -309,12 +323,29 @@ export function fertigerPlan(w: Werte, u: Umstaende, fund: Vorsorge[]): Plan {
     );
   }
 
-  // Riester, weitere Einnahmen und zweite Verträge kennt der Assistent nicht, sie bleiben beim Wiederholen erhalten
+  // Ein Riester-Vertrag, der ins Altersvorsorgedepot umzieht. Andere Riester-Verträge, weitere Einnahmen und zweite Verträge kennt der
+  // Assistent nicht, sie bleiben beim Wiederholen erhalten.
+  // Steht der Vertrag schon in der Digitalen Rentenübersicht, ist es derselbe.
+  const alterUmzug = (nochmal && umzugVon(plan)) || gefunden('riester');
+  const umzug =
+    w.a && zahl('aRiester') > 0
+      ? neuesRiester({
+          beginn: Math.min(75, Math.max(60, wunschAlter)),
+          ...alterUmzug,
+          verwendung: 'uebertragen',
+          staende: staende(alterUmzug, 'aRiester'),
+        })
+      : undefined;
+  if (umzug) posten.push(umzug);
   const erster = (v: Vorsorge) => plan.vorsorgen.find(x => x.art === v.art)!.id === v.id;
-  const uebrig = nochmal ? plan.vorsorgen.filter(v => v.art === 'riester' || v.art === 'einnahme' || !erster(v)) : [];
+  const uebrig = nochmal
+    ? plan.vorsorgen.filter(v => (v.art === 'riester' && v.id !== umzug?.id) || v.art === 'einnahme' || !erster(v))
+    : [];
   const weitere = fund.filter(
     f =>
-      ((f.art === 'betrieblich' && f !== vertrag) || f.art === 'riester' || f.art === 'einnahme') &&
+      ((f.art === 'betrieblich' && f !== vertrag) ||
+        (f.art === 'riester' && f.id !== umzug?.id) ||
+        f.art === 'einnahme') &&
       !uebrig.some(v => v.name === f.name && v.art === f.art),
   );
 

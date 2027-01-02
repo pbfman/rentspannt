@@ -286,7 +286,7 @@ test('Riester ins AVD übertragen: Der eigene Beginn verschwindet, wenn schon ei
   };
   await dazu('Riester-Vertrag');
   await page.getByLabel('Was damit passieren soll').selectOption('uebertragen');
-  const karte = page.locator('.ka', { hasText: 'Riester-Vertrag' });
+  const karte = page.locator('.ka', { has: page.getByRole('button', { name: 'Details Riester-Vertrag' }) });
   await expect(
     karte
       .getByRole('textbox', { name: 'Beginn', exact: true })
@@ -402,4 +402,82 @@ test('Laden: falsches Passwort, zu große Datei, Rückgängig', async ({ page })
     .getByLabel('Sicherung laden')
     .setInputFiles({ name: 'gross.json', mimeType: 'application/json', buffer: Buffer.alloc(2_100_000, 'x') });
   await expect(page.getByText('Die Datei ist zu groß.')).toBeVisible();
+});
+
+test('Riester-Vertrag vom Altersvorsorgedepot aus übertragen: Das Guthaben aus der Jahresmitteilung reicht', async ({
+  page,
+}) => {
+  await beispiel(page);
+  await reiter(page, 'Aktuell');
+  await page.getByRole('button', { name: '+ Vorsorge hinzufügen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Altersvorsorgedepot (AVD)' }).click();
+  const vorher = Number(await grosserBetrag(page));
+  await page.getByRole('button', { name: '+ Riester-Vertrag übertragen' }).click();
+  const blatt = page.getByRole('dialog');
+  await expect(blatt).toContainText('Gebildetes Kapital');
+  await blatt.getByRole('textbox').first().fill('20000');
+  await blatt.getByRole('button', { name: 'Speichern' }).click();
+  const schalter = page.getByRole('switch', { name: 'Riester-Vertrag, 20.000 €' });
+  await expect(schalter).toBeChecked();
+  const mit = Number(await grosserBetrag(page));
+  expect(mit).toBeGreaterThan(vorher + 50);
+  // Der Rechenweg nennt ihn, nach 300 € Kosten
+  await page.getByRole('button', { name: /^So gerechnet/ }).click();
+  await expect(page.locator('.zr', { hasText: 'Aus dem Riester-Vertrag' })).toContainText('19.700 €');
+  // Zurück und wieder hin
+  await schalter.click();
+  await expect.poll(async () => Number(await grosserBetrag(page))).toBe(vorher);
+  await schalter.click();
+  await expect.poll(async () => Number(await grosserBetrag(page))).toBe(mit);
+  // Ausprobieren, ohne „Aktuell“ zu ändern
+  await reiter(page, 'Simulation');
+  await einstellen(page);
+  await page.getByRole('button', { name: 'Details Altersvorsorgedepot' }).click();
+  await schalter.click();
+  await expect(schalter).not.toBeChecked();
+  await reiter(page, 'Aktuell');
+  await detail(page, 'Altersvorsorgedepot');
+  await expect(schalter).toBeChecked();
+  // In der Liste und auf seiner eigenen Seite
+  await reiter(page, 'Aktuell');
+  await expect(page.locator('button.po', { hasText: 'Riester-Vertrag' })).toContainText('wird ins AVD übertragen');
+  await detail(page, 'Riester-Vertrag');
+  await expect(page.getByText('Dieses Guthaben zählt bei deinem Altersvorsorgedepot mit.')).toBeVisible();
+  await page.getByRole('button', { name: /^Ruhen lassen oder übertragen/ }).click();
+  const zeile = (name: string) => page.locator('tr', { hasText: name }).locator('td');
+  const betrag = async (i: number) => Number((await zeile('Netto im Monat').nth(i).textContent())!.replace(/\D/g, ''));
+  expect(await betrag(2)).toBeGreaterThan(await betrag(1));
+  await expect(page.getByText(/Gleichauf sind beide, wenn das AVD/)).toBeVisible();
+});
+
+test('Riester-Vertrag neben dem AVD: Die neue Förderung gilt für beide, mit Garantien aus der Mitteilung', async ({
+  page,
+}) => {
+  await beispiel(page);
+  await reiter(page, 'Aktuell');
+  const dazu = async (name: string) => {
+    await reiter(page, 'Aktuell');
+    await page.getByRole('button', { name: '+ Vorsorge hinzufügen' }).click();
+    await page.getByRole('dialog').getByRole('button', { name }).click();
+  };
+  await dazu('Riester-Vertrag');
+  await page.getByLabel('Was damit passieren soll').selectOption('behalten');
+  const fuelle = async (name: string, wert: string) => {
+    await page.getByRole('textbox', { name, exact: true }).fill(wert);
+    await page.keyboard.press('Enter');
+  };
+  await fuelle('Eigener Beitrag im Monat', '100');
+  await expect(page.getByRole('textbox', { name: 'Zulagen im Jahr' })).toBeVisible();
+  await page.getByRole('button', { name: /^Weitere Angaben/ }).click();
+  await fuelle('Summe der Beiträge', '9000');
+  await fuelle('Summe der Zulagen', '1500');
+  await fuelle('Garantierte Rente im Monat', '200');
+  // 200 € auf 10.500 €, dazu die künftigen Beiträge: mehr als 200 € brutto sind zugesagt
+  expect(Number(await grosserBetrag(page))).toBeGreaterThan(150);
+  await dazu('Altersvorsorgedepot (AVD)');
+  await detail(page, 'Riester-Vertrag');
+  await expect(page.getByRole('textbox', { name: 'Zulagen im Jahr' })).toHaveCount(0);
+  await expect(page.getByText(/Neben deinem AVD gilt auch hier die neue Förderung/)).toBeVisible();
+  await reiter(page, 'Aktuell');
+  await expect(page.getByText(/gilt auch für deinen Riester-Vertrag die neue Förderung/)).toBeVisible();
 });

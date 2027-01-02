@@ -65,7 +65,9 @@ export const FELDER: Record<string, Meta> = {
   'riester.beginn': ['Auszahlung ab', 'J.', 1, 60, 75, 'ab'],
   'riester.beitrag': ['Eigener Beitrag im Monat', '€', 10, 0, 1000],
   'riester.zulageImJahr': ['Zulagen im Jahr', '€', 25, 0, 3000, 'riesterZulage'],
-  'riester.eingezahlt': ['Beiträge und Zulagen bisher', '€', 500, 0, 1e6, 'riesterGarantie'],
+  'riester.eingezahlt': ['Summe der Beiträge', '€', 500, 0, 1e6, 'riesterGarantie'],
+  'riester.zulagen': ['Summe der Zulagen', '€', 100, 0, 1e6, 'riesterZulagen'],
+  'riester.garantierteRente': ['Garantierte Rente im Monat', '€', 1, 0, 5000, 'riesterRente'],
   'riester.rendite': ['Rendite im Jahr', '%', 0.1, 0, 12, 'rendite'],
   'riester.kosten': ['Kosten im Jahr', '%', 0.05, 0, 4, 'kosten'],
   'riester.rentenfaktor': ['Rentenfaktor', '€', 1, 10, 45, 'faktor'],
@@ -126,7 +128,7 @@ const START: Record<string, [object, string[]]> = {
   ],
   avd: [neuesAvd(), ['planBis', 'rentenfaktor', 'teil', 'rendite', 'kosten', 'dynamik']],
   depot: [neuesDepot(), ['dynamik', 'rendite', 'schwankung', 'kosten', 'freistellung']],
-  riester: [neuesRiester(), ['rendite', 'kosten', 'rentenfaktor']],
+  riester: [neuesRiester(), ['rendite', 'kosten', 'rentenfaktor', 'wechselkosten']],
   einnahme: [neueEinnahme(), ['waechst']],
   ich: [neuesIch(), ['gehaelter', 'arbeitszeit', 'pkvBeitrag', 'inflation', 'gehaltPlus', 'lohnPlus', 'kapSteuerSatz']],
   P: [neueEntnahme(1), ['bis', 'prozent', 'crash', 'schwachJahre', 'schwachRendite', 'einmal', 'barreserve']],
@@ -164,7 +166,11 @@ export const STAND: Record<string, [string, string, string]> = {
   betrieblich: ['Vertragsguthaben', 'Steht in der jährlichen Standmitteilung.', 'standB'],
   avd: ['Guthaben', 'Steht in der App oder im Jahresbrief deines Anbieters.', 'standA'],
   depot: ['Depotwert', 'Der Gesamtwert, den deine Bank anzeigt.', 'standD'],
-  riester: ['Riester-Guthaben', 'Steht in der jährlichen Mitteilung deines Anbieters.', 'standA'],
+  riester: [
+    'Riester-Guthaben',
+    'In deiner Jahresmitteilung heißt es „Gebildetes Kapital“ oder „Stand des Altersvorsorgevermögens“.',
+    'standR',
+  ],
 };
 export const STATUS = [
   ['angestellt', 'Angestellt'],

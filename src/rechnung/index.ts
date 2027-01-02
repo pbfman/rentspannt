@@ -32,10 +32,13 @@ export {
   auszahlwege,
   wirkungBav,
   ausVertrag,
+  riesterVergleich,
   type Lohnt,
   type Auszahlweg,
   type Bezugsjahre,
   type Modellzeile,
+  type RiesterVergleich,
+  type RiesterWeg,
 } from './entscheidung';
 export { vertragsrendite } from './annahmen';
 
@@ -63,7 +66,8 @@ function ergebnis(plan: Plan, a: Auftrag, r: Lauf, mitRechenweg: boolean): Ergeb
       const d = r.detail.get(v.id)!;
       let sicher = 0;
       if (v.art === 'gesetzlich') sicher = z.netto;
-      else if (v.art === 'betrieblich' && z.brutto > 0) sicher = z.netto * Math.min(1, d.garantiert / z.brutto);
+      else if ((v.art === 'betrieblich' || (v.art === 'riester' && v.garantierteRente)) && z.brutto > 0)
+        sicher = z.netto * Math.min(1, d.garantiert / z.brutto);
       else if (v.art === 'einnahme') sicher = z.netto;
       const beginn =
         v.art === 'gesetzlich' && r.rente

@@ -117,6 +117,23 @@ export function zufallsplan(nr: number): Plan {
         eingezahlt: von(0, 20) * 1000,
         staende: st(von(1, 25) * 1000),
         beginn: von(63, 70),
+        // Ohne Zufallszahl, damit die übrigen Pläne bleiben, wie sie sind
+        ...(nr % 3 === 0 ? { verwendung: 'uebertragen' as const, wechselkosten: (nr % 7) * 50 } : {}),
+        ...(nr % 2 === 0 ? { zulagen: (nr % 11) * 400, garantierteRente: nr % 60 } : {}),
+      }),
+    );
+  // Ein zweiter Riester-Vertrag, meist neben einem AVD
+  if (nr % 6 === 0)
+    v.push(
+      neuesRiester({
+        id: 'r2',
+        verwendung: nr % 4 === 0 ? 'behalten' : 'uebertragen',
+        beitrag: 20 + (nr % 9) * 20,
+        zulageImJahr: 475,
+        rendite: nr % 5,
+        rentenfaktor: 25,
+        staende: st((nr % 13) * 1500),
+        beginn: 65 + (nr % 4),
       }),
     );
   if (ja(0.3))

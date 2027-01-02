@@ -23,6 +23,19 @@ test('Assistent: mit allem „Ja“ bis zum Ergebnis, Eingaben bleiben nach dem 
   expect(await grosserBetrag(page)).toBe(vorher);
 });
 
+test('Assistent: ein Riester-Vertrag geht im Altersvorsorgedepot auf', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: /Schritt für Schritt/ }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await page.getByRole('button', { name: 'Ja', exact: true }).click();
+  await page.getByLabel('Überträgst du einen Riester-Vertrag?').fill('15000');
+  await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await page.getByRole('button', { name: 'Ergebnis ansehen' }).click();
+  await reiter(page, 'Aktuell');
+  await expect(page.locator('button.po', { hasText: 'Riester-Vertrag' })).toContainText('wird ins AVD übertragen');
+  await expect(page.locator('button.po', { hasText: 'Riester-Vertrag' })).toContainText('15.000 €');
+});
+
 test('Assistent: alles „Nein“ führt zu einer leeren, erklärten Übersicht', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: /Schritt für Schritt/ }).click();
