@@ -66,6 +66,7 @@ const leereZeile = (id: string): PostenJahr => ({
   id,
   einzahlung: 0,
   zulage: 0,
+  steuervorteil: 0,
   stand: 0,
   zufluss: 0,
   rendite: 0,

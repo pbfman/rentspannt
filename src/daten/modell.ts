@@ -136,6 +136,7 @@ export interface Riester extends Basis {
   garantierteRente: number; // im Monat, ohne weitere Beiträge. 0: nicht bekannt
   beitrag: number;
   zulageImJahr: number;
+  erstattung: 'depot' | 'ausgeben'; // Steuervorteil auf die laufenden Beiträge
   rendite: number;
   kosten: number;
   rentenfaktor: number;
@@ -345,6 +346,7 @@ export const neuesRiester = (t: Partial<Riester> = {}): Riester => ({
   garantierteRente: 0,
   beitrag: 0,
   zulageImJahr: 0,
+  erstattung: 'depot',
   rendite: 1.7,
   kosten: 0,
   rentenfaktor: 27,

@@ -117,6 +117,7 @@ export function zufallsplan(nr: number): Plan {
         eingezahlt: von(0, 20) * 1000,
         staende: st(von(1, 25) * 1000),
         beginn: von(63, 70),
+        erstattung: nr % 5 < 3 ? 'depot' : 'ausgeben',
         // Ohne Zufallszahl, damit die übrigen Pläne bleiben, wie sie sind
         ...(nr % 3 === 0 ? { verwendung: 'uebertragen' as const, wechselkosten: (nr % 7) * 50 } : {}),
         ...(nr % 2 === 0 ? { zulagen: (nr % 11) * 400, garantierteRente: nr % 60 } : {}),

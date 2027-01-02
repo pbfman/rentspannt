@@ -3,7 +3,7 @@
 import type { Avd, Betrieblich, Depot, Einnahme, Gesetzlich, Riester, Vorsorge } from '../daten/modell';
 import { kirchensatz, sozialabgaben } from './abgaben';
 import { jahreswerte } from './annahmen';
-import { Altersvorsorgedepot, avdAlterAusRiester, KEIN_AVD, type AvdJahr } from './avd';
+import { Altersvorsorgedepot, avdAlterAusRiester, KEIN_AVD } from './avd';
 import { Depots, type Steuerlage } from './depot';
 import type { Einmalig, Jahr, PostenJahr } from './ergebnis';
 import { P } from './finanz';
@@ -11,7 +11,7 @@ import type { Steuerprofil } from './kern';
 import { kassenbeitrag, type Kassenbeitrag } from './krankenkasse';
 import { Jahreslage, Rahmen, type Auftrag, type Lauf } from './lauf';
 import { laeuftSchon, punkteGegenueberBrief, rentenbeginn, rentenwertDesBriefs } from './rentenpunkte';
-import { NEUES_RECHT, verteileZulage } from './foerderung';
+import { KEIN_ANTEIL, NEUES_RECHT, steuervorteile, verteileZulage } from './foerderung';
 import { BetrieblicheVertraege, RiesterVertraege, type Fristen } from './vertraege';
 import { altersText, monatVon } from './zeit';
 
@@ -134,8 +134,8 @@ export function laufe(a: Auftrag): Lauf {
     }
     const b = bav.jahr(l);
     const neu = avd && j * 12 >= NEUES_RECHT ? foerderung(l, avd, riesterVertraege) : null;
-    const riesterBrutto = riesterVertraege.jahr(l, neu);
-    const v = avd?.jahr(l, neu?.(avd.p.id) ?? KEINE_FOERDERUNG) ?? KEIN_AVD;
+    const { brutto: riesterBrutto, sonderausgaben } = riesterVertraege.jahr(l, neu);
+    const v = avd?.jahr(l, neu?.(avd.p.id) ?? KEIN_ANTEIL) ?? KEIN_AVD;
     const einnahmenSteuerpflichtig = zahleEinnahmen(l, einnahmen);
 
     // ── Kranken- und Pflegeversicherung ──
@@ -181,8 +181,12 @@ export function laufe(a: Auftrag): Lauf {
     if (avd && v.brutto) verteile(avd.p.id, v.steuerpflichtig);
     for (const p of einnahmen) if (p.steuerpflichtig && l.zeile(p.id).brutto) verteile(p.id, l.zeile(p.id).brutto);
 
-    // ── Was ins Depot fließt: Steuervorteil des AVD und Einmalbeträge ──
-    let zufluss = avd?.p.erstattung === 'depot' ? steuervorteil(l, steuer, v) : 0;
+    // ── Was ins Depot fließt: Steuervorteil der geförderten Verträge und Einmalbeträge ──
+    if (avd && v.abzug)
+      sonderausgaben.push({ id: avd.p.id, erstattung: avd.p.erstattung, zulage: v.zulage, abzug: v.abzug });
+    const vorteile = steuervorteile(sonderausgaben, abzug => steuerersparnis(l, steuer, abzug));
+    for (const [id, x] of vorteile) l.zeile(id).steuervorteil = x;
+    let zufluss = summe(sonderausgaben, x => (x.erstattung === 'depot' ? vorteile.get(x.id)! : 0));
     const einmalbetraege = [
       ...b.einmal.map(x => ({
         id: x.id,
@@ -240,9 +244,11 @@ export function laufe(a: Auftrag): Lauf {
     }
   }
 
-  if (eigenesAvd && eigenesAvd.erstattung === 'depot' && eigenesAvd.beitrag > 0 && !depots.gibtEs)
+  const verloren = (v?: Avd | Riester) =>
+    v?.erstattung === 'depot' && jahre.some(x => x.posten.some(p => p.id === v.id && p.steuervorteil > 0));
+  if (!depots.gibtEs && [eigenesAvd, ...riester].some(verloren))
     r.hinweise.push(
-      'Der Steuervorteil aus dem Altersvorsorgedepot zählt nicht mit, weil du kein Depot eingetragen hast.',
+      `Der Steuervorteil ${verloren(eigenesAvd) ? 'aus dem Altersvorsorgedepot' : 'auf deine Riester-Beiträge'} zählt nicht mit, weil du kein Depot eingetragen hast.`,
     );
   if (ich.status === 'selbst' && grv && !laeuftSchon(r, grv))
     r.hinweise.push('Als selbstständig gerechnet: Es kommen keine Rentenpunkte mehr dazu.');
@@ -264,7 +270,6 @@ export function laufe(a: Auftrag): Lauf {
   };
 }
 
-const KEINE_FOERDERUNG = { gefoerdert: 0, zulage: 0 };
 function foerderung(l: Jahreslage, avd: Altersvorsorgedepot, riester: RiesterVertraege) {
   const endet = l.r.ich.avdFoerderungBis;
   const beitraege = riester.beitraege(l).set(avd.p.id, avd.beitrag(l));
@@ -341,11 +346,10 @@ function einkommensteuer(l: Jahreslage, x: Einkuenfte): Einkommensteuer {
   return { zvE, steuer, profil, renten, aufRenten };
 }
 
-// Steuervorteil der AVD-Beiträge, soweit er über die Zulage hinausgeht
-function steuervorteil(l: Jahreslage, { zvE, profil }: Steuerlage, v: AvdJahr): number {
-  if (!v.gefoerdert) return 0;
+// So viel weniger Steuer, wenn vom Einkommen noch etwas abgeht
+function steuerersparnis(l: Jahreslage, { zvE, profil }: Steuerlage, abzug: number): number {
   const tarif = (x: number) => l.r.K.incomeTax(Math.max(0, x), l.L, profil).total;
-  return Math.max(0, tarif(zvE) - tarif(zvE - v.gefoerdert - v.zulage) - v.zulage);
+  return tarif(zvE) - tarif(zvE - abzug);
 }
 
 // Alle Einmalbeträge eines Jahres werden zusammen versteuert, jeder trägt seinen Anteil
