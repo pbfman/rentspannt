@@ -467,8 +467,24 @@ test('Riester-Vertrag neben dem AVD: Die neue Förderung gilt für beide, mit Ga
     await page.keyboard.press('Enter');
   };
   await fuelle('Eigener Beitrag im Monat', '100');
-  await expect(page.getByRole('textbox', { name: 'Zulagen im Jahr' })).toBeVisible();
+  await expect(page.getByText(/Ohne sie rechnen wir auch keinen Steuervorteil/)).toBeVisible();
   await page.getByRole('button', { name: /^Weitere Angaben/ }).click();
+  const vorteil = page.locator('.fe', { hasText: 'Steuervorteil im Jahr' });
+  await expect(vorteil).toContainText('keiner');
+  await fuelle('Zulagen im Jahr', '175');
+  await expect(vorteil).toContainText(/etwa [1-9]\d0 €/);
+  await expect(page.getByText(/Ohne sie rechnen wir auch keinen Steuervorteil/)).toHaveCount(0);
+  // Ins Depot oder ausgeben: Nur im ersten Fall steht im Alter mehr zur Verfügung
+  const gesamt = async () => {
+    await reiter(page, 'Übersicht');
+    const x = Number(await grosserBetrag(page));
+    await detail(page, 'Riester-Vertrag');
+    return x;
+  };
+  const mitDepot = await gesamt();
+  await page.getByLabel('Steuererstattung').selectOption('ausgeben');
+  expect(await gesamt()).toBeLessThan(mitDepot);
+  await page.getByLabel('Steuererstattung').selectOption('depot');
   await fuelle('Summe der Beiträge', '9000');
   await fuelle('Summe der Zulagen', '1500');
   await fuelle('Garantierte Rente im Monat', '200');

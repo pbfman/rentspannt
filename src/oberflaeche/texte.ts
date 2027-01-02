@@ -283,7 +283,12 @@ export const INFO: Record<string, [titel: string, einfach: string, experte: stri
   riesterZulage: [
     'Riester-Zulagen',
     'So viel legt der Staat jedes Jahr dazu. Steht in deiner Jahresmitteilung.',
-    'Für Verträge vor 2027 gelten die bisherigen Zulagen weiter, solange du nicht in die neue Förderung wechselst. Einen Steuervorteil auf deine Riester-Beiträge rechnen wir nicht mit.',
+    'Für Verträge vor 2027 gelten die bisherigen Zulagen weiter, solange du nicht in die neue Förderung wechselst.',
+  ],
+  steuervorteil: [
+    'Steuervorteil',
+    'Deine Beiträge senken die Steuer. Ist das mehr wert als die Zulagen, bekommst du den Rest mit der Steuererklärung zurück.',
+    'Günstigerprüfung nach § 10a EStG. In Riester-Verträgen von vor 2027 zählen höchstens 2.100 € im Jahr samt Zulage. Hast du ein Altersvorsorgedepot, sind es für alle Verträge zusammen 1.800 € und dazu die Zulage. Kinderfreibeträge bleiben außen vor.',
   ],
   riesterGarantie: [
     'Summe der Beiträge',

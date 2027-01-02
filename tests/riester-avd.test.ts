@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   neuesAvd,
+  neuesDepot,
   neuesIch,
   neuesRiester,
   type Avd,
@@ -88,6 +89,17 @@ describe('Garantien aus der Jahresmitteilung', () => {
     });
     expect(p.garantiert).toBeCloseTo(((9000 + 32 * 1200) / 1e4) * 30, 6);
   });
+  it('was seit der Mitteilung eingezahlt wurde, ist auch sicher', () => {
+    // Ein Jahr alt: 12 Monate mit 100 € und 15 € Zulage, danach noch 32 Jahre
+    const p = posten({
+      verwendung: 'behalten',
+      beitrag: 100,
+      zulageImJahr: 180,
+      staende: [{ betrag: 5000, am: '2025-12-27' }],
+      eingezahlt: 9000,
+    });
+    expect(p.kapitalGarantiert).toBeCloseTo(9000 + 33 * 12 * 115, 6);
+  });
   it('sie zählt zum sicheren Teil, eine nur angenommene Rente nicht', () => {
     const sicher = (t: Partial<Riester>) => posten({ staende: stand(20000), rentenfaktor: 20, ...t }).sicher;
     expect(sicher({ eingezahlt: 9000, garantierteRente: 27 })).toBeCloseTo(27, 6);
@@ -155,6 +167,55 @@ describe('Ein Riester-Vertrag neben dem Altersvorsorgedepot (§ 52 Abs. 50a Satz
     const x = e.posten.find(p => p.id === 'a')!;
     expect(x.kapital).toBeCloseTo(32 * (1800 + 270), 6);
     expect(zeile(e, 2028, 'a').zulage).toBeCloseTo(270, 9);
+  });
+});
+
+describe('Steuervorteil auf laufende Riester-Beiträge (§ 10a EStG)', () => {
+  // Bei 7.600 € brutto liegt das zu versteuernde Einkommen in der 42-%-Zone und noch unter der Grenze für den Soli
+  const verdient = { brutto: 7600, gehaltPlus: 0, lohnPlus: 0 };
+  const weiter = (t: Partial<Riester> = {}) =>
+    riester({ verwendung: 'behalten', beitrag: 1925 / 12, zulageImJahr: 175, ...t });
+  const depot = () => neuesDepot({ id: 'd', sparrate: 0 });
+  const insDepot = (v: Vorsorge[], i: Partial<Ich> = {}) =>
+    zeile(r(plan([...v, depot()], { ...verdient, ...i })), 2028, 'd').zufluss;
+  it('42 % auf Beitrag und Zulage, abzüglich der Zulage, fließen ins Depot', () =>
+    expect(insDepot([weiter()])).toBeCloseTo(0.42 * 2100 - 175, 0));
+  it('mehr als 2.100 € im Jahr samt Zulage zählen nicht', () =>
+    expect(insDepot([weiter({ beitrag: 250 })])).toBeCloseTo(0.42 * 2100 - 175, 0));
+  it('hohe Kinderzulagen zehren ihn auf, weniger als nichts gibt es nicht', () => {
+    expect(insDepot([weiter({ beitrag: 1325 / 12, zulageImJahr: 775 })])).toBeCloseTo(0.42 * 2100 - 775, 0);
+    expect(insDepot([weiter({ beitrag: 100 / 12, zulageImJahr: 775 })])).toBe(0);
+  });
+  it('wer ihn ausgibt, legt nichts ins Depot', () => expect(insDepot([weiter({ erstattung: 'ausgeben' })])).toBe(0));
+  it('ohne Zulage oder ohne weitere Beiträge gibt es keinen', () => {
+    expect(insDepot([weiter({ zulageImJahr: 0 })])).toBe(0);
+    expect(insDepot([weiter({ verwendung: 'ruhen' })])).toBe(0);
+    expect(insDepot([weiter()], { arbeitBis: 35 })).toBe(0);
+  });
+  it('zwei Verträge teilen sich den Höchstbetrag, jeder mit seiner Wahl', () => {
+    const halb = { beitrag: 1925 / 24, zulageImJahr: 87.5 };
+    expect(insDepot([weiter(halb), weiter({ ...halb, id: 'r2' })])).toBeCloseTo(0.42 * 2100 - 175, 0);
+    expect(insDepot([weiter(halb), weiter({ ...halb, id: 'r2', erstattung: 'ausgeben' })])).toBeCloseTo(
+      (0.42 * 2100 - 175) / 2,
+      0,
+    );
+  });
+  it('neben dem AVD gilt der neue Höchstbetrag für beide zusammen: 1.800 € und die Zulage', () => {
+    const je = { beitrag: 75, erstattung: 'depot' } as const;
+    const ganz = 0.42 * (1800 + 540) - 540;
+    expect(insDepot([weiter(je), avd(je)])).toBeCloseTo(ganz, 0);
+    expect(insDepot([weiter(je), avd({ ...je, erstattung: 'ausgeben' })])).toBeCloseTo(ganz / 2, 0);
+    expect(insDepot([weiter({ ...je, beitrag: 150 }), avd({ ...je, beitrag: 150 })])).toBeCloseTo(ganz, 0);
+  });
+  it('die Zeile des Vertrags nennt seinen Anteil, auch wenn er ausgegeben wird', () => {
+    const e = r(plan([weiter({ erstattung: 'ausgeben' })], verdient));
+    expect(zeile(e, 2028, 'r').steuervorteil).toBeCloseTo(0.42 * 2100 - 175, 0);
+  });
+  it('ohne Depot zählt er nicht mit, und die App sagt es', () => {
+    const hinweis = /Steuervorteil/;
+    expect(r(plan([weiter()], verdient)).hinweise.some(x => hinweis.test(x))).toBe(true);
+    expect(r(plan([weiter(), depot()], verdient)).hinweise.some(x => hinweis.test(x))).toBe(false);
+    expect(r(plan([weiter({ erstattung: 'ausgeben' })], verdient)).hinweise.some(x => hinweis.test(x))).toBe(false);
   });
 });
 

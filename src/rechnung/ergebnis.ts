@@ -5,6 +5,7 @@ export interface PostenJahr {
   id: string;
   einzahlung: number;
   zulage: number;
+  steuervorteil: number; // im Jahr, über die Zulage hinaus
   stand: number; // je Jahr bzw. Stand am Jahresende
   zufluss: number;
   rendite: number;

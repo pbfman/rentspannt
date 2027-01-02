@@ -110,6 +110,7 @@ Alle Felder gibt es je Depot.
 | Was damit passieren soll | ruhen lassen | behalten, ruhen lassen, ins AVD übertragen |
 | Vertragsbeginn | keiner | nur zur Übersicht |
 | Kosten beim Übertrag | 300 € | das Höchste, was beide Anbieter zusammen verlangen dürfen |
+| Steuererstattung | ins Depot | ins Depot oder ausgeben; nur wer weiter einzahlt |
 | Summe der Beiträge, Summe der Zulagen | keine | garantierte Summe; manche Anbieter nennen nur eine gemeinsame Zahl |
 | Garantierte Rente im Monat | keine | Untergrenze der Rente; in der Jahresmitteilung bei „Beitragsfreistellung“ |
 | Rendite | 1,7 % | Startwert wie bei Finanzfluss |

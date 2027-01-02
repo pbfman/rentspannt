@@ -324,6 +324,8 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     let avdBeitrag = 0;
     let zulage = 0;
     let ohneFoerderung = 0;
+    // Was die Verträge zur Steuererklärung beitragen
+    const inSteuer: Record<string, { eigen: number; zulage: number; insDepot: boolean }> = {};
     let jeBeitrag: number | null = null; // Zulage je Euro eigenem Beitrag, sobald die neue Förderung für alle Verträge gilt
     // Verträge für das Altersvorsorgedepot gibt es erst ab dem 1. Januar 2027 (BGBl. 2026 I Nr. 156)
     const sparzeitAvd = avd ? monate.filter(m => m >= 2027 * 12 && m < Math.min(ab(avd.beginn), arbeitEnde)) : [];
@@ -405,7 +407,11 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
           const spart = b.verwendung === 'behalten' && m < arbeitEnde && !ruht(j, b.id) && !inPause(b, m);
           const eigen = (spart ? (letztes(j, 'sparrate', b.id) ?? b.beitrag) : 0) + einmalIn(j, b.id) / vorher;
           const neuesRecht = avd && j >= 2027;
-          const c = eigen + (neuesRecht ? eigen * (jeBeitrag ?? 0) : spart ? b.zulageImJahr / 12 : 0);
+          const z = neuesRecht ? eigen * (jeBeitrag ?? 0) : spart ? b.zulageImJahr / 12 : 0;
+          const c = eigen + z;
+          const q = (inSteuer[b.id] ??= { eigen: 0, zulage: 0, insDepot: b.erstattung === 'depot' });
+          q.eigen += eigen;
+          q.zulage += z;
           s.k = (s.k + c / 2) * hoch((b.rendite - b.kosten) / 100) + c / 2;
           s.gezahlt += c;
         } else {
@@ -567,10 +573,19 @@ export function zweitrechnung(plan: Plan, heute: string): { jahre: Jahr2[]; punk
     const stRente = Math.max(0, gesamt - nurLohn);
     for (const id of Object.keys(pflichtig)) eigeneSteuer[id] = renteSt ? (stRente * pflichtig[id]!) / renteSt : 0;
 
-    // ── Depot: Steuervorteil aus dem AVD, Vorabpauschale, Steuer auf Gewinne ──
+    // ── Depot: Steuervorteil aus geförderten Verträgen, Vorabpauschale, Steuer auf Gewinne ──
     if (depot) {
-      if (avd && avd.erstattung === 'depot' && avdBeitrag) {
-        const v = Math.max(0, gesamt - steuer(zvE - avdBeitrag - zulage, j) - zulage);
+      // § 10a EStG: bisher 2.100 € samt Zulage, mit einem neuen Vertrag 1.800 € und dazu die Zulage, immer für alle Verträge zusammen
+      if (avd && avdBeitrag)
+        inSteuer[avd.id] = { eigen: avdBeitrag + ohneFoerderung, zulage, insDepot: avd.erstattung === 'depot' };
+      const neu = !!avd && j >= 2027;
+      const dabei = Object.values(inSteuer).filter(q => (neu ? q.eigen : q.zulage) > 0);
+      const eigene = dabei.reduce((s, q) => s + q.eigen, 0);
+      const zulagen = dabei.reduce((s, q) => s + q.zulage, 0);
+      if (eigene + zulagen > 0) {
+        const abzug = neu ? Math.min(1800, eigene) + zulagen : Math.min(2100, eigene + zulagen);
+        const anteil = dabei.reduce((s, q) => s + (q.insDepot ? q.eigen + q.zulage : 0), 0) / (eigene + zulagen);
+        const v = Math.max(0, gesamt - steuer(zvE - abzug, j) - zulagen) * anteil;
         if (v) {
           const s = { anteile: (v / kurs) * Math.sqrt(kurs / jahresanfang) ** 0, kauf: kurs, vorab: 0, jahr: j };
           schichten.push(s);

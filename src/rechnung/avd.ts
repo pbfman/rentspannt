@@ -3,7 +3,7 @@ import { planBisZu, type Avd, type Riester } from '../daten/modell';
 import { wertFuer } from '../gesetz';
 import { ertragsanteil } from './annahmen';
 import { P } from './finanz';
-import { NEUES_RECHT, type Anteil } from './foerderung';
+import { KEIN_ANTEIL, NEUES_RECHT, type Anteil } from './foerderung';
 import type { Avd as Topf } from './kern';
 import type { Jahreslage, Rahmen } from './lauf';
 import { faktorFuer, riesterStand, type Fristen } from './vertraege';
@@ -32,14 +32,14 @@ const ausRiester = (r: Riester, planBis: number): Avd => ({
 export interface AvdJahr {
   brutto: number;
   steuerpflichtig: number;
-  gefoerdert: number; // Beiträge, die die Steuer mindern
+  abzug: number; // Beiträge und Zulage, die die Steuer mindern
   zulage: number;
   einmal: { brutto: number; steuerpflichtig: number };
 }
 export const KEIN_AVD: AvdJahr = {
   brutto: 0,
   steuerpflichtig: 0,
-  gefoerdert: 0,
+  abzug: 0,
   zulage: 0,
   einmal: { brutto: 0, steuerpflichtig: 0 },
 };
@@ -138,16 +138,23 @@ export class Altersvorsorgedepot {
     const auszahlung = this.zahleAus(l, zahlAb, halb);
     if (sparTeil < 1) K.avdGrowPaid(topf, fuer(1 - sparTeil), kosten, auszahlung.ausTopf, 0.5);
     l.zeile(p.id).stand = this.wert;
-    return { ...foerderung, einmal, brutto: auszahlung.brutto, steuerpflichtig: auszahlung.steuerpflichtig };
+    return {
+      abzug: foerderung.abzug,
+      zulage: foerderung.zulage,
+      einmal,
+      brutto: auszahlung.brutto,
+      steuerpflichtig: auszahlung.steuerpflichtig,
+    };
   }
 
-  private spare(l: Jahreslage, sparTeil: number, rendite: number, kosten: number, { gefoerdert, zulage }: Anteil) {
+  private spare(l: Jahreslage, sparTeil: number, rendite: number, kosten: number, teil: Anteil) {
     const { p, r, topf } = this;
     const { K } = r;
+    const { gefoerdert, zulage } = teil;
     const beitrag = this.beitrag(l);
     if (!(beitrag > 0)) {
       if (sparTeil > 0) K.avdGrowPaid(topf, rendite, kosten, 0, 0);
-      return { gefoerdert: 0, zulage: 0 };
+      return KEIN_ANTEIL;
     }
     topf.startAbs ??= Math.max(l.j * 12, r.start);
     const mitte = this.sparMonate(l)[0] / (2 * sparTeil * l.restMonate);
@@ -159,9 +166,7 @@ export class Altersvorsorgedepot {
     const D = r.D(p.id);
     D.einzahlungen += beitrag;
     D.zulagen += zulage;
-    // Im Test „Förderung endet“ gibt es danach weder Zulagen noch Steuervorteil
-    const endet = r.ich.avdFoerderungBis;
-    return endet == null || l.j <= endet ? { gefoerdert, zulage } : { gefoerdert: 0, zulage: 0 };
+    return teil;
   }
 
   // Beiträge ohne Förderung: vom Gewinn ist nach zwölf Jahren und ab 62 nur die Hälfte steuerpflichtig (§ 22 Nr. 5 Satz 2 c EStG)

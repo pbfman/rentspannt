@@ -6,7 +6,7 @@ import { bisherigeRendite, monateZwischen } from '../../rechnung';
 import { neuerPosten } from '../aktionen';
 import { Auf, Gruppe, InfoKnopf, Summe, Tipp } from '../bausteine/Basis';
 import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
-import { eur, nf, tag } from '../format';
+import { e10, eur, nf, tag } from '../format';
 import { beitragVon } from '../namen';
 import { alleVon, lies } from '../pfade';
 import { useApp, useErgebnisse } from '../zustand';
@@ -45,6 +45,34 @@ function Bisher({ v }: { v: Vorsorge }) {
         Geschätzt aus gleichmäßigen Beiträgen seit {tag(seit!)}, Kosten schon abgezogen. Keine Prognose.
       </span>
     </Tipp>
+  );
+}
+
+// Was das Finanzamt über die Zulage hinaus zurückzahlt, und was damit passiert
+function Steuervorteil({ z, v }: { z: Welt; v: Vorsorge }) {
+  const jahre = useErgebnisse()(z).jahre.map(j => j.posten.find(p => p.id === v.id)?.steuervorteil ?? 0);
+  // Das erste Jahr ist meist angebrochen
+  const vorteil = jahre[1] || jahre[0] || 0;
+  return (
+    <>
+      <div className="fe">
+        <span className="la">
+          <span className="nw">
+            Steuervorteil im Jahr
+            <InfoKnopf k="steuervorteil" />
+          </span>
+        </span>
+        <b className="fest">{vorteil ? `etwa ${e10(vorteil)}` : 'keiner'}</b>
+      </div>
+      <Wahl
+        pfad={`${z}.post.${v.id}.erstattung`}
+        label="Steuererstattung"
+        liste={[
+          ['depot', 'ins Depot legen'],
+          ['ausgeben', 'ausgeben'],
+        ]}
+      />
+    </>
   );
 }
 
@@ -238,14 +266,7 @@ const avd = ({ z, v, pre, tipp }: Fuer<'avd'>, mitKind: boolean, zulageImMonat: 
       <Gruppe titel="Beiträge und Förderung">
         <F pre={pre} felder={['dynamik']} />
         <Pause pre={pre} v={v} />
-        <Wahl
-          pfad={`${pre}.erstattung`}
-          label="Steuererstattung"
-          liste={[
-            ['depot', 'ins Depot legen'],
-            ['ausgeben', 'ausgeben'],
-          ]}
-        />
+        <Steuervorteil z={z} v={v} />
         {mitKind && (
           <Wahl
             pfad={`${pre}.kinderzulage`}
@@ -318,6 +339,11 @@ const riester = ({ z, v, pre }: Fuer<'riester'>, avdDaneben: boolean): Teile => 
         ]}
       />
       {v.verwendung === 'behalten' && <F pre={pre} felder={avdDaneben ? ['beitrag'] : ['beitrag', 'zulageImJahr']} />}
+      {v.verwendung === 'behalten' && !avdDaneben && v.beitrag > 0 && !v.zulageImJahr && (
+        <p className="s">
+          Trage die Zulage aus deiner Jahresmitteilung ein. Ohne sie rechnen wir auch keinen Steuervorteil.
+        </p>
+      )}
       {v.verwendung === 'behalten' && avdDaneben && (
         <p className="s">
           Neben deinem AVD gilt auch hier die neue Förderung. Die bisherige Zulage zählt nicht mehr.{' '}
@@ -352,13 +378,14 @@ const riester = ({ z, v, pre }: Fuer<'riester'>, avdDaneben: boolean): Teile => 
         <F pre={pre} felder={['rendite', 'kosten', 'rentenfaktor']} />
       </Gruppe>
       {v.verwendung === 'behalten' && (
-        <Gruppe titel="Beiträge im Lauf der Zeit">
+        <Gruppe titel="Beiträge und Förderung">
+          <Steuervorteil z={z} v={v} />
           <Pause pre={pre} v={v} />
         </Gruppe>
       )}
     </>
   ),
-  inhalt: `Garantien, Rendite, Rentenfaktor${v.verwendung === 'behalten' ? ', Beitragspause' : ''}`,
+  inhalt: `Garantien, Rendite, Rentenfaktor${v.verwendung === 'behalten' ? ', Steuervorteil, Beitragspause' : ''}`,
 });
 
 const einnahme = ({ pre }: Fuer<'einnahme'>): Teile => ({

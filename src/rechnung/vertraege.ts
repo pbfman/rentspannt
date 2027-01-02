@@ -2,7 +2,7 @@
 import type { Avd, Betrieblich, Riester, Vorsorge } from '../daten/modell';
 import { vertragsrendite } from './annahmen';
 import { P } from './finanz';
-import type { Verteilung } from './foerderung';
+import { ABZUG_BISHER, type Sonderausgabe, type Verteilung } from './foerderung';
 import type { Jahreslage, Rahmen } from './lauf';
 
 // Beginn je Vorsorge in Monaten, und ob bis dahin heute noch eingezahlt wird
@@ -157,14 +157,19 @@ export class RiesterVertraege {
   }
 
   // neu: Zulagen nach neuem Recht, wenn es ein Altersvorsorgedepot gibt. Sonst gilt die eingetragene Zulage weiter.
-  jahr(l: Jahreslage, neu: Verteilung | null): number {
+  jahr(l: Jahreslage, neu: Verteilung | null): { brutto: number; sonderausgaben: Sonderausgabe[] } {
     let brutto = 0;
+    const sonderausgaben: Sonderausgabe[] = [];
     const eigene = this.beitraege(l);
     for (const s of this.vertraege) {
       const Z = l.zeile(s.p.id);
       if (this.r.monate(l.j, 0, s.ab)) {
         const zulage = neu ? neu(s.p.id).zulage : (this.sparMonate(s, l) * s.p.zulageImJahr) / 12;
-        this.spare(s, l, eigene.get(s.p.id)! + zulage);
+        const eigen = eigene.get(s.p.id)!;
+        // Ohne Zulage ist der Vertrag bisher nicht gefördert, dann gibt es auch keinen Steuervorteil
+        const abzug = neu ? neu(s.p.id).abzug : zulage ? eigen + zulage : 0;
+        if (abzug) sonderausgaben.push({ id: s.p.id, erstattung: s.p.erstattung, zulage, abzug });
+        this.spare(s, l, eigen + zulage);
       }
       const m = this.r.monate(l.j, s.ab, Infinity);
       if (!m) continue;
@@ -173,7 +178,9 @@ export class RiesterVertraege {
       brutto += Z.brutto;
       l.monate.set(s.p.id, m);
     }
-    return brutto;
+    const alle = sonderausgaben.reduce((x, y) => x + y.abzug, 0);
+    if (!neu && alle > ABZUG_BISHER) for (const x of sonderausgaben) x.abzug *= ABZUG_BISHER / alle;
+    return { brutto, sonderausgaben };
   }
 
   private spare(s: Vertrag<Riester>, l: Jahreslage, beitrag: number) {
