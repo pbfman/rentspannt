@@ -1,8 +1,10 @@
 // Angaben je Vorsorge, gleich auf der Detailseite und in der Simulation
 import type { ReactNode } from 'react';
-import { gemischteRendite, type Art, type Vorsorge, type Welt } from '../../daten/modell';
+import { raeumeSimulationen } from '../../daten/ereignisse';
+import { gemischteRendite, WECHSELKOSTEN, type Art, type Riester, type Vorsorge, type Welt } from '../../daten/modell';
 import { bisherigeRendite, monateZwischen } from '../../rechnung';
-import { Auf, Gruppe, Summe, Tipp } from '../bausteine/Basis';
+import { neuerPosten } from '../aktionen';
+import { Auf, Gruppe, InfoKnopf, Summe, Tipp } from '../bausteine/Basis';
 import { Datum, Feld, Schalter, Wahl } from '../bausteine/Feld';
 import { eur, nf, tag } from '../format';
 import { beitragVon } from '../namen';
@@ -204,6 +206,7 @@ const avd = ({ z, v, pre, tipp }: Fuer<'avd'>, mitKind: boolean, zulageImMonat: 
       <Gruppe>
         <F pre={pre} felder={['beginn']} />
       </Gruppe>
+      <RiesterDazu z={z} />
     </>
   ),
   weitere: (
@@ -259,6 +262,48 @@ const avd = ({ z, v, pre, tipp }: Fuer<'avd'>, mitKind: boolean, zulageImMonat: 
   inhalt: 'Auszahlplan, Rendite, Kosten, Förderung',
 });
 
+// Im Altersvorsorgedepot: Riester-Verträge, die mit umziehen. Ein neuer braucht nur das Guthaben aus der Jahresmitteilung.
+function RiesterDazu({ z }: { z: Welt }) {
+  const { plan, heute, aendere, setBlatt } = useApp();
+  const vertraege = alleVon(plan, z).filter((v): v is Riester => v.art === 'riester' && !v.aus);
+  if (!vertraege.length && z !== 'aktuell') return null;
+  return (
+    <Gruppe titel="Alter Riester-Vertrag">
+      <p className="s">
+        Sein Guthaben kann hierher umziehen, ohne dass du die Förderung zurückzahlst. <InfoKnopf k="uebertrag" />
+      </p>
+      {vertraege.map(v => (
+        <Schalter
+          key={v.id}
+          pfad={`${z}.post.${v.id}.verwendung`}
+          label={`${v.name}, ${eur(v.staende.at(-1)?.betrag ?? 0)}`}
+          wert={v.verwendung === 'uebertragen'}
+          setzen={an => (an ? 'uebertragen' : v.beitrag ? 'behalten' : 'ruhen')}
+        />
+      ))}
+      {z === 'aktuell' && (
+        <button
+          type="button"
+          className="tx"
+          onClick={() => {
+            const neu = {
+              ...neuerPosten('riester', plan, heute, plan.ich.wunschAlter),
+              verwendung: 'uebertragen',
+            } as Riester;
+            aendere(p => {
+              p.vorsorgen.push(neu);
+              raeumeSimulationen(p);
+            });
+            setBlatt({ t: 'stand', k: neu.id });
+          }}
+        >
+          + {vertraege.length ? 'Weiteren Riester-Vertrag' : 'Riester-Vertrag'} übertragen
+        </button>
+      )}
+    </Gruppe>
+  );
+}
+
 const riester = ({ z, v, pre }: Fuer<'riester'>, avdDaneben: boolean): Teile => ({
   oben: (
     <>
@@ -269,23 +314,42 @@ const riester = ({ z, v, pre }: Fuer<'riester'>, avdDaneben: boolean): Teile => 
         liste={[
           ['behalten', 'weiter einzahlen'],
           ['ruhen', 'ruhen lassen'],
-          ['uebertragen', 'ins AVD übertragen'],
+          ['uebertragen', 'übertragen'],
         ]}
       />
-      {v.verwendung === 'behalten' && <F pre={pre} felder={['beitrag', 'zulageImJahr']} />}
-      {v.verwendung === 'uebertragen' && <F pre={pre} felder={['wechselkosten']} />}
+      {v.verwendung === 'behalten' && <F pre={pre} felder={avdDaneben ? ['beitrag'] : ['beitrag', 'zulageImJahr']} />}
+      {v.verwendung === 'behalten' && avdDaneben && (
+        <p className="s">
+          Neben deinem AVD gilt auch hier die neue Förderung. Die bisherige Zulage zählt nicht mehr.{' '}
+          <InfoKnopf k="riesterWarnung" />
+        </p>
+      )}
+      {v.verwendung === 'uebertragen' && (
+        <>
+          <Feld
+            pfad={`${pre}.wechselkosten`}
+            hinweis={v.wechselkosten === WECHSELKOSTEN ? 'Höchstbetrag, oft ist es weniger' : undefined}
+          />
+          <Tipp>
+            Für den Übertrag reicht das Guthaben aus deiner Jahresmitteilung.{' '}
+            {!avdDaneben &&
+              'Wir rechnen es wie ein Altersvorsorgedepot mit 6 % Rendite. Füge eines hinzu, um Beitrag, Rendite und Kosten einzustellen. '}
+            <InfoKnopf k="uebertrag" />
+          </Tipp>
+        </>
+      )}
       {/* Im Übertrag gilt der Beginn des AVD, wenn schon eines da ist */}
       {!(v.verwendung === 'uebertragen' && avdDaneben) && <F pre={pre} felder={['beginn']} />}
     </>
   ),
   weitere: (
     <>
+      <Gruppe titel="Aus deiner Jahresmitteilung">
+        <F pre={pre} felder={['eingezahlt', 'zulagen', 'garantierteRente']} />
+        {z === 'aktuell' && <Datum pfad={`${pre}.vertragsbeginn`} label="Vertragsbeginn" />}
+      </Gruppe>
       <Gruppe titel="Rendite und Auszahlung">
         <F pre={pre} felder={['rendite', 'kosten', 'rentenfaktor']} />
-      </Gruppe>
-      <Gruppe titel="Dein Vertrag bisher">
-        <F pre={pre} felder={['eingezahlt']} />
-        {z === 'aktuell' && <Datum pfad={`${pre}.vertragsbeginn`} label="Vertragsbeginn" />}
       </Gruppe>
       {v.verwendung === 'behalten' && (
         <Gruppe titel="Beiträge im Lauf der Zeit">
@@ -294,7 +358,7 @@ const riester = ({ z, v, pre }: Fuer<'riester'>, avdDaneben: boolean): Teile => 
       )}
     </>
   ),
-  inhalt: `Rendite, Rentenfaktor, bisher eingezahlt${v.verwendung === 'behalten' ? ', Beitragspause' : ''}`,
+  inhalt: `Garantien, Rendite, Rentenfaktor${v.verwendung === 'behalten' ? ', Beitragspause' : ''}`,
 });
 
 const einnahme = ({ pre }: Fuer<'einnahme'>): Teile => ({

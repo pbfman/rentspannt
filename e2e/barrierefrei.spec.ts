@@ -62,6 +62,18 @@ for (const farbe of ['light', 'dark'] as const)
     await page.getByRole('button', { name: 'Aus rentenuebersicht.de übernehmen' }).click();
     await pruefe('Import');
     await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: '+ Vorsorge hinzufügen' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Altersvorsorgedepot (AVD)' }).click();
+    await page.getByRole('button', { name: '+ Riester-Vertrag übertragen' }).click();
+    await page.getByRole('dialog').getByRole('textbox').first().fill('20000');
+    await pruefe('Riester-Guthaben eintragen');
+    await page.getByRole('dialog').getByRole('button', { name: 'Speichern' }).click();
+    await pruefe('AVD mit Riester-Vertrag');
+    await reiter(page, 'Aktuell');
+    await page.locator('.po').filter({ hasText: 'Riester' }).first().click();
+    await page.getByRole('button', { name: /Weitere Angaben/ }).click();
+    await page.getByRole('button', { name: 'Ruhen lassen oder übertragen?' }).click();
+    await pruefe('Riester-Vertrag');
     await reiter(page, 'Mehr');
     await pruefe('Mehr');
     await page.getByRole('button', { name: 'Gesetze und neue Werte' }).click();

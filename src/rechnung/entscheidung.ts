@@ -1,5 +1,16 @@
 // Entscheidungshilfen: Lohnt sich ein weiterer Euro im Vertrag oder im Depot? Einmal oder monatlich? Was kostet die bAV wirklich?
-import { neuesDepot, neuesIch, type Avd, type Betrieblich, type Depot, type Plan } from '../daten/modell';
+import {
+  neuesAvd,
+  neuesDepot,
+  neuesIch,
+  planBisZu,
+  type Avd,
+  type Betrieblich,
+  type Depot,
+  type Plan,
+  type Riester,
+} from '../daten/modell';
+import { entnahmeVon } from './auftrag';
 import type { Aenderung } from './heute';
 import { nettoHeute, nettoKostenBav, simulationAus } from './heute';
 import { gleichwert, vergleichBis } from './vorschlaege';
@@ -82,28 +93,98 @@ export function lohntSich(plan: Plan, id: string, entnahme: number, heute: strin
     vor = z;
   }
   const wahl = eigenes || 100;
-  const imVertrag = netto(mit(felder(wahl), 0));
   const kosten = depot(0).kosten;
-  let lo = -5;
-  let hi = 20;
-  const depotBringt = (rendite: number) => netto(mit(felder(0), kostetNetto(wahl), { rendite: rendite + kosten }));
-  const gleichBei =
-    depotBringt(lo) > imVertrag || depotBringt(hi) < imVertrag
-      ? null
-      : (() => {
-          for (let i = 0; i < 12; i++) {
-            const m = (lo + hi) / 2;
-            if (depotBringt(m) < imVertrag) lo = m;
-            else hi = m;
-          }
-          return (lo + hi) / 2;
-        })();
+  const gleichBei = renditeFuer(netto(mit(felder(wahl), 0)), rendite =>
+    netto(mit(felder(0), kostetNetto(wahl), { rendite: rendite + kosten })),
+  );
   return {
     zeilen,
     bis,
     vertragRendite: v.art === 'avd' ? v.rendite - v.kosten : vertragsrendite(v),
     depotRendite: depot(0).rendite - kosten,
     gleichBei,
+    bisAlter: vergleichBis(plan, entnahme),
+  };
+}
+
+// Rendite zwischen −5 und 20 %, mit der „bringt“ das Ziel trifft
+function renditeFuer(ziel: number, bringt: (rendite: number) => number): number | null {
+  let lo = -5;
+  let hi = 20;
+  if (bringt(lo) > ziel || bringt(hi) < ziel) return null;
+  for (let i = 0; i < 12; i++) {
+    const m = (lo + hi) / 2;
+    if (bringt(m) < ziel) lo = m;
+    else hi = m;
+  }
+  return (lo + hi) / 2;
+}
+
+export interface RiesterWeg {
+  kapital: number; // zum Beginn
+  monatlich: number; // netto, als gleich bleibender Betrag über die ganze Rentenzeit
+  garantiert: number; // davon im Monat garantiert, vor Abzügen
+} // in heutiger Kaufkraft
+export interface RiesterVergleich {
+  ruhen: RiesterWeg;
+  uebertragen: RiesterWeg;
+  garantie: number; // Beiträge und Zulagen, die im alten Vertrag zum Beginn sicher sind, in Euro von dann
+  riesterRendite: number; // nach Kosten, in Prozent im Jahr
+  avdRendite: number;
+  avdAlsRente: boolean;
+  avdBis: number; // Ende des Auszahlplans
+  gleichBei: number | null; // mit dieser Rendite nach Kosten bringt der Übertrag genauso viel
+  bisAlter: number;
+}
+// Was das Geld, das heute im Riester-Vertrag liegt, im Alter bringt: Es bleibt dort liegen oder geht ins Altersvorsorgedepot.
+// Ohne weitere Beiträge, denn die lassen sich in beiden Fällen auch woanders einzahlen.
+export function riesterVergleich(plan: Plan, id: string, entnahme: number, heute: string): RiesterVergleich | null {
+  const v = plan.vorsorgen.find((x): x is Riester => x.id === id && !x.aus && x.art === 'riester');
+  if (!v?.staende.at(-1)?.betrag) return null;
+  const eigenes = plan.vorsorgen.find((x): x is Avd => x.art === 'avd' && !x.aus);
+  const avd =
+    eigenes ??
+    neuesAvd({
+      id: 'vergleich-avd',
+      beitrag: 0,
+      beginn: Math.min(70, Math.max(65, v.beginn)),
+      planBis: planBisZu(entnahmeVon(plan, entnahme).bis),
+    });
+  const mit = (riester: Record<string, unknown>, anders: Partial<Avd> = {}): Aenderung => ({
+    ich: {},
+    dazu: eigenes ? [] : [{ ...avd, ...anders }],
+    vorsorgen: { [id]: riester, ...(eigenes ? { [avd.id]: anders } : {}) },
+  });
+  const ohne = { aus: true };
+  const ruhen = { verwendung: 'ruhen' };
+  const uebertragen = { verwendung: 'uebertragen' };
+  const netto = gleichwert(plan, entnahme, heute, Math.floor(Math.min(v.beginn, avd.beginn)));
+  const posten = (a: Aenderung, welcher: string) => {
+    const e = rechne({ ...plan, simulationen: [simulationAus(a)] }, 'J', entnahme, heute);
+    const p = e.posten.find(x => x.id === welcher);
+    return { kapital: p ? p.kapital / p.kapitalIndex : 0, garantiert: p ? p.garantiert / p.kapitalIndex : 0, p };
+  };
+  const alt = posten(mit(ruhen), id);
+  const neu = posten(mit(uebertragen), avd.id);
+  const vorher = posten(mit(ohne), avd.id);
+  const ohneAlles = netto(mit(ohne));
+  const altMonatlich = netto(mit(ruhen)) - ohneAlles;
+  return {
+    ruhen: { kapital: alt.kapital, monatlich: altMonatlich, garantiert: alt.garantiert },
+    uebertragen: {
+      kapital: neu.kapital - vorher.kapital,
+      monatlich: netto(mit(uebertragen)) - ohneAlles,
+      garantiert: neu.garantiert - vorher.garantiert,
+    },
+    garantie: alt.p?.kapitalGarantiert ?? 0,
+    riesterRendite: v.rendite - v.kosten,
+    avdRendite: avd.rendite - avd.kosten,
+    avdAlsRente: avd.auszahlung === 'rente',
+    avdBis: avd.planBis,
+    gleichBei: renditeFuer(altMonatlich, rendite => {
+      const anders = { rendite: rendite + avd.kosten };
+      return netto(mit(uebertragen, anders)) - netto(mit(ohne, anders));
+    }),
     bisAlter: vergleichBis(plan, entnahme),
   };
 }

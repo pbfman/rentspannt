@@ -26,6 +26,19 @@ const PLAENE = {
     neuesAvd({ id: 'a', beitrag: 0 }),
     neuesDepot({ id: 'd', sparrate: 0 }),
   ]),
+  'Riester neben dem AVD und einer im Übertrag': plan({ geburtsdatum: '1980-06-10', kinder: 1 }, [
+    neuesAvd({ id: 'a', beitrag: 100 }),
+    neuesRiester({
+      id: 'r',
+      verwendung: 'behalten',
+      beitrag: 80,
+      staende: stand(9000),
+      eingezahlt: 9500,
+      zulagen: 1500,
+      garantierteRente: 31,
+    }),
+    neuesRiester({ id: 'r2', name: 'Riester bei der Bank', verwendung: 'uebertragen', staende: stand(7000) }),
+  ]),
   'nur ein übertragener Riester': plan({ geburtsdatum: '1975-02-28' }, [
     neuesRiester({ id: 'r', verwendung: 'uebertragen', staende: stand(12000) }),
   ]),

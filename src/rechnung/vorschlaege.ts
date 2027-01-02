@@ -67,7 +67,8 @@ function vergleich(plan: Plan, entnahme: number) {
   };
   return { basis, bis, mittel };
 }
-export function gleichwert(plan: Plan, entnahme: number, heute: string) {
+// abAlter: ab wann gemittelt wird, sonst ab dem ersten Jahr, in dem alles läuft
+export function gleichwert(plan: Plan, entnahme: number, heute: string, abAlter?: number) {
   const { basis, mittel } = vergleich(plan, entnahme);
   const welt = weltAufbauen(plan.ich, plan.gesetz);
   const lauf = (a: Aenderung | null) => {
@@ -75,7 +76,7 @@ export function gleichwert(plan: Plan, entnahme: number, heute: string) {
     return laufe(auftrag(p, lage(p, a ? 'J' : 'aktuell'), basis.entnahmen[0]!, heute, welt));
   };
   const l0 = lauf(null);
-  const ab = l0.jahre[l0.vollIndex]!.jahr;
+  const ab = abAlter == null ? l0.jahre[l0.vollIndex]!.jahr : l0.jahre.find(j => j.alter >= abAlter)!.jahr;
   return (a: Aenderung | null) => mittel(lauf(a).jahre, ab);
 }
 // Dasselbe für „Aktuell“ oder eine fertige Simulation, gerechnet ab dem Jahr, in dem dort alles läuft

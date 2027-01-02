@@ -1,6 +1,6 @@
 # Eingaben und Startwerte
 
-**Fett** steht, was schon der Assistent fragt. Alles andere liegt auf den Detailseiten und hat einen Startwert, den man ändern kann. Startwerte ohne Quelle sind Vorschläge. Bei leeren Feldern schätzt die App und kennzeichnet den Wert als geschätzt.
+**Fett** steht, was schon der Assistent fragt. Alles andere liegt auf den Detailseiten und hat einen Startwert, den man ändern kann. Die Felder zu Riester folgen dem, was Anbieter jedes Jahr mitteilen müssen ([§ 92 EStG](https://www.gesetze-im-internet.de/estg/__92.html), [§ 7a AltZertG](https://www.gesetze-im-internet.de/altzertg/__7a.html)), und der [Muster-Standmitteilung](https://www.gdv.de/resource/blob/6312/4f93e7e0d3703eba7503032de250c400/2-gdv-muster-standmitteilung-riester-hybrid-02-2017-data.pdf) der Versicherer. Startwerte ohne Quelle sind Vorschläge. Bei leeren Feldern schätzt die App und kennzeichnet den Wert als geschätzt.
 
 ## Über mich
 
@@ -106,10 +106,12 @@ Alle Felder gibt es je Depot.
 
 | Feld | Startwert | Wozu |
 | --- | --- | --- |
-| Riester-Guthaben | keiner | Ausgangspunkt |
+| Riester-Guthaben | keiner | Ausgangspunkt. In der Jahresmitteilung: „Gebildetes Kapital“ oder „Stand des Altersvorsorgevermögens“ |
 | Was damit passieren soll | ruhen lassen | behalten, ruhen lassen, ins AVD übertragen |
 | Vertragsbeginn | keiner | nur zur Übersicht |
-| Beiträge und Zulagen bisher | keiner | garantierte Summe |
+| Kosten beim Übertrag | 300 € | das Höchste, was beide Anbieter zusammen verlangen dürfen |
+| Summe der Beiträge, Summe der Zulagen | keine | garantierte Summe; manche Anbieter nennen nur eine gemeinsame Zahl |
+| Garantierte Rente im Monat | keine | Untergrenze der Rente; in der Jahresmitteilung bei „Beitragsfreistellung“ |
 | Rendite | 1,7 % | Startwert wie bei Finanzfluss |
 
 ## Wunsch und Entnahme

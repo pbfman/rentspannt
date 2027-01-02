@@ -1,5 +1,13 @@
 // Entscheidungshilfen auf der Detailseite: Vertrag oder Depot, einmal oder monatlich, was der Beitrag heute kostet
-import { auszahlwege, wirkungBav, type Auszahlweg, type Ergebnis, type Spanne } from '../../rechnung';
+import {
+  auszahlwege,
+  riesterVergleich,
+  wirkungBav,
+  type Auszahlweg,
+  type Ergebnis,
+  type RiesterWeg,
+  type Spanne,
+} from '../../rechnung';
 import { Icon, InfoKnopf, Tipp } from '../bausteine/Basis';
 import { e1k, eur, nf } from '../format';
 import { useApp, useKk, useLohnt } from '../zustand';
@@ -214,6 +222,77 @@ export function Auszahlwege({ id, bav }: { id: string; bav: boolean }) {
         {bav ? 'Die ganze Summe wird in einem Jahr versteuert, das treibt den Steuersatz hoch. ' : ''}In heutiger
         Kaufkraft. Umstellen kannst du das oben unter „Weitere Angaben“.
       </p>
+    </>
+  );
+}
+
+// Was das Guthaben im Riester-Vertrag bringt, wenn es liegen bleibt oder ins Altersvorsorgedepot umzieht
+export function RiesterWege({ id }: { id: string }) {
+  const { plan, heute, ui } = useApp();
+  const w = riesterVergleich(plan, id, ui.entnahme, heute);
+  if (!w) return null;
+  const weiter = plan.vorsorgen.some(
+    v => v.id === id && v.art === 'riester' && v.verwendung === 'behalten' && v.beitrag,
+  );
+  const besser = w.uebertragen.monatlich > w.ruhen.monatlich;
+  const fett = (x: number, ja: boolean) => (ja ? <b>{eur(x)}</b> : eur(x));
+  const garantiert = (x: RiesterWeg) => (x.garantiert > 0.5 ? eur(x.garantiert) : '–');
+  return (
+    <>
+      <div className="sc">
+        <table>
+          <thead>
+            <tr>
+              <th />
+              <th>Ruhen lassen</th>
+              <th>Übertragen</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Guthaben zum Beginn</td>
+              <td>{e1k(w.ruhen.kapital)}</td>
+              <td>{e1k(w.uebertragen.kapital)}</td>
+            </tr>
+            <tr>
+              <td>Netto im Monat</td>
+              <td>{fett(w.ruhen.monatlich, !besser)}</td>
+              <td>{fett(w.uebertragen.monatlich, besser)}</td>
+            </tr>
+            <tr>
+              <td>Garantiert, vor Abzügen</td>
+              <td>{garantiert(w.ruhen)}</td>
+              <td>{garantiert(w.uebertragen)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p className="s">Gleichmäßig auf die Rente bis {w.bisAlter} verteilt, in heutiger Kaufkraft.</p>
+      <h3>Warum das so ist</h3>
+      <ul className="warum">
+        <li>
+          Angenommen sind nach Kosten <b>{nf(w.riesterRendite, 1)} %</b> im Jahr im Riester-Vertrag und{' '}
+          <b>{nf(w.avdRendite, 1)} %</b> im AVD.
+          {w.gleichBei != null && (
+            <>
+              {' '}
+              Gleichauf sind beide, wenn das AVD <b>{nf(w.gleichBei, 1)} %</b> schafft.
+            </>
+          )}
+        </li>
+        <li>
+          Im Riester-Vertrag sind dir zum Beginn <b>{eur(w.garantie)}</b> sicher.{' '}
+          {w.uebertragen.garantiert > 0.5
+            ? 'Im AVD gilt die Garantie, die du dort eingestellt hast.'
+            : 'Beim Übertrag fällt das weg: Das AVD schwankt mit der Börse.'}
+        </li>
+        <li>
+          Die Riester-Rente läuft, solange du lebst.{' '}
+          {w.avdAlsRente ? 'Die Rente aus dem AVD auch.' : `Der Auszahlplan im AVD endet mit ${w.avdBis}.`}
+        </li>
+        {weiter && <li>Gerechnet ist nur mit dem Guthaben von heute, ohne deine weiteren Beiträge.</li>}
+      </ul>
+      <p className="s">Umstellen kannst du das oben bei „Was damit passieren soll“.</p>
     </>
   );
 }

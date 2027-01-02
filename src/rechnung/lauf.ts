@@ -22,6 +22,7 @@ export interface PostenDetail {
   briefWert: number; // Rentenwert, mit dem der Rentenbrief gerechnet ist
   stand0: number;
   standJetzt: number;
+  uebertragen: number; // aus Riester-Verträgen ins AVD, nach Kosten
   beginnPreis: number;
   garantiertKapital: number;
   einzahlungen: number;
@@ -81,6 +82,7 @@ const leeresDetail = (): PostenDetail => ({
   briefWert: 0,
   stand0: 0,
   standJetzt: 0,
+  uebertragen: 0,
   beginnPreis: 0,
   garantiertKapital: 0,
   einzahlungen: 0,
@@ -151,7 +153,7 @@ export class Rahmen {
     rate: number,
     imJahr: number,
     bis: number,
-    { zulage = 0, von = 0 } = {},
+    { zulage = () => 0, von = 0 }: { zulage?: (monat: number) => number; von?: number } = {},
   ): { stand: number; eingezahlt: number } {
     const alter = this.standAlter(v);
     const [pauseAb, pauseBis] = this.pauseFenster(v);
@@ -161,7 +163,7 @@ export class Rahmen {
       const imJahrAlt = Math.floor(m / 12) - this.geburtsjahr;
       if (this.ruht(imJahrAlt, v.id)) continue;
       const beitrag =
-        m >= pauseAb && m < pauseBis ? v.pause!.beitrag : this.ereignis(imJahrAlt, v.id, 'sparrate', rate) + zulage;
+        m >= pauseAb && m < pauseBis ? v.pause!.beitrag : this.ereignis(imJahrAlt, v.id, 'sparrate', rate) + zulage(m);
       eingezahlt += beitrag;
       gewartet += beitrag * (this.start - m - 0.5);
     }

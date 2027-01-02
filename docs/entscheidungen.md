@@ -14,6 +14,7 @@ Warum etwas so ist, wie es ist. Regeln und Vereinfachungen der Rechnung stehen i
 - **Eigene Jahresschleife statt des ganzen Kerns:** Vorsorgeplan kennt weder betriebliche Altersvorsorge noch Pausen, Abschläge nach Versicherungsjahren oder verschiedene Entnahmearten. Genutzt werden deshalb nur einzelne geprüfte Bausteine. Das Original dient als Gegenprobe.
 - **Eine zweite Rechnung in den Tests:** Sie ist unabhängig geschrieben und rechnet in Monaten statt Jahren. So fallen Denkfehler auf, die ein Test aus derselben Feder nicht sieht.
 - **Kinderzulage** nach dem Gesetzestext, je Kind bis 300 €. Das Original deckelt die Summe aller Kinder auf den Beitrag.
+- **Riester-Felder heißen wie in der Jahresmitteilung**, und für den Übertrag reicht eine Zahl. Bei den Wechselkosten steht der gesetzliche Höchstbetrag, damit der Übertrag nie zu gut aussieht. Die App sagt, welche Garantie dabei wegfällt, und empfiehlt nichts.
 - **Vergleich über die ganze Rentenzeit** statt nur im ersten Jahr, weil der Auszahlplan des AVD niedrig beginnt und steigt.
 
 ## Oberfläche

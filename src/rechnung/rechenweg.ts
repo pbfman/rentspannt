@@ -71,7 +71,8 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
       const rest = k - d.stand0 - d.einzahlungen - d.zulagen;
       return (
         [
-          `${roh(d.stand0, 0)} Stand`,
+          `${roh(d.stand0 - d.uebertragen, 0)} Stand`,
+          ...(d.uebertragen ? [`${roh(d.uebertragen, 0)} aus Riester`] : []),
           `${roh(d.einzahlungen, 0)} ${name}`,
           ...(d.zulagen ? [`${roh(d.zulagen, 0)} Zulagen`] : []),
         ].join(' + ') +
@@ -166,6 +167,12 @@ export function rechenweg(plan: Plan, a: Auftrag, r: Lauf, e: Ergebnis): Record<
       }
     } else if (v.art === 'avd') {
       eingabe('Eigener Beitrag im Monat', roh(v.beitrag, 0), 'beitrag');
+      if (d.uebertragen)
+        plus(
+          'Aus dem Riester-Vertrag',
+          roh(d.uebertragen, 0),
+          'Guthaben, hochgerechnet bis heute, abzüglich der Kosten beim Übertrag',
+        );
       eingabe(
         'Rendite im Jahr',
         `${de(v.rendite, 1)} %`,

@@ -1,5 +1,6 @@
 // Hunderte zufällige Pläne: App gegen die unabhängige zweite Rechnung
 import { describe, expect, it } from 'vitest';
+import type { Vorsorge } from '../src/daten/modell';
 import { rechne } from '../src/rechnung';
 import { tagVon, zufallsplan } from './zufallsplan';
 import { zweitrechnung } from './zweitrechnung';
@@ -10,6 +11,9 @@ const nah = (a: number, b: number, anteil: number, euro: number) =>
 
 // In dem einen Jahr, in dem im Depot der alte Bestand oder das ganze Geld zu Ende geht, verschiebt sich die Steuer um Monate
 const spiel = (nr: number) => (nr % 2 ? 0.012 : 0.025);
+
+// Ein übertragener Riester-Vertrag ohne AVD daneben ist ein Altersvorsorgedepot
+const imAvd = (v: Vorsorge) => v.art === 'avd' || (v.art === 'riester' && v.verwendung === 'uebertragen');
 
 describe('App gegen zweite Rechnung, 1.000 zufällige Pläne', () => {
   const faelle = Array.from({ length: 1000 }, (_, i) => {
@@ -34,7 +38,7 @@ describe('App gegen zweite Rechnung, 1.000 zufällige Pläne', () => {
           const v = x.p.vorsorgen.find(y => y.id === q.id)!;
           const m = (jb.brutto[q.id] ?? 0) / jb.preis;
           const n = q.brutto / jb.preis;
-          return v.art === 'depot' || nah(n, m, v.art === 'avd' ? 0.015 : 0.007, 1)
+          return v.art === 'depot' || nah(n, m, imAvd(v) ? 0.015 : 0.007, 1)
             ? []
             : [`${v.art} ${ja.jahr}: ${n.toFixed(2)} statt ${m.toFixed(2)}`];
         }),

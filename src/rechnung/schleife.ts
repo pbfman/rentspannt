@@ -3,7 +3,7 @@
 import type { Avd, Betrieblich, Depot, Einnahme, Gesetzlich, Riester, Vorsorge } from '../daten/modell';
 import { kirchensatz, sozialabgaben } from './abgaben';
 import { jahreswerte } from './annahmen';
-import { Altersvorsorgedepot, KEIN_AVD, type AvdJahr } from './avd';
+import { Altersvorsorgedepot, avdAlterAusRiester, KEIN_AVD, type AvdJahr } from './avd';
 import { Depots, type Steuerlage } from './depot';
 import type { Einmalig, Jahr, PostenJahr } from './ergebnis';
 import { P } from './finanz';
@@ -11,6 +11,7 @@ import type { Steuerprofil } from './kern';
 import { kassenbeitrag, type Kassenbeitrag } from './krankenkasse';
 import { Jahreslage, Rahmen, type Auftrag, type Lauf } from './lauf';
 import { laeuftSchon, punkteGegenueberBrief, rentenbeginn, rentenwertDesBriefs } from './rentenpunkte';
+import { NEUES_RECHT, verteileZulage } from './foerderung';
 import { BetrieblicheVertraege, RiesterVertraege, type Fristen } from './vertraege';
 import { altersText, monatVon } from './zeit';
 
@@ -38,9 +39,13 @@ export function laufe(a: Auftrag): Lauf {
     r.hinweise.push(
       `Das Altersvorsorgedepot zahlt frühestens ab ${altersText(avdAlter(eigenesAvd.beginn))} aus. So ist es gerechnet.`,
     );
+  const uebertragen = riester.filter(v => v.verwendung === 'uebertragen');
+  // Ein übertragener Riester-Vertrag beginnt mit dem Altersvorsorgedepot
+  const imAvd = (v: Vorsorge) => v.art === 'riester' && v.verwendung === 'uebertragen';
+  const avdBeginn = eigenesAvd?.beginn ?? (uebertragen[0] ? avdAlterAusRiester(uebertragen[0].beginn) : 0);
   const beginn = (v: Vorsorge): number => {
     if (v.art === 'gesetzlich') return grvAb;
-    if (v.art === 'avd') return r.ab(avdAlter(v.beginn));
+    if (v.art === 'avd' || imAvd(v)) return r.ab(avdAlter(avdBeginn));
     return r.ab(Math.max(v.art === 'depot' ? (E.ab ?? v.beginn) : v.beginn, r.alterHeute));
   };
   const ersterBeginn = a.vorsorgen.length ? Math.min(...a.vorsorgen.map(beginn)) : r.ab(67);
@@ -48,16 +53,28 @@ export function laufe(a: Auftrag): Lauf {
   // Bis wann eingezahlt wurde, zählt beim Hochrechnen eines älteren Stands. Das kann in der Vergangenheit liegen.
   const echterBeginn = (v: Vorsorge) => {
     if (v.art === 'gesetzlich') return grvAb;
-    if (v.art === 'avd') return r.ab(avdAlter(v.beginn, 0));
+    if (v.art === 'avd' || imAvd(v)) return r.ab(avdAlter(avdBeginn, 0));
     return r.ab(v.art === 'depot' ? (E.ab ?? v.beginn) : v.beginn);
   };
   const arbeitBisher =
     ich.arbeitBis == null && !Number.isFinite(grvAb) ? Math.min(...a.vorsorgen.map(echterBeginn)) : arbeitEnde;
   const eingezahltBis = (v: Vorsorge) => Math.min(echterBeginn(v), arbeitBisher);
-  const fristen: Fristen = { beginn, arbeitEnde, eingezahltBis };
+  // Mit einem Altersvorsorgedepot gilt ab 2027 für alle Verträge zusammen die neue Förderung
+  const neueFoerderung = !!(eigenesAvd || uebertragen.length);
+  const seitStand = verteileZulage(
+    K,
+    new Map(
+      [eigenesAvd, ...riester.filter(v => v.verwendung === 'behalten')].flatMap(v =>
+        v ? [[v.id, v.beitrag * 12]] : [],
+      ),
+    ),
+    0,
+  );
+  const zulageSeitStand: Fristen['zulageSeitStand'] = (v, m) =>
+    (v.art === 'riester' && !(neueFoerderung && m >= NEUES_RECHT) ? v.zulageImJahr : seitStand(v.id).zulage) / 12;
+  const fristen: Fristen = { beginn, arbeitEnde, eingezahltBis, zulageSeitStand };
 
   // ── Töpfe ──
-  const uebertragen = riester.filter(v => v.verwendung === 'uebertragen');
   const bav = new BetrieblicheVertraege(r, bavs, fristen);
   const avd = Altersvorsorgedepot.aus(r, eigenesAvd, uebertragen, avdAlter, fristen);
   const riesterVertraege = new RiesterVertraege(
@@ -70,11 +87,7 @@ export function laufe(a: Auftrag): Lauf {
   // ── Wie weit gerechnet wird und ab wann alles läuft ──
   const planBis = avd?.p.auszahlung === 'plan' ? avd.p.planBis : 0;
   const bisAlter = Math.max(E.bis, 95, planBis, Math.min(105, r.alterHeute + 2));
-  const laufend = a.vorsorgen.filter(
-    v =>
-      !(v.art === 'riester' && v.verwendung === 'uebertragen') &&
-      !(v.art === 'betrieblich' && v.auszahlung === 'kapital'),
-  );
+  const laufend = a.vorsorgen.filter(v => !imAvd(v) && !(v.art === 'betrieblich' && v.auszahlung === 'kapital'));
   const letzterBeginn = Math.max(...laufend.map(beginn), avd?.ab ?? -Infinity);
   const vollAb = Math.max(
     Number.isFinite(letzterBeginn) ? letzterBeginn : arbeitEnde,
@@ -120,8 +133,9 @@ export function laufe(a: Auftrag): Lauf {
       l.zeile(grv.id).brutto = grvBrutto;
     }
     const b = bav.jahr(l);
-    const riesterBrutto = riesterVertraege.jahr(l);
-    const v = avd?.jahr(l) ?? KEIN_AVD;
+    const neu = avd && j * 12 >= NEUES_RECHT ? foerderung(l, avd, riesterVertraege) : null;
+    const riesterBrutto = riesterVertraege.jahr(l, neu);
+    const v = avd?.jahr(l, neu?.(avd.p.id) ?? KEINE_FOERDERUNG) ?? KEIN_AVD;
     const einnahmenSteuerpflichtig = zahleEinnahmen(l, einnahmen);
 
     // ── Kranken- und Pflegeversicherung ──
@@ -248,6 +262,13 @@ export function laufe(a: Auftrag): Lauf {
     arbeitBis: ich.arbeitBis ?? rente?.ab ?? Math.floor((arbeitEnde - monatVon(ich.geburtsdatum)) / 12),
     entnahme: depots.ergebnis(),
   };
+}
+
+const KEINE_FOERDERUNG = { gefoerdert: 0, zulage: 0 };
+function foerderung(l: Jahreslage, avd: Altersvorsorgedepot, riester: RiesterVertraege) {
+  const endet = l.r.ich.avdFoerderungBis;
+  const beitraege = riester.beitraege(l).set(avd.p.id, avd.beitrag(l));
+  return verteileZulage(l.r.K, beitraege, avd.kinder(l), endet == null || l.j <= endet);
 }
 
 // Gehalt im ganzen Jahr, auch vor heute: Die Steuer gilt für das Jahr

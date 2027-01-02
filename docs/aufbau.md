@@ -49,6 +49,7 @@ Im Zentrum steht die Jahresschleife `laufe()` in `schleife.ts`. Sie geht jedes J
 | Rentenbeginn und Rentenpunkte gegenüber dem Rentenbrief | `rentenpunkte.ts`, `rente.ts` |
 | Betriebliche Altersvorsorge und Riester | `vertraege.ts` |
 | Altersvorsorgedepot | `avd.ts` |
+| Zulagen für alle geförderten Verträge zusammen | `foerderung.ts` |
 | Kranken- und Pflegeversicherung | `krankenkasse.ts` |
 | Einkommensteuer, Einmalbeträge | `schleife.ts` |
 | Depots: sparen, entnehmen, versteuern | `depot.ts` |

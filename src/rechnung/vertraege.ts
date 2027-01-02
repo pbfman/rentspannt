@@ -1,7 +1,8 @@
 // Verträge, die eine lebenslange Rente oder einen Einmalbetrag zahlen: betriebliche Altersvorsorge und Riester
-import type { Betrieblich, Riester, Vorsorge } from '../daten/modell';
+import type { Avd, Betrieblich, Riester, Vorsorge } from '../daten/modell';
 import { vertragsrendite } from './annahmen';
 import { P } from './finanz';
+import type { Verteilung } from './foerderung';
 import type { Jahreslage, Rahmen } from './lauf';
 
 // Beginn je Vorsorge in Monaten, und ob bis dahin heute noch eingezahlt wird
@@ -9,6 +10,7 @@ export interface Fristen {
   beginn: (v: Betrieblich | Riester) => number;
   eingezahltBis: (v: Vorsorge) => number; // Monat, ab dem keine Beiträge mehr fließen, auch wenn er schon vorbei ist
   arbeitEnde: number;
+  zulageSeitStand: (v: Avd | Riester, monat: number) => number; // im Monat, für das Hochrechnen eines älteren Stands
 }
 
 // Der Rentenfaktor gilt für 67, je Jahr früher oder später 3 % weniger oder mehr
@@ -113,12 +115,13 @@ export class BetrieblicheVertraege {
 
 export const riesterStand = (r: Rahmen, p: Riester, f: Fristen) => {
   const bis = p.verwendung === 'behalten' ? f.eingezahltBis(p) : 0;
-  return r.standHeute(p, p.beitrag, P(p.rendite) - P(p.kosten), bis, { zulage: p.zulageImJahr / 12 }).stand;
+  return r.standHeute(p, p.beitrag, P(p.rendite) - P(p.kosten), bis, { zulage: m => f.zulageSeitStand(p, m) });
 };
 
 // Riester-Verträge, die weiterlaufen oder ruhen. Ein übertragener geht im AVD auf.
+// Zum Beginn sicher sind Beiträge und Zulagen (§ 1 Abs. 1 Satz 1 Nr. 3 AltZertG in der Fassung bis 2026), nicht das Guthaben.
 export class RiesterVertraege {
-  private readonly vertraege: Vertrag<Riester>[];
+  private readonly vertraege: (Vertrag<Riester> & { garantiefaktor: number })[];
 
   constructor(
     private readonly r: Rahmen,
@@ -126,17 +129,43 @@ export class RiesterVertraege {
     private readonly f: Fristen,
   ) {
     this.vertraege = liste.map(p => {
-      const stand = riesterStand(r, p, f);
+      const { stand, eingezahlt } = riesterStand(r, p, f);
       Object.assign(r.D(p.id), { stand0: stand, standJetzt: stand });
-      return { p, ab: f.beginn(p), stand, gezahlt: Math.max(stand, p.eingezahlt), rente: 0 };
+      // Ohne Summe der Einzahlungen nehmen wir das Guthaben
+      const bisher = p.eingezahlt + p.zulagen || r.stand(p);
+      // Die garantierte Rente gilt für das, was bisher eingezahlt ist. Weitere Beiträge erhöhen sie im selben Verhältnis.
+      const garantiefaktor = bisher ? (p.garantierteRente / bisher) * 1e4 : 0;
+      return { p, ab: f.beginn(p), stand, gezahlt: bisher + eingezahlt, rente: 0, garantiefaktor };
     });
   }
 
-  jahr(l: Jahreslage): number {
+  // Eigene Beiträge dieses Jahres je Vertrag, ohne Zulagen
+  beitraege(l: Jahreslage): Map<string, number> {
+    return new Map(
+      this.vertraege.map(s => {
+        const rate = this.r.ereignis(l.alter, s.p.id, 'sparrate', s.p.beitrag);
+        return [s.p.id, this.sparMonate(s, l) * rate + (this.r.monate(l.j, 0, s.ab) ? l.einmalzahlungen(s.p) : 0)];
+      }),
+    );
+  }
+
+  private sparMonate(s: Vertrag<Riester>, l: Jahreslage): number {
+    const { p } = s;
+    const bis = Math.min(s.ab, this.f.arbeitEnde);
+    if (p.verwendung !== 'behalten' || this.r.ruht(l.alter, p.id)) return 0;
+    return Math.max(0, this.r.monate(l.j, 0, bis) - this.r.pauseMonate(p, l.j, 0, bis));
+  }
+
+  // neu: Zulagen nach neuem Recht, wenn es ein Altersvorsorgedepot gibt. Sonst gilt die eingetragene Zulage weiter.
+  jahr(l: Jahreslage, neu: Verteilung | null): number {
     let brutto = 0;
+    const eigene = this.beitraege(l);
     for (const s of this.vertraege) {
       const Z = l.zeile(s.p.id);
-      if (this.r.monate(l.j, 0, s.ab)) this.spare(s, l);
+      if (this.r.monate(l.j, 0, s.ab)) {
+        const zulage = neu ? neu(s.p.id).zulage : (this.sparMonate(s, l) * s.p.zulageImJahr) / 12;
+        this.spare(s, l, eigene.get(s.p.id)! + zulage);
+      }
       const m = this.r.monate(l.j, s.ab, Infinity);
       if (!m) continue;
       if (!s.rente) this.wandleUm(s, l);
@@ -147,14 +176,9 @@ export class RiesterVertraege {
     return brutto;
   }
 
-  private spare(s: Vertrag<Riester>, l: Jahreslage) {
+  private spare(s: Vertrag<Riester>, l: Jahreslage, beitrag: number) {
     const { p } = s;
     const { r } = this;
-    const bis = Math.min(s.ab, this.f.arbeitEnde);
-    const spart = p.verwendung === 'behalten' && !r.ruht(l.alter, p.id);
-    const m = spart ? r.monate(l.j, 0, bis) - r.pauseMonate(p, l.j, 0, bis) : 0;
-    const rate = r.ereignis(l.alter, p.id, 'sparrate', p.beitrag) + p.zulageImJahr / 12;
-    const beitrag = Math.max(0, m) * rate + l.einmalzahlungen(p);
     const rendite = P(p.rendite) - P(p.kosten);
     const anteil = r.monate(l.j, 0, s.ab) / 12;
     s.stand = s.stand * Math.pow(1 + rendite, anteil) + beitrag * (1 + (rendite * anteil) / 2);
@@ -165,17 +189,17 @@ export class RiesterVertraege {
     r.D(p.id).einzahlungen += beitrag;
   }
 
-  // Beiträge und Zulagen sind zum Beginn garantiert
-  private wandleUm(s: Vertrag<Riester>, l: Jahreslage) {
+  private wandleUm(s: Vertrag<Riester> & { garantiefaktor: number }, l: Jahreslage) {
     const { rentenfaktor } = s.p;
     const wert = Math.max(s.stand, s.gezahlt);
-    s.rente = (wert / 1e4) * rentenfaktor;
+    const garantiert = (s.gezahlt / 1e4) * (s.garantiefaktor || rentenfaktor);
+    s.rente = Math.max((wert / 1e4) * rentenfaktor, garantiert);
     s.stand = 0;
     Object.assign(this.r.D(s.p.id), {
       kapitalBeginn: wert,
       beginnPreis: l.preis,
       garantiertKapital: s.gezahlt,
-      garantiert: (s.gezahlt / 1e4) * rentenfaktor,
+      garantiert,
       rentenfaktor,
     });
     Object.assign(l.zeile(s.p.id), { stand: 0, auszahlung: wert });
